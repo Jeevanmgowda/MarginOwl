@@ -43,6 +43,7 @@ class Settings(BaseSettings):
     max_storage_bytes: int = 500 * 1024 * 1024
     max_pages: int = 1500
     daily_ai_responses: int = 30
+    daily_ai_cards: int = 100
     monthly_token_ceiling: int = 5_000_000
     # shortcut: uncalibrated cosine cut-off, tune it once the evaluation set in docs/TESTING.md exists
     min_vector_similarity: float = 0.35

@@ -108,6 +108,31 @@ def _spread(items: list, n: int) -> list:
     return items if len(items) <= n else [items[i * len(items) // n] for i in range(n)]
 
 
+def _chapter_at(db: Session, where: list[ColumnElement[bool]], page: int) -> str | None:
+    return db.scalar(
+        select(ResourceChunk.chapter)
+        .where(*where, ResourceChunk.page_number <= page)
+        .order_by(ResourceChunk.position.desc())
+        .limit(1)
+    )
+
+
+def sample(
+    db: Session, user_id: uuid.UUID, resource: Resource, *, chapter_of_page: int | None, used_pages: set[int]
+) -> Evidence:
+    """Passages from across a document or chapter, first from pages that have not been used yet."""
+    chunk = ResourceChunk
+    where: list[ColumnElement[bool]] = [chunk.user_id == user_id, chunk.resource_id == resource.id]
+    if chapter_of_page is not None and (chapter := _chapter_at(db, where, chapter_of_page)):
+        where.append(chunk.chapter == chapter)
+    # Ids first, because each full row carries an embedding.
+    found = db.execute(select(chunk.id, chunk.page_number).where(*where).order_by(chunk.position)).all()
+    fresh = [chunk_id for chunk_id, page in found if page not in used_pages] or [chunk_id for chunk_id, _ in found]
+    picked = select(chunk).where(chunk.id.in_(_spread(fresh, MAX_PASSAGES))).order_by(chunk.position)
+    rows = [(c, resource.title) for c in db.scalars(picked)]
+    return Evidence("strong" if rows else "none", _build(rows, []))
+
+
 def retrieve(
     db: Session,
     user_id: uuid.UUID,
@@ -137,13 +162,7 @@ def retrieve(
         return Evidence("strong" if rows else "none", _build(rows, list(terms)))
 
     if chapter_of_page is not None:
-        chapter = db.scalar(
-            select(chunk.chapter)
-            .where(*where, chunk.page_number <= chapter_of_page)
-            .order_by(chunk.position.desc())
-            .limit(1)
-        )
-        if chapter:
+        if chapter := _chapter_at(db, where, chapter_of_page):
             where.append(chunk.chapter == chapter)
     elif ref := CHAPTER_REF.search(question):
         condition = chunk.chapter.op("~*")(rf"^\w+\s+{re.escape(ref[1])}\M")

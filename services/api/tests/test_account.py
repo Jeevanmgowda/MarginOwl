@@ -14,7 +14,7 @@ from app import account, auth, storage
 from app.config import get_settings
 from app.db import SessionLocal
 from app.main import app
-from app.models import Base, Profile
+from app.models import Base, Profile, Suggestion
 from tests.conftest import new_subject
 
 SECRET = "s" * 40
@@ -27,6 +27,18 @@ def fill(client, book):
     client.post("tutor/explain", json={"resource_id": rid, "question": "Explain deadlocks"})
     client.put(f"resources/{rid}/bookmarks/3")
     client.post(f"resources/{rid}/highlights", json={"page_number": 85, "start": 3, "quote": "a set of processes"})
+    deck = client.post("decks", json={"subject_id": book["subject_id"], "name": "Exam"}).json()
+    with SessionLocal() as db:  # written directly, because no AI provider runs here
+        db.add(
+            Suggestion(
+                user_id=uuid.UUID(client.get("me").json()["id"]),
+                subject_id=uuid.UUID(book["subject_id"]),
+                deck_id=uuid.UUID(deck["id"]),
+                front="Q",
+                back="A",
+            )
+        )
+        db.commit()
     card = client.post("cards", json={"subject_id": book["subject_id"], "front": "Q", "back": "ಉತ್ತರ"}).json()
     client.post("reviews", json={"operation_id": str(uuid.uuid4()), "card_id": card["id"], "rating": 3})
 

@@ -3,7 +3,7 @@ import logging
 from fastapi import FastAPI
 from sqlalchemy import text
 
-from app import routes, tutor
+from app import routes, suggestions, tutor
 from app.auth import Db
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -20,6 +20,7 @@ app = FastAPI(
 )
 app.include_router(routes.router, prefix="/api/v1")
 app.include_router(tutor.router, prefix="/api/v1")
+app.include_router(suggestions.router, prefix="/api/v1")
 
 
 @app.get("/health", tags=["health"])

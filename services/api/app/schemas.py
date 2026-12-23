@@ -1,8 +1,9 @@
+import re
 import uuid
 from datetime import date, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, model_validator
 
 
 def _limit(max_length: int) -> StringConstraints:
@@ -11,7 +12,6 @@ def _limit(max_length: int) -> StringConstraints:
 
 Name = Annotated[str, _limit(120)]
 ShortText = Annotated[str, _limit(2000)]
-LongText = Annotated[str, _limit(8000)]
 OptionalText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)]
 Language = Literal["en", "kn", "hi"]
 Mode = Literal[
@@ -190,29 +190,112 @@ class ConversationOut(BaseModel):
     messages: list[MessageOut]
 
 
-class CardIn(BaseModel):
+class DeckEdit(BaseModel):
+    name: Name
+
+
+class DeckIn(DeckEdit):
     subject_id: uuid.UUID
+
+
+class DeckOut(Out):
+    id: uuid.UUID
+    subject_id: uuid.UUID
+    name: str
+    card_count: int = 0
+    due_count: int = 0
+
+
+CardKind = Literal[
+    "basic",
+    "reverse",
+    "cloze",
+    "multiple_choice",
+    "formula",
+    "code",
+    "comparison",
+    "application",
+    "explanation",
+]
+BLANK = re.compile(r"\[\[[^\[\]]*[^\[\]\s][^\[\]]*\]\]")
+
+
+class CardContent(BaseModel):
+    kind: CardKind = "basic"
     front: ShortText
-    back: LongText
+    back: Annotated[str, StringConstraints(strip_whitespace=True, max_length=8000)] = ""
+    choices: Annotated[list[Annotated[str, _limit(500)]], Field(max_length=5)] = []
+
+    @model_validator(mode="after")
+    def check_kind(self) -> Self:
+        if self.kind == "cloze":
+            if not BLANK.search(self.front):
+                raise ValueError("Put double square brackets around at least one word to hide, such as [[deadlock]].")
+        elif not self.back:
+            raise ValueError("Write an answer.")
+        if self.kind == "multiple_choice":
+            self.choices = [" ".join(c.split()) for c in self.choices]
+            options = {" ".join(c.split()).casefold() for c in (self.back, *self.choices)}
+            if not self.choices or len(options) <= len(self.choices):
+                raise ValueError("Give at least one wrong choice. All the choices must be different.")
+        elif self.choices:
+            raise ValueError("Only multiple-choice cards have choices.")
+        return self
+
+
+class CardIn(CardContent):
+    subject_id: uuid.UUID
+    deck_id: uuid.UUID | None = None
+    suggestion_id: uuid.UUID | None = None  # approves this suggestion, and takes the source from it
     source_resource_id: uuid.UUID | None = None
     source_page: Annotated[int, Field(ge=1)] | None = None
     source_quote: Annotated[str, Field(max_length=1000)] = ""
 
 
-class CardEdit(BaseModel):
-    front: ShortText
-    back: LongText
+class CardEdit(CardContent):
+    # Required, so an edit that leaves one out cannot reset it.
+    kind: CardKind
+    choices: Annotated[list[Annotated[str, _limit(500)]], Field(max_length=5)]
+    deck_id: uuid.UUID | None
 
 
-class CardOut(Out):
+class SuggestionOut(Out):
     id: uuid.UUID
     subject_id: uuid.UUID
+    deck_id: uuid.UUID | None
+    kind: CardKind
     front: str
     back: str
+    choices: list[str]
     source_resource_id: uuid.UUID | None
     source_title: str
     source_page: int | None
     source_quote: str
+
+
+class SuggestIn(BaseModel):
+    resource_id: uuid.UUID
+    deck_id: uuid.UUID | None = None
+    scope: Literal["resource", "chapter", "page", "topic"] = "resource"
+    page_number: Annotated[int, Field(ge=1)] | None = None
+    topic: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] = ""
+    count: Annotated[int, Field(ge=1, le=20)] = 10
+
+    @model_validator(mode="after")
+    def check_scope(self) -> Self:
+        if self.scope in ("chapter", "page") and self.page_number is None:
+            raise ValueError("Enter a page number.")
+        if self.scope == "topic" and not self.topic:
+            raise ValueError("Enter a topic.")
+        return self
+
+
+class SuggestOut(BaseModel):
+    covered: bool  # false when the document has nothing on the topic or page, so no AI was used
+    suggestions: list[SuggestionOut]
+
+
+class CardOut(SuggestionOut):
     due_at: datetime
 
 
@@ -264,5 +347,7 @@ class ProgressOut(BaseModel):
 class UsageOut(BaseModel):
     ai_responses_today: int
     ai_responses_limit: int
+    ai_cards_today: int
+    ai_cards_limit: int
     storage_bytes: int
     storage_limit: int

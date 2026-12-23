@@ -1,5 +1,6 @@
 """AI provider adapters. Keys are passed explicitly so the SDKs cannot pick up unrelated shell credentials."""
 
+import json
 import logging
 import re
 from collections.abc import Iterator
@@ -11,6 +12,7 @@ import openai
 
 from app.config import get_settings
 from app.models import EMBEDDING_DIMENSIONS
+from app.prompts import CARDS
 
 log = logging.getLogger(__name__)
 
@@ -47,7 +49,7 @@ def stream_answer(system: str, messages: list[Any], usage: Usage) -> Iterator[st
     elif provider == "openai":
         yield from _openai(system, messages, usage)
     elif provider == "demo":
-        yield from _demo(messages)
+        yield from _demo_cards(messages) if system == CARDS else _demo(messages)
     else:
         raise AIError("No AI provider is configured.")
 
@@ -142,6 +144,28 @@ def _demo(messages: list[Any]) -> Iterator[str]:
         sentence = re.split(r"(?<=[.!?])\s", " ".join(text.split()))[0]
         for word in f"{sentence} [{label}]\n\n".split(" "):
             yield word + " "
+
+
+def _demo_cards(messages: list[Any]) -> Iterator[str]:
+    """Turns one sentence of each passage into a card, rotating through three types."""
+    passages = re.findall(
+        r'<passage id="(P\d+)"[^>]*page="(\d+)"[^>]*>\n(.*?)\n</passage>', messages[-1]["content"], re.S
+    )
+    for i, (label, page, text) in enumerate(passages):
+        sentence = re.split(r"(?<=[.!?])\s", " ".join(text.split()))[0]
+        words = sorted(set(re.findall(r"[^\W\d_]{4,}", sentence)), key=lambda w: (-len(w), w))
+        if len(words) < 3:
+            continue
+        kind = ("cloze", "multiple_choice", "basic")[i % 3]
+        card: dict[str, Any] = {"source": label, "kind": kind, "back": words[0]}
+        if kind == "cloze":
+            card |= {"front": sentence.replace(words[0], f"[[{words[0]}]]", 1), "back": ""}
+        elif kind == "multiple_choice":
+            blank = sentence.replace(words[0], "…")
+            card |= {"front": f"Which word is missing on page {page}? {blank}", "choices": words[1:3]}
+        else:
+            card |= {"front": f"What does page {page} say about {words[0]}?", "back": sentence}
+        yield json.dumps(card) + "\n"
 
 
 def _embed(texts: list[str]) -> list[list[float]]:

@@ -194,20 +194,66 @@ class MessageCitation(Base):
     quote: Mapped[str]
 
 
-class Card(Base):
-    __tablename__ = "cards"
-    __table_args__ = (Index("ix_cards_due", "user_id", "due_at"),)
+class Deck(Base):
+    __tablename__ = "decks"
+    __table_args__ = (UniqueConstraint("subject_id", "name"),)
     id: Mapped[uuid.UUID] = pk()
-    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"))
+    user_id: Mapped[uuid.UUID] = owner()
+    subject_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("subjects.id", ondelete="CASCADE"))
+    name: Mapped[str]
+    created_at: Mapped[datetime] = created()
+
+
+CARD_KINDS = (
+    "basic",
+    "reverse",
+    "cloze",
+    "multiple_choice",
+    "formula",
+    "code",
+    "comparison",
+    "application",
+    "explanation",
+)
+
+
+def kind_check() -> CheckConstraint:
+    return CheckConstraint(f"kind in ({', '.join(repr(k) for k in CARD_KINDS)})", name="kind")
+
+
+class CardContent:
+    """What a card and a suggested card have in common."""
+
     subject_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("subjects.id", ondelete="CASCADE"), index=True)
+    deck_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("decks.id", ondelete="SET NULL"), index=True)
+    kind: Mapped[str] = mapped_column(server_default="basic")
     front: Mapped[str]
     back: Mapped[str]
+    choices: Mapped[list[str]] = mapped_column(server_default="[]")  # only the wrong ones, the right one is `back`
     source_resource_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("resources.id", ondelete="SET NULL"), index=True
     )
     source_title: Mapped[str] = mapped_column(server_default="")
     source_page: Mapped[int | None]
     source_quote: Mapped[str] = mapped_column(server_default="")
+
+
+class Suggestion(CardContent, Base):
+    """A card written by AI that the student has not approved. Approving it creates a card and deletes this row."""
+
+    __tablename__ = "card_suggestions"
+    __table_args__ = (kind_check(),)
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = owner()
+    # clock_timestamp: cards from one request share a transaction, and now() would tie them
+    created_at: Mapped[datetime] = mapped_column(server_default=func.clock_timestamp())
+
+
+class Card(CardContent, Base):
+    __tablename__ = "cards"
+    __table_args__ = (Index("ix_cards_due", "user_id", "due_at"), kind_check())
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"))
     fsrs_state: Mapped[dict[str, Any]]
     due_at: Mapped[datetime]
     created_at: Mapped[datetime] = created()
@@ -239,6 +285,8 @@ class UsageEvent(Base):
     __table_args__ = (Index("ix_usage_events_user_time", "user_id", "created_at"),)
     id: Mapped[uuid.UUID] = pk()
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(server_default="answer")  # "answer" or "cards"
+    card_count: Mapped[int] = mapped_column(server_default="0")
     provider: Mapped[str]
     model: Mapped[str]
     input_tokens: Mapped[int] = mapped_column(server_default="0")

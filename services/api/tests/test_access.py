@@ -30,13 +30,18 @@ def test_every_route_needs_a_session():
     assert checked > 15
 
 
-def test_another_student_gets_404_everywhere(client, other_client, book):
+def test_another_student_gets_404_everywhere(client, other_client, book, settings):
     card = client.post("cards", json={"subject_id": book["subject_id"], "front": "Q", "back": "A"}).json()
     theirs = new_subject(other_client)
     rid, sid, cid = book["id"], book["subject_id"], card["id"]
     asked = client.post("tutor/explain", json={"resource_id": rid, "question": "Explain deadlocks"})
     conversation = asked.text.split('"conversation_id": "')[1][:36]
+    deck = client.post("decks", json={"subject_id": sid, "name": "Exam"}).json()["id"]
+    settings(ai_provider="demo")
+    suggestion = client.post("cards/suggestions", json={"resource_id": rid}).json()["suggestions"][0]["id"]
     text = {"front": "x", "back": "y"}
+    edit = {**text, "kind": "basic", "choices": [], "deck_id": None}
+    my_card = other_client.post("cards", json={**text, "subject_id": theirs}).json()["id"]
     mark = {"page_number": 85, "start": 0, "quote": "Deadlocks"}
     highlight = client.post(f"resources/{rid}/highlights", json=mark).json()
     attempts = [
@@ -54,7 +59,15 @@ def test_another_student_gets_404_everywhere(client, other_client, book):
         ("DELETE", f"resources/{rid}", None),
         ("PUT", f"subjects/{sid}", {"name": "Mine now"}),
         ("DELETE", f"subjects/{sid}", None),
-        ("PUT", f"cards/{cid}", text),
+        ("PUT", f"cards/{cid}", edit),
+        ("PUT", f"cards/{my_card}", {**edit, "deck_id": deck}),
+        ("PUT", f"decks/{deck}", {"name": "Mine now"}),
+        ("DELETE", f"decks/{deck}", None),
+        ("POST", "decks", {"subject_id": sid, "name": "Mine"}),
+        ("POST", "cards", {**text, "subject_id": theirs, "deck_id": deck}),
+        ("POST", "cards", {**text, "subject_id": theirs, "suggestion_id": suggestion}),
+        ("POST", "cards/suggestions", {"resource_id": rid}),
+        ("DELETE", f"cards/suggestions/{suggestion}", None),
         ("DELETE", f"cards/{cid}", None),
         ("POST", "cards", {**text, "subject_id": sid}),
         ("POST", "cards", {**text, "subject_id": theirs, "source_resource_id": rid}),
@@ -64,9 +77,18 @@ def test_another_student_gets_404_everywhere(client, other_client, book):
     for method, path, body in attempts:
         r = other_client.request(method, path, json=body)
         assert r.status_code == 404, f"{method} {path} gave {r.status_code}"
-    for path in ("resources", "cards", f"resources?subject_id={sid}", f"cards?subject_id={sid}"):
+    assert other_client.delete(f"cards/{my_card}").status_code == 204
+    for path in (
+        "resources",
+        "cards",
+        "decks",
+        "cards/suggestions",
+        f"resources?subject_id={sid}",
+        f"cards?subject_id={sid}",
+    ):
         assert other_client.get(path).json() == []
     assert other_client.get(f"reviews/due?subject_id={sid}").json()["total"] == 0
+    assert other_client.get(f"reviews/due?deck_id={deck}").json()["total"] == 0
     assert client.get(f"resources/{rid}").status_code == 200
     # A conversation id from someone else's account must not work with your own document either.
     r = client.post("tutor/explain", json={"resource_id": rid, "question": "hi", "conversation_id": conversation})

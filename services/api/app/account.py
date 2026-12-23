@@ -9,6 +9,7 @@ from app.models import (
     Bookmark,
     Card,
     Conversation,
+    Deck,
     Highlight,
     Message,
     MessageCitation,
@@ -16,6 +17,7 @@ from app.models import (
     Resource,
     ReviewEvent,
     Subject,
+    Suggestion,
     UsageEvent,
 )
 
@@ -25,7 +27,10 @@ INTERNAL_COLUMNS = {"user_id", "storage_key", "chunk_id"}
 
 
 def export(db: Session, user: Profile) -> dict[str, Any]:
-    owned_tables = (Subject, Resource, Highlight, Bookmark, Conversation, Card, ReviewEvent, UsageEvent)
+    owned_tables = (
+        *(Subject, Resource, Highlight, Bookmark, Conversation),
+        *(Deck, Card, Suggestion, ReviewEvent, UsageEvent),
+    )
     queries: dict[str, Select[Any]] = {"profiles": select(Profile).where(Profile.id == user.id)}
     for model in owned_tables:
         queries[model.__tablename__] = select(model).where(model.user_id == user.id)

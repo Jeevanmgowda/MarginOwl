@@ -32,13 +32,39 @@ def start_of_today() -> datetime:
     return datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
 
 
-def reserve_ai_response(db: Db, user_id: uuid.UUID) -> uuid.UUID:
-    """Count the response before calling the provider, so parallel requests cannot pass the limit."""
+def used_today(db: Db, user_id: uuid.UUID) -> tuple[int, int]:
+    """AI answers and suggested cards since midnight UTC."""
+    answers, cards = db.execute(
+        select(
+            func.count().filter(UsageEvent.kind == "answer"),
+            func.coalesce(func.sum(UsageEvent.card_count), 0),
+        ).where(UsageEvent.user_id == user_id, UsageEvent.created_at >= start_of_today())
+    ).one()
+    return answers, cards
+
+
+def passages_block(passages: list[Passage]) -> str:
+    def attr(text: str) -> str:
+        return re.sub(r'["<>\n]', " ", text)
+
+    items = "\n".join(
+        f'<passage id="{p.label}" source="{attr(p.resource_title)}" page="{p.page_number}" '
+        f'section="{attr(p.heading)}">\n{p.content.replace("</passage", "< /passage")}\n</passage>'
+        for p in passages
+    )
+    return f"<passages>\n{items}\n</passages>"
+
+
+def reserve_ai(db: Db, user_id: uuid.UUID, cards: int = 0) -> uuid.UUID:
+    """Count an answer or some cards before calling the provider, so parallel requests cannot pass the limit."""
     s = get_settings()
     db.execute(select(Profile.id).where(Profile.id == user_id).with_for_update())
     today = start_of_today()
-    used = db.scalar(select(func.count()).where(UsageEvent.user_id == user_id, UsageEvent.created_at >= today))
-    if (used or 0) >= s.daily_ai_responses:
+    answers, suggested = used_today(db, user_id)
+    if cards and suggested + cards > s.daily_ai_cards:
+        left = max(0, s.daily_ai_cards - suggested)
+        raise HTTPException(429, f"You can ask for {left} more suggested cards today. Writing your own has no limit.")
+    if not cards and answers >= s.daily_ai_responses:
         raise HTTPException(
             429,
             f"You have used today's {s.daily_ai_responses} AI answers. Your documents and flashcards still work.",
@@ -50,7 +76,13 @@ def reserve_ai_response(db: Db, user_id: uuid.UUID) -> uuid.UUID:
     )
     if (tokens or 0) >= s.monthly_token_ceiling:
         raise HTTPException(429, "MarginOwl has reached its AI budget for this month.")
-    event = UsageEvent(user_id=user_id, provider=s.ai_provider, model=ai.model_name())
+    event = UsageEvent(
+        user_id=user_id,
+        kind="cards" if cards else "answer",
+        card_count=cards,
+        provider=s.ai_provider,
+        model=ai.model_name(),
+    )
     db.add(event)
     db.flush()
     return event.id
@@ -61,16 +93,7 @@ def build_prompt(body: ExplainIn, evidence: Evidence, history: list[Message]) ->
     parts = [f"Style: {MODES[body.mode]}", f"Answer in {LANGUAGES[body.language]}."]
     system = SYSTEM + ("\n\n" + GENERAL if general else "")
     if not general:
-
-        def attr(text: str) -> str:
-            return re.sub(r'["<>\n]', " ", text)
-
-        passages = "\n".join(
-            f'<passage id="{p.label}" source="{attr(p.resource_title)}" page="{p.page_number}" '
-            f'section="{attr(p.heading)}">\n{p.content.replace("</passage", "< /passage")}\n</passage>'
-            for p in evidence.passages
-        )
-        parts.append(f"<passages>\n{passages}\n</passages>")
+        parts.append(passages_block(evidence.passages))
         if evidence.missing_terms:
             words = ", ".join(evidence.missing_terms)
             parts.append(
@@ -190,7 +213,7 @@ def explain(body: ExplainIn, user: User, db: Db) -> StreamingResponse:
         )
 
     call_ai = ai.configured() and (body.allow_general_knowledge or evidence.status != "none")
-    usage_id = reserve_ai_response(db, user.id) if call_ai else None
+    usage_id = reserve_ai(db, user.id) if call_ai else None
     if conversation not in db:
         db.add(conversation)
         db.flush()

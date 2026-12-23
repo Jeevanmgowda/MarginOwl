@@ -34,16 +34,17 @@ from app.config import get_settings
 from app.models import (
     Bookmark,
     Card,
+    Deck,
     Highlight,
     Profile,
     Resource,
     ResourcePage,
     ReviewEvent,
     Subject,
-    UsageEvent,
+    Suggestion,
 )
 from app.owned import owned
-from app.tutor import start_of_today
+from app.tutor import used_today
 
 log = logging.getLogger(__name__)
 router = APIRouter()
@@ -199,11 +200,13 @@ def delete_account(body: s.DeleteAccount, user: User, db: Db, response: Response
 @router.get("/usage", tags=["session"])
 def usage(user: User, db: Db) -> s.UsageOut:
     c = get_settings()
-    used = select(func.count()).where(UsageEvent.user_id == user.id, UsageEvent.created_at >= start_of_today())
+    answers, cards = used_today(db, user.id)
     stored = select(func.coalesce(func.sum(Resource.size_bytes), 0)).where(Resource.user_id == user.id)
     return s.UsageOut(
-        ai_responses_today=db.scalar(used) or 0,
+        ai_responses_today=answers,
         ai_responses_limit=c.daily_ai_responses,
+        ai_cards_today=cards,
+        ai_cards_limit=c.daily_ai_cards,
         storage_bytes=db.scalar(stored) or 0,
         storage_limit=c.max_storage_bytes,
     )
@@ -474,6 +477,55 @@ def delete_resource(resource_id: uuid.UUID, user: User, db: Db) -> None:
 # --- Flashcards and reviews ---
 
 
+@router.get("/decks", tags=["cards"])
+def list_decks(user: User, db: Db) -> list[s.DeckOut]:
+    rows = db.execute(
+        select(Deck, func.count(Card.id), func.count(Card.id).filter(Card.due_at <= func.now()))
+        .outerjoin(Card, Card.deck_id == Deck.id)
+        .where(Deck.user_id == user.id)
+        .group_by(Deck.id)
+        .order_by(Deck.name)
+    )
+    return [
+        s.DeckOut.model_validate(deck).model_copy(update={"card_count": cards, "due_count": due})
+        for deck, cards, due in rows
+    ]
+
+
+def _save_deck(db: Db, deck: Deck) -> s.DeckOut:
+    db.add(deck)
+    try:
+        db.commit()
+    except IntegrityError as e:
+        db.rollback()
+        raise HTTPException(409, "This subject already has a deck with that name.") from e
+    return s.DeckOut.model_validate(deck)
+
+
+@router.post("/decks", status_code=201, tags=["cards"])
+def create_deck(body: s.DeckIn, user: User, db: Db) -> s.DeckOut:
+    owned(db, Subject, body.subject_id, user.id)
+    return _save_deck(db, Deck(user_id=user.id, **body.model_dump()))
+
+
+@router.put("/decks/{deck_id}", tags=["cards"])
+def rename_deck(deck_id: uuid.UUID, body: s.DeckEdit, user: User, db: Db) -> s.DeckOut:
+    deck = owned(db, Deck, deck_id, user.id)
+    deck.name = body.name
+    return _save_deck(db, deck)
+
+
+@router.delete("/decks/{deck_id}", status_code=204, tags=["cards"])
+def delete_deck(deck_id: uuid.UUID, user: User, db: Db) -> None:
+    db.delete(owned(db, Deck, deck_id, user.id))  # its cards stay, without a deck
+    db.commit()
+
+
+def check_deck(db: Db, deck_id: uuid.UUID | None, subject_id: uuid.UUID, user_id: uuid.UUID) -> None:
+    if deck_id and owned(db, Deck, deck_id, user_id).subject_id != subject_id:
+        raise HTTPException(422, "That deck belongs to another subject.")
+
+
 @router.get("/cards", tags=["cards"])
 def list_cards(user: User, db: Db, subject_id: uuid.UUID | None = None) -> list[s.CardOut]:
     query = select(Card).where(Card.user_id == user.id).order_by(Card.created_at.desc())
@@ -485,8 +537,17 @@ def list_cards(user: User, db: Db, subject_id: uuid.UUID | None = None) -> list[
 @router.post("/cards", status_code=201, tags=["cards"])
 def create_card(body: s.CardIn, user: User, db: Db) -> s.CardOut:
     owned(db, Subject, body.subject_id, user.id)
+    check_deck(db, body.deck_id, body.subject_id, user.id)
+    values = body.model_dump(exclude={"suggestion_id"})
     title = ""
-    if body.source_resource_id:
+    if body.suggestion_id:
+        # The lock makes a repeated approval wait, then find the suggestion gone.
+        suggestion = owned(db, Suggestion, body.suggestion_id, user.id, lock=True)
+        title = suggestion.source_title
+        for name in ("source_resource_id", "source_page", "source_quote"):
+            values[name] = getattr(suggestion, name)
+        db.delete(suggestion)
+    elif body.source_resource_id:
         source = owned(db, Resource, body.source_resource_id, user.id)
         if source.page_count and (body.source_page or 1) > source.page_count:
             raise HTTPException(422, "The source page is outside the document.")
@@ -494,7 +555,7 @@ def create_card(body: s.CardIn, user: User, db: Db) -> s.CardOut:
     now = datetime.now(UTC)
     card = Card(
         user_id=user.id,
-        **body.model_dump(),
+        **values,
         source_title=title,
         fsrs_state=scheduling.new_state(now),
         due_at=now,
@@ -507,7 +568,9 @@ def create_card(body: s.CardIn, user: User, db: Db) -> s.CardOut:
 @router.put("/cards/{card_id}", tags=["cards"])
 def edit_card(card_id: uuid.UUID, body: s.CardEdit, user: User, db: Db) -> s.CardOut:
     card = owned(db, Card, card_id, user.id)
-    card.front, card.back = body.front, body.back
+    check_deck(db, body.deck_id, card.subject_id, user.id)
+    for name, value in body.model_dump().items():
+        setattr(card, name, value)
     db.commit()
     return s.CardOut.model_validate(card)
 
@@ -519,11 +582,13 @@ def delete_card(card_id: uuid.UUID, user: User, db: Db) -> None:
 
 
 @router.get("/reviews/due", tags=["reviews"])
-def due_reviews(user: User, db: Db, subject_id: uuid.UUID | None = None) -> s.DueOut:
+def due_reviews(user: User, db: Db, subject_id: uuid.UUID | None = None, deck_id: uuid.UUID | None = None) -> s.DueOut:
     now = datetime.now(UTC)
     mine = [Card.user_id == user.id]
     if subject_id:
         mine.append(Card.subject_id == subject_id)
+    if deck_id:
+        mine.append(Card.deck_id == deck_id)
     due = [*mine, Card.due_at <= now]
     cards = db.scalars(select(Card).where(*due).order_by(Card.due_at, Card.id).limit(50))
     return s.DueOut(
