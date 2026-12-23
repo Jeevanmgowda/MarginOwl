@@ -26,7 +26,7 @@ The API checks also passed locally on Linux with the locked dependencies and Pos
 - The evaluation questions. An AI wrote them and no person has reviewed them.
 - Data kept after an abrupt stop. It worked before the latest features and was not repeated
 - Highlights on complex PDFs, such as rotated text and equations
-- Real Redis, `compose.yaml` and the CI workflow
+- Real Redis, `compose.yaml` and the updated CI workflow (not yet run)
 - Semantic search with real embeddings
 - Safari, Firefox, screen readers and physical phones
 - Deployment

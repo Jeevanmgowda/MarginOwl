@@ -24,6 +24,12 @@ export default defineConfig({
     url: "http://localhost:3000/api/v1/config",
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
-    env: { MARGINOWL_HOME: path.join(tmpdir(), "marginowl-e2e"), MARGINOWL_AI_PROVIDER: "demo" },
+    env: {
+      MARGINOWL_HOME: path.join(tmpdir(), "marginowl-e2e"),
+      MARGINOWL_AI_PROVIDER: "demo",
+      ...(process.env.MARGINOWL_DATABASE_URL
+        ? { MARGINOWL_DATABASE_URL: process.env.MARGINOWL_DATABASE_URL }
+        : {}),
+    },
   },
 });

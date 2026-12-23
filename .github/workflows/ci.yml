@@ -34,6 +34,14 @@ jobs:
 
   web:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: marginowl
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -51,6 +59,8 @@ jobs:
       - run: pnpm lint && pnpm typecheck && pnpm test && pnpm build
       - run: pnpm --filter @marginowl/web exec playwright install --with-deps chromium
       - run: pnpm e2e
+        env:
+          MARGINOWL_DATABASE_URL: 'postgresql+psycopg://postgres@127.0.0.1:5432/marginowl'
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
