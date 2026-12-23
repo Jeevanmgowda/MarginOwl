@@ -1,0 +1,104 @@
+"""Run all of MarginOwl locally without Docker: PostgreSQL, a Redis-compatible queue, API, worker and web app.
+
+Data lives in ~/.marginowl (override with MARGINOWL_HOME), outside the repository and any synced folder.
+"""
+
+import argparse
+import os
+import secrets
+import shutil
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+import pixeltable_pgserver
+import psycopg
+from fakeredis import TcpFakeServer
+
+ROOT = Path(__file__).resolve().parents[1]
+API = ROOT / "services" / "api"
+HOME = Path(os.environ.get("MARGINOWL_HOME", Path.home() / ".marginowl"))
+
+
+def start_database() -> tuple[pixeltable_pgserver.PostgresServer, str]:
+    server = pixeltable_pgserver.get_server(HOME / "postgres")
+    with psycopg.connect(server.get_uri(), autocommit=True) as conn:
+        if not conn.execute("select 1 from pg_database where datname = 'marginowl'").fetchone():
+            conn.execute("create database marginowl")
+    return server, server.get_uri("marginowl").replace("postgresql://", "postgresql+psycopg://", 1)
+
+
+def dev_secret() -> str:
+    path = HOME / "dev-auth-secret"
+    if not path.exists():
+        path.write_text(secrets.token_urlsafe(48))
+    return path.read_text()
+
+
+def stop(process: subprocess.Popen) -> None:
+    if process.poll() is not None:
+        return
+    if os.name == "nt":  # terminate() would leave the grandchildren of pnpm and dramatiq running
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True)
+    else:
+        process.terminate()
+    process.wait(timeout=15)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--web-port", default="3000")
+    parser.add_argument("--api-port", default="8000")
+    parser.add_argument("--redis-port", type=int, default=6399)
+    parser.add_argument("--no-web", action="store_true")
+    parser.add_argument("--web-command", choices=["dev", "start"], default="dev")
+    args = parser.parse_args()
+
+    HOME.mkdir(parents=True, exist_ok=True)
+    server, database_url = start_database()
+    queue = TcpFakeServer(("127.0.0.1", args.redis_port), server_type="redis")
+    queue.daemon_threads = True
+    threading.Thread(target=queue.serve_forever, daemon=True).start()
+
+    env = os.environ | {
+        "MARGINOWL_DATABASE_URL": database_url,
+        "MARGINOWL_REDIS_URL": f"redis://127.0.0.1:{args.redis_port}/0",
+        "MARGINOWL_DEV_AUTH_SECRET": dev_secret(),
+        "MARGINOWL_STORAGE_DIR": str(HOME / "files"),
+        "MARGINOWL_API_URL": f"http://127.0.0.1:{args.api_port}",
+        "PYTHONUNBUFFERED": "1",
+    }
+    processes: list[subprocess.Popen] = []
+    try:
+        python = [sys.executable, "-m"]
+        subprocess.run([*python, "alembic", "upgrade", "head"], cwd=API, env=env, check=True)
+        requeue = "from app.worker import requeue_unfinished; requeue_unfinished()"
+        subprocess.run([sys.executable, "-c", requeue], cwd=API, env=env, check=True)
+        uvicorn = ["uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", args.api_port]
+        processes.append(subprocess.Popen([*python, *uvicorn], cwd=API, env=env))
+        worker = ["dramatiq", "app.worker", "--processes", "1", "--threads", "2"]
+        processes.append(subprocess.Popen([*python, *worker], cwd=API, env=env))
+        if not args.no_web:
+            node = shutil.which("node") or "node"
+            web = ROOT / "apps" / "web"
+            next_bin = next(p for p in (web, ROOT) if (p / "node_modules/next/dist/bin/next").exists())
+            command = [node, str(next_bin / "node_modules/next/dist/bin/next"), args.web_command]
+            # Loopback only: development sign-in has no password, so other devices on the network must not reach it.
+            command += ["-H", "localhost", "-p", args.web_port]
+            processes.append(subprocess.Popen(command, cwd=web, env=env))
+            print(f"\nMarginOwl: http://localhost:{args.web_port}  (Ctrl+C stops everything)\n", flush=True)
+        while all(p.poll() is None for p in processes):
+            time.sleep(0.5)
+        sys.exit("A process stopped unexpectedly. See the output above.")
+    except KeyboardInterrupt:
+        print("Stopping MarginOwl")
+    finally:
+        for process in reversed(processes):
+            stop(process)
+        server.cleanup()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,9 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "tasks": {
+    "build": { "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**"], "env": ["MARGINOWL_API_URL"] },
+    "lint": {},
+    "typecheck": {},
+    "test": {}
+  }
+}

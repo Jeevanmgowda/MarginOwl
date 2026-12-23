@@ -1,0 +1,7 @@
+packages:
+  - apps/*
+  - packages/*
+# Symlinked node_modules do not survive synced folders such as OneDrive.
+minimumReleaseAgeExclude:
+  - lucide-react@1.96.0
+nodeLinker: hoisted

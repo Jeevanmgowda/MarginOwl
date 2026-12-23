@@ -1,0 +1,16 @@
+node_modules
+.next
+.turbo
+next-env.d.ts
+apps/web/public/pdfjs
+*.tsbuildinfo
+test-results
+playwright-report
+.venv
+__pycache__
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.env
+.env.*
+!.env.example
