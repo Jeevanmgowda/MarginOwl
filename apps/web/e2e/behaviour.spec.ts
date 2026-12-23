@@ -338,5 +338,34 @@ for (const theme of ["light", "dark"] as const) {
       await audit("choices");
       expect(errors).toEqual([]);
     });
+
+    test("quizzes, questions and results", async ({ page }, info) => {
+      const { audit, errors } = await auditor(page, info, theme);
+      await signIn(page, "sweep");
+      await createSubject(page, "Operating Systems and Computer Architecture");
+      await uploadPdf(page);
+      // The demo provider writes no maths, so one question gets some on its way to the screen.
+      await page.route(/\/api\/v1\/quizzes\/[\w-]+$/, async (route) => {
+        const response = await route.fetch();
+        const body = await response.json();
+        body.questions[0].options[0] = "$EAT = h(t + m) + (1 - h)(t + 2m) + \\frac{a + b + c}{d}$";
+        await route.fulfill({ response, json: body });
+      });
+      await page.goto("/quizzes");
+      await page.getByRole("button", { name: "Make quiz" }).click();
+      await expect(page.getByRole("radiogroup").first()).toBeVisible();
+      await page.getByRole("radio").nth(1).check();
+      await audit("quiz");
+      await page.getByRole("button", { name: "Check my answers" }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await audit("quiz-unanswered");
+      await page.getByRole("button", { name: "Check anyway" }).click();
+      await expect(page.getByRole("heading", { level: 1, name: /correct$/ })).toBeFocused();
+      await audit("results");
+      await page.getByRole("link", { name: "Back to quizzes" }).click();
+      await expect(page.getByRole("link", { name: /^Last result/ })).toBeVisible();
+      await audit("quizzes");
+      expect(errors).toEqual([]);
+    });
   });
 }

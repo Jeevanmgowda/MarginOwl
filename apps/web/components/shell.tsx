@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { BarChart3, BookOpen, Check, Layers, LogOut, Settings, Sun, UserRound, type LucideIcon } from "lucide-react";
+import { BarChart3, BookOpen, Check, Layers, ListChecks, LogOut, Settings, Sun, UserRound, type LucideIcon } from "lucide-react";
 import { useTheme } from "next-themes";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -14,6 +14,7 @@ const NAV: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/", label: "Today", icon: Sun },
   { href: "/library", label: "Library", icon: BookOpen },
   { href: "/cards", label: "Flashcards", icon: Layers },
+  { href: "/quizzes", label: "Quizzes", icon: ListChecks },
   { href: "/progress", label: "Progress", icon: BarChart3 },
 ];
 
@@ -150,7 +151,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         aria-label="Main"
         className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
       >
-        <ul className="grid grid-cols-4">
+        <ul className="grid grid-cols-5">
           {NAV.map(({ href, label, icon: Icon }) => (
             <li key={href}>
               <Link

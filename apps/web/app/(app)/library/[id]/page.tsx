@@ -57,7 +57,7 @@ function ResourceRow({ resource: r }: { resource: Resource }) {
         open={confirming}
         onClose={() => setConfirming(false)}
         title="Delete this document?"
-        description={`${r.title} and its conversations will be deleted for good. Flashcards you made from it are kept.`}
+        description={`${r.title} and its conversations will be deleted for good. Flashcards and quizzes made from it are kept.`}
         action="Delete document"
         mutation={remove}
       />
@@ -195,7 +195,7 @@ export default function SubjectPage() {
         open={confirming}
         onClose={() => setConfirming(false)}
         title="Delete this subject?"
-        description={`This permanently deletes ${plural(mine.length, "document")}, ${plural(subject.card_count, "flashcard")} and all review history in ${subject.name}.`}
+        description={`This permanently deletes ${plural(mine.length, "document")}, ${plural(subject.card_count, "flashcard")} and all quizzes and review history in ${subject.name}.`}
         action="Delete subject"
         mutation={remove}
       />

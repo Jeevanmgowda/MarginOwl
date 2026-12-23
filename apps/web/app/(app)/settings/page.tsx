@@ -38,7 +38,7 @@ function DeleteAccount({ email }: { email: string }) {
         open={open}
         onClose={close}
         title="Delete your account?"
-        description="This permanently deletes your subjects, documents, questions, highlights, flashcards and review history. It cannot be undone. Download your data first if you want to keep it."
+        description="This permanently deletes your subjects, documents, questions, highlights, flashcards, quizzes and review history. It cannot be undone. Download your data first if you want to keep it."
       >
         <form
           className="space-y-4"

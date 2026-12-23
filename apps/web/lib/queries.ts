@@ -66,6 +66,20 @@ export const suggestionsQuery = queryOptions({
   queryFn: () => unwrap(api.GET("/api/v1/cards/suggestions")),
 });
 
+export const quizzesQuery = queryOptions({ queryKey: ["quizzes"], queryFn: () => unwrap(api.GET("/api/v1/quizzes")) });
+
+export const quizQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["quizzes", id],
+    queryFn: () => unwrap(api.GET("/api/v1/quizzes/{quiz_id}", { params: { path: { quiz_id: id } } })),
+  });
+
+export const attemptQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["attempts", id],
+    queryFn: () => unwrap(api.GET("/api/v1/attempts/{attempt_id}", { params: { path: { attempt_id: id } } })),
+  });
+
 export const usageQuery = queryOptions({ queryKey: ["usage"], queryFn: () => unwrap(api.GET("/api/v1/usage")) });
 
 export const dueQuery = queryOptions({
