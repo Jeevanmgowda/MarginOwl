@@ -1,0 +1,26 @@
+# AI pipeline
+
+1. **Find the topic.** Instruction words ("explain", "in simple terms", "from this PDF") are removed. A follow-up such as "simpler please" uses the previous question's topic.
+2. **Search.** PostgreSQL full-text search on headings and text, plus vector search when an embedding model is set. Results are merged by reciprocal rank fusion, up to 8 passages.
+3. **Judge the evidence.** Rare topic words count more than common ones. The result is strong, weak or none. With none, no AI call is made and the student is told.
+4. **Answer.** Passages are sent as evidence, not instructions. The model cites `[P1]`, or starts with `[INSUFFICIENT]` when the passages do not cover the question.
+5. **Check citations.** Labels that were not supplied are removed. Quotes and page numbers come from the database, never from the model.
+6. **Record usage.** Daily answers and monthly tokens are limited per student.
+
+## Providers
+
+| `MARGINOWL_AI_PROVIDER` | Behaviour |
+|---|---|
+| `none` (default) | Shows matching passages. Does not use the daily limit |
+| `anthropic` | Default model `claude-opus-5-6` |
+| `openai` | Any OpenAI-compatible API. Set the model, and the base URL if needed |
+| `demo` | Quotes passages without a model. Development only |
+
+Claude Opus 5.6 requires 30-day data retention at Anthropic. Under zero data retention, set `MARGINOWL_AI_MODEL=claude-opus-5-5`. For models that support it, a refused request is retried on Anthropic's default fallback model.
+
+## Known limits
+
+- No evaluation set exists yet. The similarity cut-off (0.35) and the strong-evidence threshold (0.5) are untuned.
+- Keyword search uses English word forms. Kannada or Hindi documents match exact words only, unless embeddings are on.
+- Pages after a chapter heading inherit that heading, so a later page of the chapter can be sent to the model for its title. Without a model, those pages are left out.
+- Scanned pages have no text. There is no OCR yet.

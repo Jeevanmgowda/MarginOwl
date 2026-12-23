@@ -1,0 +1,18 @@
+# Security
+
+- **Sessions.** Tokens are in HTTP-only, SameSite=Lax cookies, and Secure outside development. JavaScript cannot read them.
+- **Development sign-in** needs no password. The API refuses to start with it when `MARGINOWL_ENV` is not `development`, and `pnpm dev` accepts connections from this computer only.
+- **Ownership.** Every route looks up data by student id. Another student's id gives 404, the same as one that does not exist. A test calls the routes as a second student.
+- **Uploads.** Checked for size, PDF signature, page count and total storage. Storage names are generated, not taken from the file name.
+- **Prompt injection.** Document text is sent as evidence with an instruction to ignore commands inside it. The model has no tools. Answers cannot render HTML, images or working outside links, so a hostile document cannot send data out through one.
+- **Browser.** A content security policy allows only this origin. PDF text is escaped before highlighting.
+- **Secrets.** Read only from `MARGINOWL_` variables on the server.
+
+## Before a public launch
+
+- Request rate limiting. Only AI answers are limited today.
+- A nonce-based script policy. Next.js inline scripts currently need `'unsafe-inline'`.
+- Malware scanning, and extraction in an isolated process with a memory limit.
+- Account export and deletion.
+- A dependency audit in CI, and an outside security review.
+- A test against a real Supabase project. Only simulated replies have been used.
