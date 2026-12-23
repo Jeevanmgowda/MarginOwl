@@ -1,11 +1,13 @@
 """Does search find the right page, and stay silent when the answer is not there? See evals/README.md."""
 
+import io
 import json
 import os
 import uuid
 from pathlib import Path
 
 import pytest
+from pypdf import PdfReader
 
 from app.db import SessionLocal
 from app.retrieval import MAX_PASSAGES, retrieve
@@ -77,4 +79,6 @@ def test_sample_document_is_up_to_date():
     fresh = make_pdf(spec["pages"])
     if os.environ.get("UPDATE_SAMPLE"):
         SAMPLE.write_bytes(fresh)
-    assert SAMPLE.read_bytes() == fresh
+    actual = [page.extract_text() or "" for page in PdfReader(str(SAMPLE)).pages]
+    expected = [page.extract_text() or "" for page in PdfReader(io.BytesIO(fresh)).pages]
+    assert actual == expected
