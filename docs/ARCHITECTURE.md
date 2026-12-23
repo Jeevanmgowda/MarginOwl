@@ -16,6 +16,8 @@ The browser only talks to the web origin. Next.js forwards `/api/v1`, so the ses
 
 **Ask.** See [AI_PIPELINE.md](AI_PIPELINE.md). The answer streams as server-sent events: `start`, `delta`, then `done` or `error`.
 
+**Marks.** The API and the browser extract text with different libraries, so spaces and punctuation differ. A highlight is stored as its quote and the number of letters and digits before it. The browser marks that spot only if the quote is really there (`apps/web/lib/highlight.ts`).
+
 **Review.** The browser creates an `operation_id` when it shows a card and reuses it on retry. A unique constraint makes a repeated save return the first result.
 
 ## Decisions that differ from the specification

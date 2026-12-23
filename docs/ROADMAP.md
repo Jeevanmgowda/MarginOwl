@@ -6,17 +6,13 @@ Phases follow [PRODUCT_SPEC.md](PRODUCT_SPEC.md), section 14.
 
 The CI workflow and `compose.yaml` are written but have never run.
 
-## Phase 1: First complete study experience. Core journey built
+## Phase 1: First complete study experience. Built, not proven
 
-Left to do:
+Left to do, and all need you:
 
-- Onboarding
-- Highlights and bookmarks that stay on the page
-- Search inside a document
-- Password reset
-- Account export and deletion
-- An evaluation set for search and answers
 - A trial with a real AI provider and real textbooks
+- Measuring answers, not only search, which needs that provider
+- A person's review of the [evaluation questions](../services/api/evals/README.md), and questions on real documents
 
 ## Phase 2: Learning intelligence
 

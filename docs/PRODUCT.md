@@ -4,16 +4,20 @@ MarginOwl helps university students prepare for exams from their own material. T
 
 ## What a student can do
 
-1. Create a subject with an optional exam date.
-2. Upload text PDFs. A failed or partly readable file says why.
-3. Read with page navigation, zoom and a saved position.
-4. Ask about any topic. Nothing needs to be selected and the page does not need to be known. The search can cover the document, chapter, page or subject.
-5. Select text and ask about it, or turn it into a card.
-6. Choose from nine explanation styles, in English, Kannada or Hindi (needs an AI provider).
-7. Open a citation, see the passage highlighted, and return to where they were.
-8. Edit and save a flashcard from an answer. Nothing is saved without approval.
-9. Review due cards with FSRS scheduling, by touch or keyboard.
-10. See counts of real reviews, and recall after a delay once there are ten such reviews.
+1. Answer two short welcome steps, or skip them, and start with their own files, an exam date or a sample subject.
+2. Create a subject with an optional exam date.
+3. Upload text PDFs. A failed or partly readable file says why.
+4. Read with page navigation, zoom and a saved position.
+5. Ask about any topic. Nothing needs to be selected and the page does not need to be known. The search can cover the document, chapter, page or subject.
+6. Select text and ask about it, or turn it into a card.
+7. Choose from nine explanation styles, in English, Kannada or Hindi (needs an AI provider).
+8. Open a citation, see the passage highlighted, and return to where they were.
+9. Highlight text and bookmark pages. Both stay on the page and are listed with the document.
+10. Search for words inside a document.
+11. Edit and save a flashcard from an answer. Nothing is saved without approval.
+12. Review due cards with FSRS scheduling, by touch or keyboard.
+13. See counts of real reviews, and recall after a delay once there are ten such reviews.
+14. Change their preferences, reset their password (Supabase sign-in only), download their data, and delete their account.
 
 ## Rules behind it
 

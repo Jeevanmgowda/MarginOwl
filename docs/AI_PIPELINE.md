@@ -20,7 +20,8 @@ Claude Opus 5.6 requires 30-day data retention at Anthropic. Under zero data ret
 
 ## Known limits
 
-- No evaluation set exists yet. The similarity cut-off (0.35) and the strong-evidence threshold (0.5) are untuned.
+- The [evaluation set](../services/api/evals/README.md) is small, written by an AI and not reviewed by a person. The similarity cut-off (0.35) and the strong-evidence threshold (0.5) are untuned.
+- Without embeddings, questions in other words than the document are often ranked below the first place, and some uncovered questions get a partial match instead of "not covered".
 - Keyword search uses English word forms. Kannada or Hindi documents match exact words only, unless embeddings are on.
 - Pages after a chapter heading inherit that heading, so a later page of the chapter can be sent to the model for its title. Without a model, those pages are left out.
 - Scanned pages have no text. There is no OCR yet.

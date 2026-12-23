@@ -4,11 +4,13 @@ PostgreSQL 16 with pgvector. Models are in `services/api/app/models.py`. Migrati
 
 | Table | Holds |
 |---|---|
-| `profiles` | One row per student, with the auth provider's user id |
+| `profiles` | One row per student, with the auth provider's user id, preferences and when onboarding ended |
 | `subjects` | Name and exam date |
 | `resources` | File details, processing status, reading position |
 | `resource_pages` | Extracted text and warnings per page |
 | `resource_chunks` | Search text, heading, chapter, page, optional 1536-dimension embedding |
+| `highlights` | Page, quote, and how many letters and digits come before it on the page |
+| `bookmarks` | One row per document and page |
 | `conversations`, `messages` | Questions and answers, with the evidence label |
 | `message_citations` | A copy of the evidence, so sources stay visible after a document is deleted |
 | `cards` | Front, back, source, FSRS state, due time |

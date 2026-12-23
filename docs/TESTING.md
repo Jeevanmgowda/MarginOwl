@@ -2,9 +2,9 @@
 
 | Check | Command | Covers |
 |---|---|---|
-| API | `uv run pytest` in `services/api` | Extraction, search, answers, citations, scheduling, access, auth, provider adapters. Real PostgreSQL, simulated outside services |
-| Web logic | `corepack pnpm test` | Quote highlighting, stream parsing, dates |
-| Browser | `corepack pnpm e2e` | The whole journey on desktop and phone sizes with the real API, queue and worker; failures and retries; accessibility and layout |
+| API | `uv run pytest` in `services/api` | Extraction, search, answers, citations, scheduling, access, auth, marks, account export and deletion, provider adapters, and the [evaluation set](../services/api/evals/README.md). Real PostgreSQL, simulated outside services |
+| Web logic | `corepack pnpm test` | Highlighting, stream parsing, dates |
+| Browser | `corepack pnpm e2e` | The whole journey on desktop and phone sizes with the real API, queue and worker; marks and search; onboarding; export and deletion; failures and retries; accessibility and layout |
 
 Browser tests need `corepack pnpm build` first and use the demo AI provider. They use Edge on Windows. Elsewhere, run `corepack pnpm --filter @marginowl/web exec playwright install chromium`. The layout tests check nine widths from 320 to 1920 pixels in both themes, run axe at three of them, and save screenshots in `apps/web/test-results`.
 
@@ -14,6 +14,7 @@ On Windows, ending `pnpm e2e` (or closing the `pnpm dev` window instead of press
 
 ## Not covered
 
-- Answer quality. It needs an evaluation set of real documents and questions with known pages.
+- Answer quality. The evaluation set measures search only, on short generated documents.
+- Password reset with a real email. The browser test simulates the sign-in service.
 - Real AI providers, Supabase, Redis, screen readers, Safari, Firefox and physical phones.
 - Large or complex textbooks, such as two-column pages and equations.

@@ -6,19 +6,24 @@ Last updated: 23 December 2026
 
 The core journey works on a local machine: sign in, create a subject, upload a PDF, read it, ask about a topic, open the citation, save a flashcard, review it and see the review counted.
 
+Phase 1 now also has onboarding with a sample subject, highlights, bookmarks, search inside a document, settings, password reset, data export, account deletion, and an evaluation set for search.
+
 ## Checks run on Windows 11, all passing
 
-- API: 50 tests, ruff, mypy
-- Web: 9 unit tests, ESLint, type check, production build
-- Browser: 12 tests in Edge with the demo AI provider. They include the whole journey at 1280 and 375 pixels wide, and accessibility and layout checks in both themes
-- `pnpm dev` with no AI provider, checked in a browser
-- Data still present after the stack was stopped abruptly and restarted
+- API: 65 tests, ruff, mypy. Search results are in [evals/README.md](../services/api/evals/README.md)
+- Web: 12 unit tests, ESLint, type check, production build
+- Browser: 17 tests in Edge with the demo AI provider. They include the whole journey at 1280 and 375 pixels wide, marks and search, selecting with a real mouse, onboarding, export, deletion, password reset screens with a simulated sign-in service, and accessibility and layout checks in both themes
+- `pnpm dev` with no AI provider: welcome, sample subject, question, source, search inside the document
+- The new migration on a test database that already held students and documents
 
 ## Not checked
 
 - A real AI answer. The Anthropic and OpenAI adapters were tested against a local imitation only, so answer quality is unknown.
 - Real textbooks. The tests use a simple generated PDF and one two-column PDF printed by a browser. Images, unusual fonts, equations and scans have not been tried.
-- Supabase sign-in, storage and session renewal against a real project
+- Supabase sign-in, storage, session renewal, password reset and account deletion against a real project
+- The evaluation questions. An AI wrote them and no person has reviewed them.
+- Data kept after an abrupt stop. It worked before the latest features and was not repeated
+- Highlights on complex PDFs, such as rotated text and equations
 - Real Redis, `compose.yaml` and the CI workflow
 - Semantic search with real embeddings
 - Safari, Firefox, screen readers and physical phones
@@ -27,8 +32,10 @@ The core journey works on a local machine: sign in, create a subject, upload a P
 ## Continue here
 
 1. Set `MARGINOWL_AI_PROVIDER` and a key, then try three real lecture PDFs with topics whose pages you know.
-2. Turn those questions into an evaluation set and tune the thresholds in `services/api/app/retrieval.py`.
+2. Put those questions in a folder and measure search on them, as described in [evals/README.md](../services/api/evals/README.md). Then decide whether to turn on embeddings or tune `services/api/app/retrieval.py`.
 3. Consider moving the folder out of OneDrive. Syncing build output slows the machine and the tests.
-4. Build the remaining Phase 1 items in [ROADMAP.md](ROADMAP.md).
+4. Start Phase 2 in [ROADMAP.md](ROADMAP.md).
+
+Known fault: Edge ignores some mouse drags that start on PDF text, about 1 start point in 10 on the test page. Dragging again from a slightly different point works. The cause is how PDF.js stretches text to fit, not MarginOwl code.
 
 `shortcut:` comments in the code mark known limits.

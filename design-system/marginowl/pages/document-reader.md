@@ -7,3 +7,10 @@
 - Selecting text offers Explain and Make card. On phones these sit at the bottom, clear of the system selection menu.
 - Laptop (1024 px and up): the copilot is a side panel, resized by dragging or with the arrow keys.
 - Smaller screens: the copilot is a bottom sheet that can fill the screen.
+
+## Marks and search
+
+- Amber (`--highlight`) is the passage the student came to see: a source, a search match or an opened highlight. Green (`--highlight-saved`) is their own highlight. Amber wins where they overlap.
+- One "Find and marks" panel holds search, bookmarks and highlights. Ctrl+F opens it.
+- Opening a search match or a highlight keeps the reading position and offers the way back. Opening a bookmark moves the reading position.
+- Mark nothing rather than the wrong text. If a passage cannot be placed, say so.
