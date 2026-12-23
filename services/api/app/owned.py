@@ -3,10 +3,10 @@ import uuid
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
-from app.models import Card, Conversation, Resource, Subject
+from app.models import Card, Conversation, Highlight, Resource, Subject
 
 
-def owned[T: (Subject, Resource, Conversation, Card)](
+def owned[T: (Subject, Resource, Conversation, Card, Highlight)](
     db: Session, model: type[T], item_id: uuid.UUID, user_id: uuid.UUID, *, lock: bool = False
 ) -> T:
     """Load a row the user owns. Someone else's row gives the same 404 as one that does not exist."""

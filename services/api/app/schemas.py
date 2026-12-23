@@ -12,6 +12,19 @@ def _limit(max_length: int) -> StringConstraints:
 Name = Annotated[str, _limit(120)]
 ShortText = Annotated[str, _limit(2000)]
 LongText = Annotated[str, _limit(8000)]
+OptionalText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)]
+Language = Literal["en", "kn", "hi"]
+Mode = Literal[
+    "standard",
+    "simplify",
+    "deep_dive",
+    "step_by_step",
+    "example",
+    "exam_answer",
+    "prerequisites",
+    "compare",
+    "socratic",
+]
 
 
 class Out(BaseModel):
@@ -26,21 +39,52 @@ class AppConfigOut(BaseModel):
     max_upload_bytes: int
 
 
+Password = Annotated[str, Field(min_length=8, max_length=200)]
+
+
 class DevSignIn(BaseModel):
     email: EmailStr
 
 
 class Credentials(BaseModel):
     email: EmailStr
-    password: Annotated[str, Field(min_length=8, max_length=200)]
+    password: Password
 
 
 class SignUpOut(BaseModel):
     signed_in: bool
 
 
-class MeOut(Out):
+class ProfileIn(Out):
+    display_name: OptionalText = ""
+    language: Language = "en"
+    explanation_style: Mode = "standard"
+    university: OptionalText = ""
+    degree: OptionalText = ""
+    study_year: OptionalText = ""
+    study_time: Literal["", "morning", "afternoon", "evening", "night"] = ""
+    daily_minutes: Annotated[int, Field(ge=5, le=1440)] | None = None
+
+
+class MeOut(ProfileIn):
     id: uuid.UUID
+    email: str
+    onboarded_at: datetime | None
+
+
+class RecoverIn(BaseModel):
+    email: EmailStr
+
+
+class RecoveryToken(BaseModel):
+    token_hash: Annotated[str, Field(min_length=1, max_length=500)]
+
+
+class NewPassword(BaseModel):
+    password: Password
+
+
+class DeleteAccount(BaseModel):
     email: str
 
 
@@ -75,17 +119,37 @@ class PositionIn(BaseModel):
     page: Annotated[int, Field(ge=1)]
 
 
-Mode = Literal[
-    "standard",
-    "simplify",
-    "deep_dive",
-    "step_by_step",
-    "example",
-    "exam_answer",
-    "prerequisites",
-    "compare",
-    "socratic",
-]
+class HighlightIn(BaseModel):
+    page_number: Annotated[int, Field(ge=1)]
+    start: Annotated[int, Field(ge=0, le=10_000_000)]
+    quote: Annotated[str, _limit(4000)]
+
+
+class HighlightOut(Out):
+    id: uuid.UUID
+    page_number: int
+    start: int
+    quote: str
+
+
+class MarksOut(BaseModel):
+    bookmarks: list[int]
+    highlights: list[HighlightOut]
+
+
+class SearchHit(BaseModel):
+    """One page. The text is the first match with what surrounds it."""
+
+    page_number: int
+    matches: int
+    before: str
+    match: str
+    after: str
+
+
+class SearchOut(BaseModel):
+    total_pages: int
+    hits: list[SearchHit]
 
 
 class ExplainIn(BaseModel):
@@ -93,7 +157,7 @@ class ExplainIn(BaseModel):
     resource_id: uuid.UUID
     scope: Literal["selection", "page", "chapter", "resource", "subject"] = "resource"
     mode: Mode = "standard"
-    language: Literal["en", "kn", "hi"] = "en"
+    language: Language = "en"
     selected_text: Annotated[str, Field(max_length=4000)] = ""
     page_number: Annotated[int, Field(ge=1)] | None = None
     allow_general_knowledge: bool = False

@@ -1,3 +1,4 @@
+import logging
 import uuid
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
@@ -13,8 +14,11 @@ from app.config import get_settings
 from app.db import get_db
 from app.models import Profile
 
+log = logging.getLogger(__name__)
+
 ACCESS_COOKIE = "mo_access"
 REFRESH_COOKIE = "mo_refresh"
+RECOVERY_COOKIE = "mo_recovery"
 REFRESH_PATH = "/api/v1/auth"
 DEV_ISSUER = "marginowl-dev"
 AUDIENCE = "authenticated"
@@ -52,12 +56,19 @@ def issue_dev_token(email: str) -> str:
     return jwt.encode(claims, s.dev_auth_secret, "HS256")
 
 
-def supabase_auth(path: str, body: dict[str, str]) -> dict[str, Any]:
+def supabase_auth(
+    path: str,
+    body: dict[str, str] | None = None,
+    *,
+    method: str = "POST",
+    token: str = "",
+    refused: str = "That email and password did not work.",
+) -> dict[str, Any]:
+    """Call Supabase Auth. `refused` is what the student sees when Supabase turns the request down."""
     s = get_settings()
     try:
-        r = httpx.post(
-            f"{s.supabase_url}/auth/v1/{path}", json=body, headers={"apikey": s.supabase_anon_key}, timeout=15
-        )
+        headers = {"apikey": s.supabase_anon_key} | ({"Authorization": f"Bearer {token}"} if token else {})
+        r = httpx.request(method, f"{s.supabase_url}/auth/v1/{path}", json=body, headers=headers, timeout=15)
     except httpx.HTTPError as e:
         raise HTTPException(502, "The sign-in service is unreachable. Try again shortly.") from e
     if r.status_code == 429:
@@ -65,8 +76,30 @@ def supabase_auth(path: str, body: dict[str, str]) -> dict[str, Any]:
     if r.status_code >= 500:
         raise HTTPException(502, "The sign-in service had a problem. Try again shortly.")
     if r.is_error:
-        raise HTTPException(401, "That email and password did not work.")
+        raise HTTPException(401, refused)
     return r.json()
+
+
+def delete_auth_user(user_id: uuid.UUID) -> None:
+    s = get_settings()
+    key = s.supabase_service_role_key
+    headers = {"apikey": key, "Authorization": f"Bearer {key}"}
+    r = httpx.request("DELETE", f"{s.supabase_url}/auth/v1/admin/users/{user_id}", headers=headers, timeout=15)
+    if r.status_code != 404:  # already gone, for example on a second attempt
+        r.raise_for_status()
+
+
+def start_session(db: Session, response: Response, access: str, refresh: str | None = None) -> None:
+    """Sign in. Only this creates a profile, so an old token cannot bring a deleted account back."""
+    try:
+        claims = decode_token(access)
+    except jwt.PyJWTError as e:
+        log.exception("The token just issued was not accepted. Check the sign-in settings.")
+        raise HTTPException(502, "The sign-in service had a problem. Try again shortly.") from e
+    values = {"id": uuid.UUID(claims["sub"]), "email": claims.get("email", "")}
+    db.execute(insert(Profile).values(values).on_conflict_do_nothing())
+    db.commit()
+    set_session(response, access, refresh)
 
 
 def set_session(response: Response, access: str, refresh: str | None = None) -> None:
@@ -101,10 +134,7 @@ def current_user(request: Request, db: Annotated[Session, Depends(get_db)]) -> P
         raise HTTPException(401, "Your session has ended. Sign in again.") from e
     profile = db.get(Profile, user_id)
     if profile is None:
-        # Two first requests can arrive together, so let the database settle who inserts.
-        db.execute(insert(Profile).values(id=user_id, email=claims.get("email", "")).on_conflict_do_nothing())
-        db.commit()
-        profile = db.get_one(Profile, user_id)
+        raise HTTPException(401, "Sign in to continue.")
     return profile
 
 

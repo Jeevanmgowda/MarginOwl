@@ -1,3 +1,4 @@
+import re
 import uuid
 
 import httpx
@@ -16,14 +17,15 @@ SECRET = "s" * 40
 
 def test_every_route_needs_a_session():
     public = {"/config", "/auth/dev", "/auth/session", "/auth/signup", "/auth/refresh", "/auth/signout"}
+    public |= {"/auth/recover", "/auth/recover/verify", "/auth/password"}  # each needs its own proof
     client = TestClient(app)
     checked = 0
     for path, methods in app.openapi()["paths"].items():
         if path == "/health" or path.removeprefix("/api/v1") in public:
             continue
         for method in methods:
-            url = path.replace("{resource_id}", str(uuid.uuid4())).replace("{subject_id}", str(uuid.uuid4()))
-            assert client.request(method, url.replace("{card_id}", str(uuid.uuid4()))).status_code == 401, path
+            url = re.sub(r"\{\w+_id\}", str(uuid.uuid4()), path).replace("{page}", "1")
+            assert client.request(method, url).status_code == 401, path
             checked += 1
     assert checked > 15
 
@@ -35,12 +37,20 @@ def test_another_student_gets_404_everywhere(client, other_client, book):
     asked = client.post("tutor/explain", json={"resource_id": rid, "question": "Explain deadlocks"})
     conversation = asked.text.split('"conversation_id": "')[1][:36]
     text = {"front": "x", "back": "y"}
+    mark = {"page_number": 85, "start": 0, "quote": "Deadlocks"}
+    highlight = client.post(f"resources/{rid}/highlights", json=mark).json()
     attempts = [
         ("GET", f"resources/{rid}", None),
         ("GET", f"resources/{rid}/file", None),
         ("GET", f"resources/{rid}/conversation", None),
         ("PUT", f"resources/{rid}/position", {"page": 1}),
         ("POST", f"resources/{rid}/retry", None),
+        ("GET", f"resources/{rid}/search?q=deadlock", None),
+        ("GET", f"resources/{rid}/marks", None),
+        ("PUT", f"resources/{rid}/bookmarks/1", None),
+        ("DELETE", f"resources/{rid}/bookmarks/1", None),
+        ("POST", f"resources/{rid}/highlights", mark),
+        ("DELETE", f"highlights/{highlight['id']}", None),
         ("DELETE", f"resources/{rid}", None),
         ("PUT", f"subjects/{sid}", {"name": "Mine now"}),
         ("DELETE", f"subjects/{sid}", None),
@@ -85,13 +95,13 @@ def test_supabase_session(settings, monkeypatch):
     expired = jwt.encode({**claims, "exp": 1}, SECRET, "HS256")
     calls = []
 
-    def post(target, json, headers, timeout):
+    def request(method, target, json, headers, timeout):
         calls.append((target, json))
         ok = json.get("password") == "correct-horse" or json.get("refresh_token") == "r1"
         body = {"access_token": good, "refresh_token": "r2"} if ok else {"msg": "Invalid login credentials"}
         return httpx.Response(200 if ok else 400, json=body)
 
-    monkeypatch.setattr(auth.httpx, "post", post)
+    monkeypatch.setattr(auth.httpx, "request", request)
     client = TestClient(app, base_url="http://testserver/api/v1/")
     assert client.post("auth/dev", json={"email": "a@b.co"}).status_code == 404
     assert client.post("auth/session", json={"email": "a@b.co", "password": "wrong-password"}).status_code == 401

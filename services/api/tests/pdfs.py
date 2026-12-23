@@ -29,6 +29,8 @@ def make_pdf(pages: list[list[str]]) -> bytes:
         if not paragraphs:
             pdf.rect(100, 300, 300, 300, fill=1)
         for paragraph in paragraphs:
+            heading = len(paragraph) < 60 and not paragraph.endswith(".")
+            pdf.setFont("Helvetica-Bold" if heading else "Helvetica", 17 if heading else 12)
             for line in textwrap.wrap(paragraph, 85):
                 pdf.drawString(60, y, line)
                 y -= 16

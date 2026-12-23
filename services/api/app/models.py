@@ -56,6 +56,14 @@ class Profile(Base):
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)  # same id as the auth provider's user
     email: Mapped[str]
     display_name: Mapped[str] = mapped_column(server_default="")
+    language: Mapped[str] = mapped_column(server_default="en")
+    explanation_style: Mapped[str] = mapped_column(server_default="standard")
+    university: Mapped[str] = mapped_column(server_default="")
+    degree: Mapped[str] = mapped_column(server_default="")
+    study_year: Mapped[str] = mapped_column(server_default="")
+    study_time: Mapped[str] = mapped_column(server_default="")
+    daily_minutes: Mapped[int | None]
+    onboarded_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = created()
 
 
@@ -97,6 +105,26 @@ class ResourcePage(Base):
     page_number: Mapped[int] = mapped_column(primary_key=True)
     text: Mapped[str]
     warning: Mapped[str] = mapped_column(server_default="")
+
+
+class Highlight(Base):
+    __tablename__ = "highlights"
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = owner()
+    resource_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("resources.id", ondelete="CASCADE"), index=True)
+    page_number: Mapped[int]
+    # Counts only the letters and digits before the highlight, as the reader does, so a repeated phrase stays put.
+    start: Mapped[int]
+    quote: Mapped[str]
+    created_at: Mapped[datetime] = created()
+
+
+class Bookmark(Base):
+    __tablename__ = "bookmarks"
+    resource_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("resources.id", ondelete="CASCADE"), primary_key=True)
+    page_number: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[uuid.UUID] = owner()
+    created_at: Mapped[datetime] = created()
 
 
 class ResourceChunk(Base):

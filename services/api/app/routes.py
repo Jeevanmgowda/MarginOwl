@@ -1,27 +1,47 @@
 import hashlib
+import json
 import logging
+import re
+import unicodedata
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+import httpx
 from fastapi import APIRouter, File, Form, HTTPException, Query, Request, Response, UploadFile
-from sqlalchemy import case, func, select
+from fastapi.encoders import jsonable_encoder
+from sqlalchemy import case, delete, func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 
-from app import ai, scheduling, storage, worker
+from app import account, ai, scheduling, storage, worker
 from app import schemas as s
 from app.auth import (
+    RECOVERY_COOKIE,
     REFRESH_COOKIE,
+    REFRESH_PATH,
     Db,
     User,
     clear_session,
+    delete_auth_user,
     issue_dev_token,
     set_session,
+    start_session,
     supabase_auth,
 )
 from app.config import get_settings
-from app.models import Card, Profile, Resource, ReviewEvent, Subject, UsageEvent
+from app.models import (
+    Bookmark,
+    Card,
+    Highlight,
+    Profile,
+    Resource,
+    ResourcePage,
+    ReviewEvent,
+    Subject,
+    UsageEvent,
+)
 from app.owned import owned
 from app.tutor import start_of_today
 
@@ -29,6 +49,7 @@ log = logging.getLogger(__name__)
 router = APIRouter()
 
 STUCK_AFTER = timedelta(minutes=15)
+MAX_HITS = 100
 
 
 # --- Configuration and session ---
@@ -47,8 +68,8 @@ def app_config() -> s.AppConfigOut:
 
 
 @router.post("/auth/dev", status_code=204, tags=["session"])
-def dev_sign_in(body: s.DevSignIn, response: Response) -> None:
-    set_session(response, issue_dev_token(body.email.lower()))
+def dev_sign_in(body: s.DevSignIn, response: Response, db: Db) -> None:
+    start_session(db, response, issue_dev_token(body.email.lower()))
 
 
 def _require_supabase() -> None:
@@ -57,20 +78,62 @@ def _require_supabase() -> None:
 
 
 @router.post("/auth/session", status_code=204, tags=["session"])
-def sign_in(body: s.Credentials, response: Response) -> None:
+def sign_in(body: s.Credentials, response: Response, db: Db) -> None:
     _require_supabase()
     data = supabase_auth("token?grant_type=password", {"email": body.email, "password": body.password})
-    set_session(response, data["access_token"], data["refresh_token"])
+    start_session(db, response, data["access_token"], data["refresh_token"])
 
 
 @router.post("/auth/signup", tags=["session"])
-def sign_up(body: s.Credentials, response: Response) -> s.SignUpOut:
+def sign_up(body: s.Credentials, response: Response, db: Db) -> s.SignUpOut:
     _require_supabase()
     data = supabase_auth("signup", {"email": body.email, "password": body.password})
     if "access_token" not in data:
         return s.SignUpOut(signed_in=False)  # the project requires email confirmation
-    set_session(response, data["access_token"], data["refresh_token"])
+    start_session(db, response, data["access_token"], data["refresh_token"])
     return s.SignUpOut(signed_in=True)
+
+
+@router.post("/auth/recover", status_code=204, tags=["session"])
+def request_password_reset(body: s.RecoverIn) -> None:
+    """The reply is the same whether or not the account exists."""
+    _require_supabase()
+    try:
+        supabase_auth("recover", {"email": body.email})
+    except HTTPException as e:
+        if e.status_code >= 500:
+            raise
+        # Supabase limits how often it emails one account, so passing that on would reveal the account exists.
+        log.warning("Password reset email was not sent: %s", e.status_code)
+
+
+@router.post("/auth/recover/verify", status_code=204, tags=["session"])
+def verify_password_reset(body: s.RecoveryToken, response: Response) -> None:
+    """Trade the emailed link, which works once, for ten minutes in which to choose a password."""
+    _require_supabase()
+    expired = "This link has expired or was already used. Ask for a new one."
+    data = supabase_auth("verify", {"type": "recovery", "token_hash": body.token_hash}, refused=expired)
+    response.set_cookie(
+        RECOVERY_COOKIE,
+        data["access_token"],
+        max_age=600,
+        httponly=True,
+        secure=get_settings().env != "development",
+        samesite="strict",
+        path=REFRESH_PATH,
+    )
+
+
+@router.put("/auth/password", status_code=204, tags=["session"])
+def set_new_password(body: s.NewPassword, request: Request, response: Response) -> None:
+    """Needs the cookie from the emailed link. An ordinary session is not enough to change a password."""
+    _require_supabase()
+    token = request.cookies.get(RECOVERY_COOKIE)
+    if not token:
+        raise HTTPException(401, "This link has expired or was already used. Ask for a new one.")
+    refused = "That password was not accepted. Choose a longer one that you have not used here before."
+    supabase_auth("user", {"password": body.password}, method="PUT", token=token, refused=refused)
+    response.delete_cookie(RECOVERY_COOKIE, path=REFRESH_PATH)
 
 
 @router.post("/auth/refresh", status_code=204, tags=["session"])
@@ -90,6 +153,47 @@ def sign_out(response: Response) -> None:
 @router.get("/me", tags=["session"])
 def me(user: User) -> s.MeOut:
     return s.MeOut.model_validate(user)
+
+
+@router.put("/me", tags=["session"])
+def update_me(body: s.ProfileIn, user: User, db: Db) -> s.MeOut:
+    for name, value in body.model_dump().items():
+        setattr(user, name, value)
+    user.onboarded_at = user.onboarded_at or datetime.now(UTC)
+    db.commit()
+    return s.MeOut.model_validate(user)
+
+
+@router.get("/me/export", tags=["session"], response_class=Response)
+def export_account(user: User, db: Db) -> Response:
+    data = jsonable_encoder(account.export(db, user))
+    headers = {"Content-Disposition": 'attachment; filename="marginowl-export.json"', "Cache-Control": "no-store"}
+    return Response(json.dumps(data, ensure_ascii=False, indent=2), media_type="application/json", headers=headers)
+
+
+@router.delete("/me", status_code=204, tags=["session"])
+def delete_account(body: s.DeleteAccount, user: User, db: Db, response: Response) -> None:
+    if body.email.strip().lower() != user.email.lower():
+        raise HTTPException(422, "That is not the email address of this account.")
+    c = get_settings()
+    if c.auth_mode == "supabase" and not c.supabase_service_role_key:
+        log.error("Account deletion needs MARGINOWL_SUPABASE_SERVICE_ROLE_KEY")
+        raise HTTPException(503, "Accounts cannot be deleted on this server yet. Nothing was deleted.")
+    db.execute(select(Profile.id).where(Profile.id == user.id).with_for_update())
+    keys = list(db.scalars(select(Resource.storage_key).where(Resource.user_id == user.id)))
+    # The sign-in account goes last. While it exists the student can sign in and try again.
+    db.execute(delete(Profile).where(Profile.id == user.id))
+    try:
+        for key in keys:
+            storage.delete(key)
+        if c.auth_mode == "supabase":
+            delete_auth_user(user.id)
+    except (httpx.HTTPError, OSError) as e:
+        db.rollback()
+        log.exception("Account deletion failed")
+        raise HTTPException(502, "Your account could not be fully deleted. Try again in a moment.") from e
+    db.commit()
+    clear_session(response)
 
 
 @router.get("/usage", tags=["session"])
@@ -266,6 +370,95 @@ def save_position(resource_id: uuid.UUID, body: s.PositionIn, user: User, db: Db
     resource = owned(db, Resource, resource_id, user.id)
     resource.last_page = min(body.page, resource.page_count or body.page)
     resource.last_opened_at = datetime.now(UTC)
+    db.commit()
+
+
+@router.get("/resources/{resource_id}/search", tags=["resources"])
+def search_resource(
+    resource_id: uuid.UUID, user: User, db: Db, q: Annotated[str, Query(min_length=2, max_length=200)]
+) -> s.SearchOut:
+    """Pages containing the exact words, ignoring case and line breaks."""
+    resource = owned(db, Resource, resource_id, user.id)
+    wanted = " ".join(unicodedata.normalize("NFKC", q).split())
+    if len(wanted) < 2:
+        raise HTTPException(422, "Type at least two characters.")
+    pattern = re.compile(re.escape(wanted), re.IGNORECASE)
+    # shortcut: reads every page of the document, move to a trigram index if searching long books becomes slow
+    pages = db.execute(
+        select(ResourcePage.page_number, ResourcePage.text)
+        .where(ResourcePage.resource_id == resource.id)
+        .order_by(ResourcePage.page_number)
+    )
+    hits = []
+    for number, raw in pages:
+        text = " ".join(unicodedata.normalize("NFKC", raw).split())
+        found = [m.span() for m in pattern.finditer(text)]
+        if found:
+            start, end = found[0]
+            hits.append(
+                s.SearchHit(
+                    page_number=number,
+                    matches=len(found),
+                    before=("…" if start > 50 else "") + text[max(0, start - 50) : start],
+                    match=text[start:end],
+                    after=text[end : end + 70] + ("…" if len(text) > end + 70 else ""),
+                )
+            )
+    return s.SearchOut(total_pages=len(hits), hits=hits[:MAX_HITS])
+
+
+@router.get("/resources/{resource_id}/marks", tags=["resources"])
+def get_marks(resource_id: uuid.UUID, user: User, db: Db) -> s.MarksOut:
+    resource = owned(db, Resource, resource_id, user.id)
+    bookmarks = select(Bookmark.page_number).where(Bookmark.resource_id == resource.id)
+    highlights = select(Highlight).where(Highlight.resource_id == resource.id)
+    return s.MarksOut(
+        bookmarks=list(db.scalars(bookmarks.order_by(Bookmark.page_number))),
+        highlights=[
+            s.HighlightOut.model_validate(h)
+            for h in db.scalars(highlights.order_by(Highlight.page_number, Highlight.start))
+        ],
+    )
+
+
+def _check_page(resource: Resource, page: int) -> None:
+    if not 1 <= page <= (resource.page_count or 0):
+        raise HTTPException(422, "That page is outside the document.")
+
+
+@router.put("/resources/{resource_id}/bookmarks/{page}", status_code=204, tags=["resources"])
+def add_bookmark(resource_id: uuid.UUID, page: int, user: User, db: Db) -> None:
+    resource = owned(db, Resource, resource_id, user.id)
+    _check_page(resource, page)
+    values = {"resource_id": resource.id, "page_number": page, "user_id": user.id}
+    db.execute(insert(Bookmark).values(values).on_conflict_do_nothing())
+    db.commit()
+
+
+@router.delete("/resources/{resource_id}/bookmarks/{page}", status_code=204, tags=["resources"])
+def remove_bookmark(resource_id: uuid.UUID, page: int, user: User, db: Db) -> None:
+    resource = owned(db, Resource, resource_id, user.id)
+    db.execute(delete(Bookmark).where(Bookmark.resource_id == resource.id, Bookmark.page_number == page))
+    db.commit()
+
+
+@router.post("/resources/{resource_id}/highlights", status_code=201, tags=["resources"])
+def add_highlight(resource_id: uuid.UUID, body: s.HighlightIn, user: User, db: Db) -> s.HighlightOut:
+    # The lock makes a repeated request find the first one's highlight.
+    resource = owned(db, Resource, resource_id, user.id, lock=True)
+    _check_page(resource, body.page_number)
+    values = body.model_dump()
+    highlight = db.scalar(select(Highlight).filter_by(resource_id=resource.id, **values))
+    if highlight is None:
+        highlight = Highlight(user_id=user.id, resource_id=resource.id, **values)
+        db.add(highlight)
+    db.commit()
+    return s.HighlightOut.model_validate(highlight)
+
+
+@router.delete("/highlights/{highlight_id}", status_code=204, tags=["resources"])
+def delete_highlight(highlight_id: uuid.UUID, user: User, db: Db) -> None:
+    db.delete(owned(db, Highlight, highlight_id, user.id))
     db.commit()
 
 
