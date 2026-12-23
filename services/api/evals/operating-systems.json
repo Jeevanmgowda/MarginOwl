@@ -1,0 +1,54 @@
+{
+  "pages": [
+    ["Chapter 1 Processes and Threads", "A process is a program in execution. It has its own address space, open files and at least one thread. The operating system records each process in a process control block, which stores the process identifier, the register contents, the scheduling priority and a pointer to the page table.", "A process moves between states. It is ready when it could run but has no processor, running when it holds one, and blocked when it waits for an event such as a disk read."],
+    ["1.2 Threads", "Threads of one process share code, data and open files, but each thread has its own stack and registers. Creating a thread is cheaper than creating a process because no address space has to be copied.", "The cost of sharing is safety. One faulty thread can overwrite data used by another, and an illegal memory access in any thread normally ends the whole process."],
+    ["1.3 Context switching", "A context switch saves the registers of the running thread in its control block and loads those of the next thread. The switch does no useful work, so it is pure overhead.", "Switching between processes costs more than switching between threads of one process. The address translation cache may have to be flushed, and the new process starts with few of its pages in the processor cache."],
+    ["Chapter 2 CPU Scheduling", "The scheduler chooses which ready process runs next. First come first served is simple, but one long job at the front delays every short job behind it. This is called the convoy effect.", "Shortest job first gives the lowest average waiting time when all jobs arrive together. It needs the length of the next CPU burst, which can only be estimated from earlier bursts."],
+    ["2.2 Round robin", "Round robin gives each ready process a fixed time quantum in turn. A process that is still running when its quantum ends goes to the back of the queue.", "A very short quantum wastes time on switching. A very long one makes round robin behave like first come first served. Interactive systems often use a quantum between 10 and 100 milliseconds."],
+    ["Chapter 3 Synchronization", "A race condition occurs when the result depends on the order in which threads happen to run. The code that touches the shared data is the critical section, and only one thread may be inside it at a time.", "A mutex is a lock with an owner: the thread that locks it must unlock it. A semaphore is a counter with two operations, wait and signal. A semaphore starting at three lets three threads proceed before the fourth one blocks."],
+    ["Chapter 4 Deadlocks", "A deadlock is a situation in which each process in a set waits for a resource held by another process in the same set, so none can continue.", "Four conditions must hold at the same time: mutual exclusion, hold and wait, no preemption, and circular wait. Breaking any one of them prevents deadlock. Making every process request resources in one agreed order breaks circular wait."],
+    ["4.2 Avoiding deadlock", "The banker's algorithm avoids deadlock by refusing risky requests. Each process states its maximum need in advance. A request is granted only if the system stays in a safe state, meaning there is some order in which every process can still finish.", "It is rarely used in general-purpose systems, because processes seldom know their maximum needs and the check is repeated for every request."],
+    ["Chapter 5 Virtual Memory", "Paging divides logical memory into pages and physical memory into frames of the same size. The page table maps each page to its frame. The translation lookaside buffer caches recent translations, so most accesses do not read the page table.", "A page fault happens when a program uses a page that is not in memory. The operating system finds a free frame, reads the page from disk, updates the table and restarts the instruction."],
+    ["5.2 Page replacement", "When no frame is free, a page must be evicted. The optimal policy removes the page that will not be used for the longest time. It cannot be built, because the future is unknown, but it is a useful yardstick.", "Least recently used evicts the page untouched for the longest time. First in first out ignores use, and can show Belady's anomaly, where adding frames causes more faults. If processes have too few frames they spend their time moving pages in and out, which is called thrashing."]
+  ],
+  "direct": [
+    ["What is a process control block?", [1]],
+    ["Explain the states of a process", [1]],
+    ["What do threads share?", [2]],
+    ["Explain context switching", [3]],
+    ["What is the convoy effect?", [4]],
+    ["Explain shortest job first scheduling", [4]],
+    ["Explain round robin scheduling", [5]],
+    ["What is a race condition?", [6]],
+    ["Difference between a mutex and a semaphore", [6]],
+    ["What is a critical section?", [6]],
+    ["Explain deadlock and its four conditions", [7]],
+    ["Explain the banker's algorithm", [8]],
+    ["What is a safe state?", [8]],
+    ["What does the translation lookaside buffer do?", [9]],
+    ["What happens during a page fault?", [9]],
+    ["Explain Belady's anomaly", [10]],
+    ["What is thrashing?", [10]]
+  ],
+  "paraphrase": [
+    ["Why is making a new thread cheaper than a new process?", [2]],
+    ["Why does swapping the running task waste time?", [3]],
+    ["What goes wrong if the time slice is too small?", [5]],
+    ["How do you stop two threads changing shared data together?", [6]],
+    ["How can ordering resource requests help?", [7]],
+    ["Why can the best eviction policy not be implemented?", [10]],
+    ["How are virtual addresses turned into physical ones quickly?", [9]],
+    ["Why does a program freeze when processes wait for each other forever?", [7]]
+  ],
+  "unsupported": [
+    "Explain the TCP three-way handshake",
+    "What is photosynthesis?",
+    "Explain RAID levels",
+    "How does the ext4 file system use inodes?",
+    "Explain symmetric encryption",
+    "What is a hypervisor?",
+    "Explain interrupt vectors",
+    "What is a process in chemical engineering distillation?",
+    "How does garbage collection work in Java?"
+  ]
+}

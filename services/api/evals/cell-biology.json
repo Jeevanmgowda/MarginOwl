@@ -1,0 +1,54 @@
+{
+  "pages": [
+    ["Chapter 1 Cell Structure", "Prokaryotic cells, such as bacteria, have no nucleus. Their DNA lies in a region called the nucleoid. Eukaryotic cells keep their DNA in a nucleus surrounded by a double membrane with pores.", "Ribosomes occur in both kinds of cell. They are not enclosed by a membrane, and they build proteins from amino acids."],
+    ["1.2 Organelles", "The rough endoplasmic reticulum carries ribosomes and folds proteins. The smooth endoplasmic reticulum makes lipids. The Golgi apparatus modifies proteins, sorts them and packs them into vesicles.", "Lysosomes contain digestive enzymes that work best in acid and break down worn-out parts of the cell. In plant cells the large central vacuole does much of this work."],
+    ["Chapter 2 Membranes and Transport", "The cell membrane is a phospholipid bilayer. The heads face water and the fatty acid tails face each other. Proteins float in it, which is why the arrangement is called the fluid mosaic model.", "Small uncharged molecules such as oxygen cross by simple diffusion. Ions and glucose need channel or carrier proteins, which is facilitated diffusion. Neither process uses energy from ATP."],
+    ["2.2 Osmosis and active transport", "Osmosis is the net movement of water across a partially permeable membrane, from higher to lower water potential. An animal cell placed in pure water swells and may burst. A plant cell becomes turgid because its wall resists.", "Active transport moves substances against their concentration gradient and needs ATP. The sodium-potassium pump moves three sodium ions out and two potassium ions in for each ATP used."],
+    ["Chapter 3 Enzymes", "An enzyme is a protein that speeds up a reaction by lowering its activation energy. The substrate binds at the active site. In the induced fit model, the site changes shape slightly as the substrate enters.", "Heating speeds the reaction until the enzyme denatures. Its shape is then lost, and the substrate no longer fits. Extreme pH has the same effect."],
+    ["3.2 Inhibition", "A competitive inhibitor resembles the substrate and blocks the active site. Adding more substrate overcomes it. A non-competitive inhibitor binds elsewhere and changes the shape of the active site, so extra substrate does not help.", "Many pathways are controlled by end-product inhibition, in which the final product slows an early enzyme."],
+    ["Chapter 4 Respiration", "Glycolysis splits glucose into two molecules of pyruvate in the cytoplasm, with a net gain of two ATP. It does not need oxygen.", "With oxygen, pyruvate enters the mitochondrion. The Krebs cycle takes place in the matrix and releases carbon dioxide. Without oxygen, animal cells turn pyruvate into lactate, while yeast makes ethanol and carbon dioxide."],
+    ["4.2 The electron transport chain", "Reduced coenzymes pass electrons along carriers in the inner mitochondrial membrane. The energy released pumps protons into the intermembrane space. Protons flow back through ATP synthase, which makes most of the cell's ATP.", "Oxygen is the final electron acceptor and forms water. The folds of the inner membrane, called cristae, give more surface for these carriers."],
+    ["Chapter 5 Photosynthesis", "Photosynthesis takes place in chloroplasts. In the light-dependent reactions, on the thylakoid membranes, chlorophyll absorbs light, water is split and oxygen is released. ATP and reduced NADP are made.", "In the Calvin cycle, in the stroma, the enzyme rubisco fixes carbon dioxide. The ATP and reduced NADP are then used to make sugar."],
+    ["Chapter 6 Cell Division", "Before division the DNA is copied during interphase. In prophase the chromosomes condense. In metaphase they line up at the equator, in anaphase the sister chromatids are pulled apart, and in telophase two nuclei form.", "Mitosis gives two genetically identical cells. Meiosis has two divisions and gives four cells with half the number of chromosomes. Crossing over in meiosis creates new combinations of alleles."]
+  ],
+  "direct": [
+    ["Difference between prokaryotic and eukaryotic cells", [1]],
+    ["What do ribosomes do?", [1]],
+    ["Explain the Golgi apparatus", [2]],
+    ["What are lysosomes?", [2]],
+    ["Explain the fluid mosaic model", [3]],
+    ["What is facilitated diffusion?", [3]],
+    ["Explain osmosis", [4]],
+    ["Explain the sodium-potassium pump", [4]],
+    ["What is the induced fit model?", [5]],
+    ["Explain competitive inhibition", [6]],
+    ["What is end-product inhibition?", [6]],
+    ["Explain glycolysis", [7]],
+    ["Where does the Krebs cycle happen?", [7]],
+    ["Explain the electron transport chain", [8]],
+    ["Explain the Calvin cycle", [9]],
+    ["Explain the stages of mitosis", [10]],
+    ["What is crossing over?", [10]]
+  ],
+  "paraphrase": [
+    ["Why does a red blood cell burst in distilled water?", [4]],
+    ["Why does boiling stop a catalyst protein from working?", [5]],
+    ["How can adding more reactant beat a blocking molecule?", [6]],
+    ["What do muscles produce when there is not enough air?", [7]],
+    ["Why are the inner folds of mitochondria useful?", [8]],
+    ["Where does the oxygen given off by plants come from?", [9]],
+    ["Why are sperm and egg cells genetically varied?", [10]],
+    ["Which part of the cell packages and ships proteins?", [2]]
+  ],
+  "unsupported": [
+    "Explain Newton's second law",
+    "What is natural selection?",
+    "How does CRISPR edit genes?",
+    "Explain the structure of a neuron synapse",
+    "Explain DNA transcription factors",
+    "What is a covalent bond?",
+    "Explain database normalization",
+    "How do vaccines produce antibodies?",
+    "Explain transpiration in xylem vessels"
+  ]
+}

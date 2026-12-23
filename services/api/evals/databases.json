@@ -1,0 +1,54 @@
+{
+  "pages": [
+    ["Chapter 1 The Relational Model", "A relation is a table with named columns, called attributes, and rows, called tuples. No two tuples of a relation are identical, and their order has no meaning.", "A candidate key is a minimal set of attributes that identifies each tuple. One candidate key is chosen as the primary key. A foreign key holds values that must appear as the key of another relation, which is known as referential integrity."],
+    ["1.2 Relational algebra", "Selection keeps the rows that satisfy a condition. Projection keeps chosen columns and removes duplicates. A natural join combines rows of two relations that agree on their shared attributes.", "These operators take relations and return relations, so they can be nested. Query optimizers rely on this. Moving a selection below a join leaves the result unchanged and makes the join smaller."],
+    ["Chapter 2 Normalization", "Storing the same fact in several rows causes anomalies. An update anomaly leaves copies that disagree. A deletion anomaly loses a fact because the row holding it was removed for another reason.", "A functional dependency X to Y means that two rows with equal X must have equal Y. Normalization uses these dependencies to split a relation without losing information."],
+    ["2.2 Normal forms", "First normal form allows only atomic values. Second normal form removes attributes that depend on part of a composite key. Third normal form removes transitive dependencies, where a non-key attribute depends on another non-key attribute.", "Boyce-Codd normal form is stricter: the left side of every non-trivial dependency must be a superkey. Reaching it sometimes means giving up the ability to check a dependency within one table."],
+    ["Chapter 3 Indexing", "An index avoids scanning a whole table. A B+ tree keeps keys sorted in leaf pages that are linked together, so it supports both equality lookups and range scans. The tree stays balanced, and every lookup reads the same number of levels.", "A hash index answers equality lookups quickly but cannot help with ranges. Every index slows down inserts and updates, because it has to be maintained too."],
+    ["3.2 Clustered indexes", "A clustered index stores the table's rows in key order, so there can be only one per table. Range queries on that key read neighbouring pages.", "A secondary index stores the key with a pointer to the row. Fetching many rows through it may touch a different page for each row, and at that point a full scan is often faster."],
+    ["Chapter 4 Transactions", "A transaction is a unit of work that satisfies the ACID properties. Atomicity means that all of it happens or none of it. Consistency means it keeps the database's rules true. Isolation means concurrent transactions do not see each other's partial work. Durability means committed changes survive a crash."],
+    ["4.2 Isolation levels", "A dirty read sees data that another transaction has not committed. A non-repeatable read gets a different value when it reads the same row twice. A phantom is a new row that appears when a query is repeated.", "Read committed prevents only dirty reads. Repeatable read also prevents non-repeatable reads. Serializable prevents all three, usually at the cost of more waiting or more aborted transactions."],
+    ["4.3 Two-phase locking", "Under two-phase locking a transaction first acquires locks and later releases them. After its first release it may not acquire another. This guarantees serializable schedules.", "Strict two-phase locking holds write locks until commit, which prevents cascading aborts. Locking can deadlock. Databases detect a cycle in the waits-for graph and abort one transaction as the victim."],
+    ["Chapter 5 Recovery", "Write-ahead logging requires that the log record for a change reaches disk before the changed page does. After a crash, the system redoes the changes of committed transactions and undoes those of unfinished ones.", "A checkpoint records which transactions were active and which pages were dirty. Recovery can start from the last checkpoint instead of reading the whole log."]
+  ],
+  "direct": [
+    ["What is a candidate key?", [1]],
+    ["Explain referential integrity", [1]],
+    ["What is a natural join?", [2]],
+    ["Explain selection and projection", [2]],
+    ["What is an update anomaly?", [3]],
+    ["Define functional dependency", [3]],
+    ["Explain third normal form", [4]],
+    ["What is Boyce-Codd normal form?", [4]],
+    ["Explain B+ tree indexes", [5]],
+    ["What is a hash index good for?", [5]],
+    ["Difference between clustered and secondary index", [6]],
+    ["Explain the ACID properties", [7]],
+    ["What is a dirty read?", [8]],
+    ["Explain phantom rows", [8]],
+    ["Explain two-phase locking", [9]],
+    ["What is write-ahead logging?", [10]],
+    ["What does a checkpoint do?", [10]]
+  ],
+  "paraphrase": [
+    ["Why is repeating the same fact in many rows a problem?", [3]],
+    ["Why can a table be sorted on disk in only one way?", [6]],
+    ["Why do too many indexes make writing slow?", [5]],
+    ["How does the database survive a power failure?", [10]],
+    ["What makes sure a half-finished transfer is not kept?", [7]],
+    ["How do databases break a circle of waiting transactions?", [9]],
+    ["Why filter rows before joining?", [2]],
+    ["Which setting stops all the concurrency problems?", [8]]
+  ],
+  "unsupported": [
+    "Explain MapReduce",
+    "What is the CAP theorem?",
+    "How does MongoDB sharding work?",
+    "Explain gradient descent",
+    "What is a stored procedure trigger?",
+    "Explain vector clocks",
+    "What are the stages of mitosis?",
+    "Explain bitmap compression in column stores",
+    "How is a star schema used in a data warehouse?"
+  ]
+}
