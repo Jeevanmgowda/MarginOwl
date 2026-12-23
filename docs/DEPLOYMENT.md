@@ -17,6 +17,6 @@ uv run dramatiq app.worker --processes 1 --threads 2
 ```
 
 5. Build the web app with `MARGINOWL_API_URL` set to the API's address. It is fixed at build time.
-6. Check that the web host does not buffer server-sent events, or answers will arrive all at once. Its request size limit must allow 25 MB uploads.
+6. Check that the web host does not buffer server-sent events, or answers will arrive all at once. Its request size limit must allow 25 MB uploads. It must also wait at least 200 seconds for a reply, because suggested cards arrive all at once.
 
 `/health` reports whether the API is up. Work through the list in [SECURITY.md](SECURITY.md) before inviting students.

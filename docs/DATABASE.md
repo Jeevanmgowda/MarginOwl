@@ -13,12 +13,14 @@ PostgreSQL 16 with pgvector. Models are in `services/api/app/models.py`. Migrati
 | `bookmarks` | One row per document and page |
 | `conversations`, `messages` | Questions and answers, with the evidence label |
 | `message_citations` | A copy of the evidence, so sources stay visible after a document is deleted |
-| `cards` | Front, back, source, FSRS state, due time |
+| `decks` | Named groups of cards inside a subject |
+| `cards` | Type, front, back, wrong choices, deck, source, FSRS state, due time. Multiple choice keeps its right answer in `back` |
+| `card_suggestions` | Cards written by AI that wait for approval. Adding one creates a card and deletes the suggestion |
 | `review_events` | Append-only reviews with the state before and after |
-| `usage_events` | Tokens per AI answer, for limits |
+| `usage_events` | Tokens for each AI answer or batch of suggested cards, for limits |
 
 - Everything belongs to a student and is deleted with them.
-- Deleting a document keeps the cards made from it. Deleting a subject deletes its documents, cards and reviews.
+- Deleting a document keeps the cards made from it. Deleting a deck keeps its cards. Deleting a subject deletes its documents, decks, cards and reviews.
 - Row-level security is on with no policies, so Supabase's public API can read nothing. The API's own database role must own the tables.
 - The same file cannot be uploaded twice by one student.
 

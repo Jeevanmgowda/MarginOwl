@@ -16,7 +16,15 @@ Left to do, and all need you:
 
 ## Phase 2: Learning intelligence
 
-Decks and more card types, AI card suggestions, quizzes and grading, concept mastery, misconceptions, delayed checks, study planner.
+Built, not proven with a real AI provider: decks, nine card types, AI card suggestions.
+
+Next, in this order because each step feeds the one after it:
+
+1. Quizzes and grading
+2. Concept mastery, misconceptions and delayed checks
+3. Study planner
+
+Flashcard features still to build: hints, cards from quiz mistakes, CSV import, review history, a forecast of due cards, and a choice of target recall.
 
 ## Phase 3: Mobile and external study
 

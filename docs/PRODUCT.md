@@ -15,9 +15,11 @@ MarginOwl helps university students prepare for exams from their own material. T
 9. Highlight text and bookmark pages. Both stay on the page and are listed with the document.
 10. Search for words inside a document.
 11. Edit and save a flashcard from an answer. Nothing is saved without approval.
-12. Review due cards with FSRS scheduling, by touch or keyboard.
-13. See counts of real reviews, and recall after a delay once there are ten such reviews.
-14. Change their preferences, reset their password (Supabase sign-in only), download their data, and delete their account.
+12. Group cards into decks inside a subject, and choose from nine card types. Fill-in-the-blank and multiple choice behave differently in review. The others share a front and a back.
+13. Ask Owl to suggest cards from a whole document, a chapter, a page or a topic (needs an AI provider). Each one waits, with its source, until the student adds, edits or discards it.
+14. Review due cards with FSRS scheduling, all together or by deck, by touch or keyboard.
+15. See counts of real reviews, and recall after a delay once there are ten such reviews.
+16. Change their preferences, reset their password (Supabase sign-in only), download their data, and delete their account.
 
 ## Rules behind it
 

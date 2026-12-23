@@ -12,7 +12,7 @@
 
 ## Before a public launch
 
-- Request rate limiting. Only AI answers are limited today.
+- Request rate limiting. Only AI answers and suggested cards are limited today.
 - A nonce-based script policy. Next.js inline scripts currently need `'unsafe-inline'`.
 - Malware scanning, and extraction in an isolated process with a memory limit.
 - A dependency audit in CI, and an outside security review.

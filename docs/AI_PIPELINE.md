@@ -7,14 +7,23 @@
 5. **Check citations.** Labels that were not supplied are removed. Quotes and page numbers come from the database, never from the model.
 6. **Record usage.** Daily answers and monthly tokens are limited per student.
 
+## Suggested flashcards
+
+1. **Choose passages.** A topic uses the search above. A whole document or chapter uses up to 8 passages spread across it, first from pages that have no card or suggestion yet.
+2. **Write.** The model returns one JSON object per card, so a reply that is cut off still gives its complete cards.
+3. **Check.** A card is dropped when it names a passage that was not supplied, breaks the rules of its type, or repeats a question the student already has in that subject. The page and quote come from the database.
+4. **Wait.** Nothing enters a deck until the student adds it.
+
+A valid source shows where a card came from. It does not prove that the card is right, so the student is told to check. The daily limit is 100 suggested cards, separate from answers.
+
 ## Providers
 
 | `MARGINOWL_AI_PROVIDER` | Behaviour |
 |---|---|
-| `none` (default) | Shows matching passages. Does not use the daily limit |
+| `none` (default) | Shows matching passages. Does not use the daily limit. No suggested cards |
 | `anthropic` | Default model `claude-opus-5-6` |
 | `openai` | Any OpenAI-compatible API. Set the model, and the base URL if needed |
-| `demo` | Quotes passages without a model. Development only |
+| `demo` | Quotes passages, and turns their sentences into cards, without a model. Development only |
 
 Claude Opus 5.6 requires 30-day data retention at Anthropic. Under zero data retention, set `MARGINOWL_AI_MODEL=claude-opus-5-5`. For models that support it, a refused request is retried on Anthropic's default fallback model.
 
