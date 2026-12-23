@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
 import "react-pdf/dist/Page/TextLayer.css";
-import { escapeHtml, matchQuote } from "@/lib/highlight";
+import { locate, pageText, paint, steadySelection, type Place } from "@/lib/highlight";
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
 
@@ -25,27 +25,47 @@ export default function PdfPage({
   file,
   page,
   width,
-  quote,
+  target,
+  highlights,
   onPageCount,
-  onQuoteChecked,
+  onTargetChecked,
 }: {
   file: Blob;
   page: number;
   width: number;
-  quote: string | null;
+  /** The passage the student came to see. */
+  target: Place | null;
+  /** Their own saved highlights on this page. */
+  highlights: Place[];
   onPageCount: (count: number) => void;
-  onQuoteChecked: (found: boolean) => void;
+  onTargetChecked: (found: boolean) => void;
 }) {
   const [text, setText] = useState<{ page: number; items: readonly unknown[] }>({ page: 0, items: [] });
-  const marked = useMemo(
-    () => (quote && text.page === page ? matchQuote(text.items, quote) : new Set<number>()),
-    [text, page, quote],
+  const content = useMemo(() => pageText(text.page === page ? text.items : []), [text, page]);
+  const layers = useMemo(
+    () => [
+      { name: "target", ranges: target ? locate(content, target) : [] },
+      { name: "saved", ranges: highlights.flatMap((h) => locate(content, h)) },
+    ],
+    [content, target, highlights],
   );
+  useEffect(steadySelection, []);
+  const found = layers[0]!.ranges.length > 0;
+  useEffect(() => {
+    if (target && text.page === page) onTargetChecked(found); // also when the target changes on an open page
+  }, [target, text, page, found, onTargetChecked]);
   const render = useCallback(
-    ({ str, itemIndex }: { str: string; itemIndex: number }) =>
-      marked.has(itemIndex) ? `<mark>${escapeHtml(str)}</mark>` : escapeHtml(str),
-    [marked],
+    ({ str, itemIndex }: { str: string; itemIndex: number }) => paint(str, content.items.get(itemIndex) ?? 0, layers),
+    [content, layers],
   );
+  const shown = useRef<Place | null>(null);
+  // react-pdf rebuilds the text when this function changes, which clears the selection. So it must stay the same.
+  const showTarget = useCallback(() => {
+    const mark = document.querySelector(".pdf-page mark.target");
+    if (!mark || shown.current === target) return; // saving a highlight redraws the text, but must not scroll
+    shown.current = target;
+    mark.scrollIntoView({ block: "center" });
+  }, [target]);
   return (
     <Document
       file={file}
@@ -62,13 +82,8 @@ export default function PdfPage({
         className="pdf-page shadow-raised"
         renderAnnotationLayer={false}
         customTextRenderer={render}
-        onGetTextSuccess={({ items }) => {
-          setText({ page, items });
-          if (quote) onQuoteChecked(matchQuote(items, quote).size > 0);
-        }}
-        onRenderTextLayerSuccess={() => {
-          if (marked.size) document.querySelector(".pdf-page mark")?.scrollIntoView({ block: "center" });
-        }}
+        onGetTextSuccess={({ items }) => setText({ page, items })}
+        onRenderTextLayerSuccess={showTarget}
         loading={<Status>Loading page {page}</Status>}
         error={<Status>Page {page} could not be displayed.</Status>}
       />

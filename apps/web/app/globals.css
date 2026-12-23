@@ -102,6 +102,9 @@
   background: var(--highlight);
   color: transparent;
 }
+.pdf-page mark.saved {
+  background: var(--highlight-saved);
+}
 
 @media (prefers-reduced-motion: reduce) {
   *,

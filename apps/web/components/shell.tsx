@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { BarChart3, BookOpen, Check, Layers, LogOut, Sun, UserRound, type LucideIcon } from "lucide-react";
+import { BarChart3, BookOpen, Check, Layers, LogOut, Settings, Sun, UserRound, type LucideIcon } from "lucide-react";
 import { useTheme } from "next-themes";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -33,7 +33,7 @@ function AccountMenu({ compact }: { compact?: boolean }) {
         className={`flex min-h-11 items-center gap-2 rounded-md px-3 text-sm hover:bg-sunken ${compact ? "" : "w-full"}`}
       >
         <UserRound aria-hidden className="size-5 shrink-0" />
-        <span className="sr-only">Account and theme</span>
+        <span className="sr-only">Account and settings</span>
         {!compact && <span className="truncate text-muted">{me?.email}</span>}
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
@@ -56,6 +56,11 @@ function AccountMenu({ compact }: { compact?: boolean }) {
             ))}
           </DropdownMenu.RadioGroup>
           <DropdownMenu.Separator className="my-1 h-px bg-border" />
+          <DropdownMenu.Item className={item} asChild>
+            <Link href="/settings">
+              <Settings aria-hidden className="size-4" /> Settings
+            </Link>
+          </DropdownMenu.Item>
           <DropdownMenu.Item className={item} onSelect={() => void signOut()}>
             <LogOut aria-hidden className="size-4" /> Sign out
           </DropdownMenu.Item>

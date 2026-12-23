@@ -8,11 +8,14 @@ export function SubjectDialog({
   open,
   onClose,
   subject,
+  examFirst,
   onSaved,
 }: {
   open: boolean;
   onClose: () => void;
   subject?: Subject;
+  /** The student said they are preparing for an exam, so its date is needed. */
+  examFirst?: boolean;
   onSaved?: (subject: Subject) => void;
 }) {
   const save = useMutation({
@@ -42,8 +45,8 @@ export function SubjectDialog({
         <Field label="Name">
           <input name="name" required maxLength={120} pattern=".*\S.*" defaultValue={subject?.name} className="control" />
         </Field>
-        <Field label="Exam date (optional)">
-          <input name="exam_date" type="date" defaultValue={subject?.exam_date ?? ""} className="control" />
+        <Field label={examFirst ? "Exam date" : "Exam date (optional)"}>
+          <input name="exam_date" type="date" required={examFirst} defaultValue={subject?.exam_date ?? ""} className="control" />
         </Field>
         {save.error && <ErrorNotice>{save.error.message}</ErrorNotice>}
         <div className="flex justify-end">

@@ -29,6 +29,12 @@ export const resourceQuery = (id: string) =>
     refetchInterval: (query) => (query.state.data && isPending(query.state.data.status) ? 1500 : false),
   });
 
+export const marksQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["marks", id],
+    queryFn: () => unwrap(api.GET("/api/v1/resources/{resource_id}/marks", { params: { path: { resource_id: id } } })),
+  });
+
 export const fileQuery = (id: string) =>
   queryOptions({
     queryKey: ["file", id],

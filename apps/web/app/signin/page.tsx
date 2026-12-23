@@ -9,22 +9,36 @@ import { configQuery } from "@/lib/queries";
 export default function SignIn() {
   const config = useQuery(configQuery);
   const [creating, setCreating] = useState(false);
-  const [checkEmail, setCheckEmail] = useState(false);
+  const [forgot, setForgot] = useState(false);
+  const [sent, setSent] = useState("");
   const dev = config.data?.auth_mode === "dev";
 
   const signIn = useMutation({
     mutationFn: async ({ email, password }: { email: string; password: string }) => {
       if (dev) {
         await unwrap(api.POST("/api/v1/auth/dev", { body: { email } }));
+      } else if (forgot) {
+        await unwrap(api.POST("/api/v1/auth/recover", { body: { email } }));
+        return setSent("If that email has an account, a link to choose a new password is on its way. It can take a few minutes.");
       } else if (creating) {
         const result = await unwrap(api.POST("/api/v1/auth/signup", { body: { email, password } }));
-        if (!result.signed_in) return setCheckEmail(true);
+        if (!result.signed_in) {
+          return setSent("Check your email and open the link to finish creating your account. Then sign in here.");
+        }
       } else {
         await unwrap(api.POST("/api/v1/auth/session", { body: { email, password } }));
       }
       window.location.assign("/");
     },
   });
+
+  const title = forgot ? "Reset your password" : creating ? "Create an account" : "Sign in";
+  const show = (next: { creating?: boolean; forgot?: boolean }) => {
+    signIn.reset();
+    setSent("");
+    setCreating(!!next.creating);
+    setForgot(!!next.forgot);
+  };
 
   return (
     <main className="mx-auto grid min-h-dvh max-w-5xl items-center gap-10 px-5 py-10 md:grid-cols-[1.1fr_1fr] md:gap-16">
@@ -44,9 +58,9 @@ export default function SignIn() {
         {config.error && (
           <ErrorNotice onRetry={() => void config.refetch()}>MarginOwl&rsquo;s server is not responding.</ErrorNotice>
         )}
-        {checkEmail && (
+        {sent && (
           <p role="status" className="rounded-md bg-sunken p-4">
-            Check your email and open the link to finish creating your account. Then sign in here.
+            {sent}
           </p>
         )}
         {config.data && (
@@ -58,7 +72,7 @@ export default function SignIn() {
               signIn.mutate({ email: String(form.get("email")), password: String(form.get("password") ?? "") });
             }}
           >
-            <h2 className="text-xl font-semibold">{creating ? "Create an account" : "Sign in"}</h2>
+            <h2 className="text-xl font-semibold">{title}</h2>
             {dev && (
               <p className="rounded-md bg-sunken p-3 text-sm">
                 Development sign-in. Any email works and there is no password. It is disabled outside development.
@@ -67,7 +81,7 @@ export default function SignIn() {
             <Field label="Email">
               <input name="email" type="email" required autoComplete="email" className="control" />
             </Field>
-            {!dev && (
+            {!dev && !forgot && (
               <Field label="Password" hint={creating ? "At least 8 characters." : undefined}>
                 <input
                   name="password"
@@ -81,12 +95,19 @@ export default function SignIn() {
             )}
             {signIn.error && <ErrorNotice>{signIn.error.message}</ErrorNotice>}
             <Button type="submit" variant="primary" busy={signIn.isPending} className="w-full">
-              {creating ? "Create account" : "Sign in"}
+              {forgot ? "Send reset link" : creating ? "Create account" : "Sign in"}
             </Button>
             {!dev && (
-              <Button variant="ghost" className="w-full" onClick={() => setCreating(!creating)}>
-                {creating ? "I already have an account" : "Create an account"}
-              </Button>
+              <div className="grid gap-1">
+                <Button variant="ghost" onClick={() => show(creating || forgot ? {} : { creating: true })}>
+                  {forgot ? "Back to sign in" : creating ? "I already have an account" : "Create an account"}
+                </Button>
+                {!creating && !forgot && (
+                  <Button variant="ghost" onClick={() => show({ forgot: true })}>
+                    Forgot your password?
+                  </Button>
+                )}
+              </div>
             )}
           </form>
         )}

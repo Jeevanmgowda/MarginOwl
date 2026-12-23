@@ -7,6 +7,7 @@ export async function signIn(page: Page, name: string) {
   await page.goto("/signin");
   await page.getByLabel("Email").fill(`${name}-${crypto.randomUUID().slice(0, 8)}@example.com`);
   await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Skip for now" }).click();
   await expect(page.getByRole("heading", { name: "Create your first subject" })).toBeVisible();
 }
 

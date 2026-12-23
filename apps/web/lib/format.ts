@@ -25,3 +25,7 @@ export const fileSize = (bytes: number) =>
 
 export const shortDate = (date: string) =>
   new Date(`${date}T00:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+
+export function greeting(name: string, hour = new Date().getHours()): string {
+  return `Good ${hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}, ${name}.`;
+}

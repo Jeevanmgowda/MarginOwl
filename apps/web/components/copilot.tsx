@@ -4,25 +4,14 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowUp, Layers, Plus, Square } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Citation, ExplainRequest, Message, Resource } from "@/lib/api";
-import { configQuery } from "@/lib/queries";
+import { LANGUAGES, MODES } from "@/lib/choices";
+import { configQuery, meQuery } from "@/lib/queries";
 import type { Tutor } from "@/lib/use-tutor";
 import type { CardDraft } from "./card-dialog";
 import { Markdown } from "./markdown";
 import { Button, ErrorNotice, IconButton, Skeleton } from "./ui";
 
-const MODES = {
-  standard: "Explain",
-  simplify: "Simplify",
-  deep_dive: "Deep dive",
-  step_by_step: "Step by step",
-  example: "Real-world example",
-  exam_answer: "Exam answer",
-  prerequisites: "Prerequisites first",
-  compare: "Compare",
-  socratic: "Guide me with questions",
-} as const;
 const SCOPES = { resource: "Whole document", chapter: "This chapter", page: "This page", subject: "Whole subject" } as const;
-const LANGUAGES = { en: "English", kn: "Kannada", hi: "Hindi" } as const;
 
 const LABELS: Record<Message["evidence"], string> = {
   "": "",
@@ -104,9 +93,12 @@ export function Copilot({
 }) {
   const { data: config } = useQuery(configQuery);
   const [question, setQuestion] = useState("");
-  const [mode, setMode] = useState<keyof typeof MODES>("standard");
+  const { data: me } = useQuery(meQuery);
+  const [chosenMode, setMode] = useState<keyof typeof MODES | null>(null);
+  const mode = chosenMode ?? me?.explanation_style ?? "standard";
   const [scope, setScope] = useState<keyof typeof SCOPES>("resource");
-  const [language, setLanguage] = useState<keyof typeof LANGUAGES>("en");
+  const [chosenLanguage, setLanguage] = useState<keyof typeof LANGUAGES | null>(null);
+  const language = chosenLanguage ?? me?.language ?? "en";
   const lastQuestion = useRef<HTMLParagraphElement>(null);
   const settled = useRef("");
   const { messages, live } = tutor;

@@ -2,11 +2,12 @@
 
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { SubjectDialog } from "@/components/subject-dialog";
 import { Button, ErrorNotice, LinkButton, Margin, Skeleton } from "@/components/ui";
-import { daysUntil, inDays, plural, shortDate } from "@/lib/format";
-import { dueQuery, isPending, resourcesQuery, subjectsQuery } from "@/lib/queries";
+import { daysUntil, greeting, inDays, plural, shortDate } from "@/lib/format";
+import { dueQuery, isPending, meQuery, resourcesQuery, subjectsQuery } from "@/lib/queries";
+import { useSample } from "@/lib/use-sample";
 import { useRouter } from "next/navigation";
 
 export default function Today() {
@@ -14,14 +15,21 @@ export default function Today() {
   const subjects = useQuery(subjectsQuery);
   const resources = useQuery(resourcesQuery);
   const due = useQuery(dueQuery);
+  const me = useQuery(meQuery);
+  const sample = useSample();
   const [creating, setCreating] = useState(false);
 
-  const failed = [subjects, resources, due].find((q) => q.error);
+  const isNew = !!me.data && !me.data.onboarded_at;
+  useEffect(() => {
+    if (isNew) router.replace("/welcome");
+  }, [isNew, router]);
+
+  const failed = [subjects, resources, due, me].find((q) => q.error);
   if (failed) {
-    const retry = () => [subjects, resources, due].forEach((q) => void q.refetch());
+    const retry = () => [subjects, resources, due, me].forEach((q) => void q.refetch());
     return <ErrorNotice onRetry={retry}>{failed.error!.message}</ErrorNotice>;
   }
-  if (!subjects.data || !resources.data || !due.data) return <Skeleton label="Loading your day" />;
+  if (!subjects.data || !resources.data || !due.data || !me.data || isNew) return <Skeleton label="Loading your day" />;
 
   const readable = resources.data.filter((r) => r.status === "ready" || r.status === "partial");
   const opened = readable
@@ -75,9 +83,14 @@ export default function Today() {
       title: "Create your first subject",
       reason: "A subject keeps its documents, questions and flashcards together.",
       action: (
-        <Button variant="primary" onClick={() => setCreating(true)}>
-          Create subject
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="primary" onClick={() => setCreating(true)}>
+            Create subject
+          </Button>
+          <Button busy={sample.isPending} onClick={() => sample.mutate()}>
+            Use a sample
+          </Button>
+        </div>
       ),
     };
   }
@@ -85,9 +98,11 @@ export default function Today() {
   return (
     <div className="space-y-10">
       <Margin note="Next">
+        {me.data.display_name && <p className="mb-1 text-muted">{greeting(me.data.display_name)}</p>}
         <h1 className="font-serif text-3xl leading-tight font-semibold sm:text-4xl">{step.title}</h1>
         <p className="mt-2 max-w-prose text-muted">{step.reason}</p>
         <div className="mt-5">{step.action}</div>
+        {sample.error && <ErrorNotice>{sample.error.message}</ErrorNotice>}
       </Margin>
       {!!opened.length && (
         <Margin note="Reading">

@@ -1,28 +1,66 @@
 import { describe, expect, it } from "vitest";
 import { daysUntil, inDays, interval } from "../lib/format";
-import { escapeHtml, matchQuote } from "../lib/highlight";
+import { escapeHtml, locate, pageText, paint, type Place } from "../lib/highlight";
 import { readEvents } from "../lib/sse";
 
 const items = (...lines: string[]) => lines.map((str) => ({ str }));
 
-describe("matchQuote", () => {
+/** The words that end up marked. */
+function marked(lines: readonly unknown[], place: Place, name = "target") {
+  const page = pageText(lines);
+  const layers = [{ name, ranges: locate(page, place) }];
+  return lines
+    .map((item, i) => paint((item as { str?: string }).str ?? "", page.items.get(i) ?? 0, layers))
+    .flatMap((html) => [...html.matchAll(/<mark class="\w+">(.*?)<\/mark>/g)].map((m) => m[1]));
+}
+
+describe("highlighting", () => {
   it("finds a quote across lines, ignoring spacing, case and punctuation", () => {
     const page = items("Chapter 7 Deadlocks", "A deadlock is a situ-", "ation in which processes", "are blocked. Next topic.");
-    expect([...matchQuote(page, "A deadlock is a situation in which processes are blocked.")]).toEqual([1, 2, 3]);
+    expect(marked(page, { quote: "A deadlock is a situation in which processes are blocked." })).toEqual([
+      "A deadlock is a situ-",
+      "ation in which processes",
+      "are blocked",
+    ]);
   });
-  it("works when every word is its own item", () => {
-    expect([...matchQuote(items("the", "circular", "wait", "the", "end"), "circular wait")]).toEqual([1, 2]);
-  });
-  it("keeps indexes when marked-content items have no text", () => {
-    expect([...matchQuote([{ type: "beginMarkedContent" }, { str: "circular wait" }], "Circular wait")]).toEqual([1]);
+  it("works when every word is its own item, or an item has no text", () => {
+    expect(marked(items("the", "circular", "wait", "the", "end"), { quote: "circular wait" })).toEqual(["circular", "wait"]);
+    expect(marked([{ type: "beginMarkedContent" }, { str: "circular wait" }], { quote: "Circular wait" })).toEqual([
+      "circular wait",
+    ]);
   });
   it("falls back to the opening of the quote", () => {
     const opening = "A deadlock is a situation in which a set of processes are blocked forever";
-    expect([...matchQuote(items(opening, "Other"), `${opening} [figure omitted] and more`)]).toEqual([0]);
+    expect(marked(items(opening, "Other"), { quote: `${opening} [figure omitted] and more` })).toHaveLength(1);
   });
-  it("highlights nothing when the quote is not on the page", () => {
-    expect(matchQuote(items("Paging divides memory"), "A deadlock is a situation").size).toBe(0);
-    expect(matchQuote(items("anything"), "").size).toBe(0);
+  it("marks nothing when the quote is not on the page", () => {
+    expect(marked(items("Paging divides memory"), { quote: "A deadlock is a situation" })).toEqual([]);
+    expect(marked(items("anything"), { quote: "" })).toEqual([]);
+  });
+  it("keeps a saved highlight on the copy that was selected", () => {
+    const page = items("one TCP two", "TCP three");
+    expect(paint("one TCP two", 0, [{ name: "saved", ranges: locate(pageText(page), { quote: "TCP", start: 9 }) }])).toBe(
+      "one TCP two",
+    );
+    expect(marked(page, { quote: "TCP", start: 9 })).toEqual(["TCP"]);
+    expect(marked(page, { quote: "TCP", start: 4 })).toEqual([]); // wrong place, and too short to guess
+  });
+  it("marks every search match, but not across words", () => {
+    expect(marked(items("Heat the atom. The heater", "adds heat"), { quote: "heat", all: true })).toEqual(["Heat", "heat", "heat"]);
+    expect(marked([{ str: "hold and", hasEOL: true }, { str: "wait" }], { quote: "and wait", all: true })).toEqual(["and", "wait"]);
+  });
+  it("keeps vowel signs with their letters", () => {
+    expect(marked(items("ಇದು ಕನ್ನಡ ಪಠ್ಯ"), { quote: "ಕನ್ನಡ", all: true })).toEqual(["ಕನ್ನಡ"]);
+    expect(marked(items("यह हिन्दी है"), { quote: "हिन्दी", all: true })).toEqual(["हिन्दी"]);
+  });
+  it("escapes text inside and outside marks, and prefers the first layer", () => {
+    const layers = [
+      { name: "target", ranges: [{ start: 1, end: 2 }] },
+      { name: "saved", ranges: [{ start: 0, end: 3 }] },
+    ];
+    expect(paint("a<b&c>d", 0, layers)).toBe(
+      '<mark class="saved">a&lt;</mark><mark class="target">b</mark>&amp;<mark class="saved">c</mark>&gt;d',
+    );
   });
 });
 

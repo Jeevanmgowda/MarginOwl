@@ -1,17 +1,19 @@
 "use client";
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ChevronLeft, ChevronRight, Maximize2, Minimize2, Undo2, X, ZoomIn, ZoomOut } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Maximize2, Minimize2, Search, Undo2, X, ZoomIn, ZoomOut } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Dialog as RadixDialog } from "radix-ui";
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CardDialog, type CardDraft } from "@/components/card-dialog";
 import { Copilot } from "@/components/copilot";
+import { FindPanel } from "@/components/find-panel";
 import { Button, ErrorNotice, IconButton, LinkButton, Owl, Skeleton } from "@/components/ui";
-import { api, type Citation, type Resource } from "@/lib/api";
-import { cardsQuery, fileQuery, resourceQuery } from "@/lib/queries";
+import { api, unwrap, type Citation, type Resource } from "@/lib/api";
+import { selectedText, type Place } from "@/lib/highlight";
+import { cardsQuery, fileQuery, marksQuery, resourceQuery } from "@/lib/queries";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { useTutor } from "@/lib/use-tutor";
 
@@ -36,32 +38,75 @@ function Reader({ resource }: { resource: Resource }) {
   const [returnTo, setReturnTo] = useState<number | null>(
     linkedPage && linkedPage !== resource.last_page ? resource.last_page : null,
   );
-  const [citedQuote, setCitedQuote] = useState<string | null>(
-    () => queryClient.getQueryData<string>(["cited", resource.id, linkedPage]) ?? null,
-  );
-  const [quoteFound, setQuoteFound] = useState<boolean | null>(null);
+  const [place, setPlace] = useState<Place | null>(() => {
+    const quote = queryClient.getQueryData<string>(["cited", resource.id, linkedPage]);
+    return quote ? { quote } : null;
+  });
+  const [placeFound, setPlaceFound] = useState<boolean | null>(null);
   const [zoom, setZoom] = useState(2);
   const [width, setWidth] = useState(0);
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [panel, setPanel] = useState(400);
-  const [selected, setSelected] = useState("");
+  const [selected, setSelected] = useState<{ text: string; start: number | null }>({ text: "", start: null });
+  const [finding, setFinding] = useState(false);
   const [asking, setAsking] = useState("");
   const [draft, setDraft] = useState<CardDraft | null>(null);
-  const [saved, setSaved] = useState(false);
+  const [notice, setNotice] = useState("");
   const wide = useMediaQuery("(min-width: 1024px)");
   const canvas = useRef<HTMLDivElement>(null);
 
   const linkedQuote = linkedCard && page === linkedPage ? cards?.find((c) => c.id === linkedCard)?.source_quote : null;
-  const quote = citedQuote ?? (linkedQuote || null);
+  const target = useMemo(() => place ?? (linkedQuote ? { quote: linkedQuote } : null), [place, linkedQuote]);
+
+  const marks = useQuery(marksQuery(resource.id));
+  // Not the whole of marks.data: a new list redraws the text, which would clear the selection when a bookmark changes.
+  const saved = marks.data?.highlights;
+  const highlights = useMemo(() => saved?.filter((h) => h.page_number === page) ?? [], [saved, page]);
+  const bookmarked = !!marks.data?.bookmarks.includes(page);
+  const bookmark = useMutation({
+    mutationFn: ({ page, on }: { page: number; on: boolean }) => {
+      const params = { path: { resource_id: resource.id, page } };
+      return unwrap(
+        on
+          ? api.PUT("/api/v1/resources/{resource_id}/bookmarks/{page}", { params })
+          : api.DELETE("/api/v1/resources/{resource_id}/bookmarks/{page}", { params }),
+      );
+    },
+    onSuccess: (_, { page, on }) => {
+      setNotice(on ? `Page ${page} bookmarked.` : `Bookmark removed from page ${page}.`);
+      return queryClient.invalidateQueries({ queryKey: marksQuery(resource.id).queryKey }); // stay busy until it shows
+    },
+    onError: (e) => setNotice(e.message),
+  });
+  const highlight = useMutation({
+    mutationFn: (body: { page_number: number; start: number; quote: string }) =>
+      unwrap(api.POST("/api/v1/resources/{resource_id}/highlights", { params: { path: { resource_id: resource.id } }, body })),
+    onSuccess: () => {
+      document.getSelection()?.removeAllRanges();
+      setNotice("Highlight saved.");
+    },
+    onError: (e) => setNotice(e.message),
+  });
+
+  const showPage = (target: number, place: Place | null) => {
+    setPage(clamp(target));
+    setPlace(place);
+    setPlaceFound(null);
+    setSelected({ text: "", start: null }); // the browser does not report that the selected text is gone
+  };
 
   // Turning a page means reading on from here, so the position is saved again.
   const go = (target: number) => {
     setReturnTo(null);
-    setPage(clamp(target));
-    setCitedQuote(null);
-    setQuoteFound(null);
+    showPage(target, null);
     canvas.current?.scrollTo({ top: 0 });
+  };
+
+  /** Look something up without losing the place where the student was reading. */
+  const visit = (target: number, place: Place) => {
+    if (returnTo === null && target !== page) setReturnTo(page);
+    showPage(target, place);
   };
 
   const openCitation = (c: Citation) => {
@@ -73,10 +118,7 @@ function Reader({ resource }: { resource: Resource }) {
       router.push(`/read/${c.resource_id}?page=${c.page_number}`);
       return;
     }
-    if (returnTo === null && c.page_number !== page) setReturnTo(page);
-    setQuoteFound(null);
-    setPage(clamp(c.page_number));
-    setCitedQuote(c.quote);
+    visit(c.page_number, { quote: c.quote });
   };
 
   const unsavedPage = useRef<number | null>(null);
@@ -122,7 +164,9 @@ function Reader({ resource }: { resource: Resource }) {
     const onSelection = () => {
       const selection = document.getSelection();
       const inPage = selection?.anchorNode && canvas.current?.contains(selection.anchorNode);
-      setSelected(inPage ? selection.toString().replace(/\s+/g, " ").trim().slice(0, 4000) : "");
+      const layer = canvas.current?.querySelector(".textLayer");
+      const { text, start } = inPage && layer ? selectedText(selection, layer) : { text: "", start: null };
+      setSelected({ text: text.slice(0, 4000), start });
     };
     document.addEventListener("selectionchange", onSelection);
     return () => document.removeEventListener("selectionchange", onSelection);
@@ -134,6 +178,11 @@ function Reader({ resource }: { resource: Resource }) {
         e.preventDefault();
         setOpen((v) => !v);
       }
+      // The browser's own search sees one page. A second press inside the panel still opens it.
+      if ((e.ctrlKey || e.metaKey) && e.key === "f" && !finding) {
+        e.preventDefault();
+        setFinding(true);
+      }
       const typing = (e.target as HTMLElement).closest("input, textarea, select, button, [role=dialog], [role=separator]");
       if (typing || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
       if (e.key === "ArrowRight" && page < count) go(page + 1);
@@ -144,10 +193,10 @@ function Reader({ resource }: { resource: Resource }) {
   });
 
   useEffect(() => {
-    if (!saved) return;
-    const timer = setTimeout(() => setSaved(false), 4000);
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(""), 4000);
     return () => clearTimeout(timer);
-  }, [saved]);
+  }, [notice]);
 
   const resize = (value: number) => setPanel(Math.min(PANEL.max, Math.max(PANEL.min, value)));
 
@@ -186,6 +235,20 @@ function Reader({ resource }: { resource: Resource }) {
           <ArrowLeft aria-hidden className="size-5" />
         </Link>
         <h1 className="min-w-0 flex-1 truncate text-sm font-medium">{resource.title}</h1>
+        <IconButton
+          label={bookmarked ? "Remove bookmark" : "Bookmark this page"}
+          disabled={!marks.data || bookmark.isPending}
+          onClick={() => bookmark.mutate({ page, on: !bookmarked })}
+        >
+          {bookmarked ? (
+            <BookmarkCheck aria-hidden className="size-5 text-primary" />
+          ) : (
+            <Bookmark aria-hidden className="size-5" />
+          )}
+        </IconButton>
+        <IconButton label="Find and marks" aria-keyshortcuts="Control+F" onClick={() => setFinding(true)}>
+          <Search aria-hidden className="size-5" />
+        </IconButton>
         <div className="flex w-full items-center justify-center border-t border-border sm:w-auto sm:border-0">
           <IconButton label="Previous page" disabled={page <= 1} onClick={() => go(page - 1)}>
             <ChevronLeft aria-hidden className="size-5" />
@@ -221,17 +284,16 @@ function Reader({ resource }: { resource: Resource }) {
 
       <div className="relative flex min-h-0 flex-1">
         <main className="relative min-w-0 flex-1">
-          {returnTo !== null && (
+          {(returnTo !== null || placeFound === false) && (
             <div className="absolute inset-x-0 top-3 z-20 mx-auto flex w-fit max-w-[calc(100%-1.5rem)] flex-col items-center gap-1">
-              <Button
-                className="bg-surface shadow-raised"
-                onClick={() => go(returnTo)}
-              >
-                <Undo2 aria-hidden className="size-4" /> Back to page {returnTo}
-              </Button>
-              {quote && quoteFound === false && (
+              {returnTo !== null && (
+                <Button className="bg-surface shadow-raised" onClick={() => go(returnTo)}>
+                  <Undo2 aria-hidden className="size-4" /> Back to page {returnTo}
+                </Button>
+              )}
+              {target && placeFound === false && (
                 <p role="status" className="rounded-md bg-surface px-3 py-1.5 text-sm shadow-raised">
-                  The source is on this page, but the exact passage could not be highlighted.
+                  The passage is on this page, but its exact place could not be highlighted.
                 </p>
               )}
             </div>
@@ -251,15 +313,16 @@ function Reader({ resource }: { resource: Resource }) {
                   file={file.data}
                   page={page}
                   width={Math.min(width, 820) * ZOOMS[zoom]!}
-                  quote={quote}
+                  target={target}
+                  highlights={highlights}
                   onPageCount={setCount}
-                  onQuoteChecked={setQuoteFound}
+                  onTargetChecked={setPlaceFound}
                 />
               </div>
             )}
           </div>
 
-          {selected && (
+          {selected.text && (
             <div
               role="toolbar"
               aria-label="Selected text"
@@ -270,20 +333,29 @@ function Reader({ resource }: { resource: Resource }) {
               <Button
                 variant="ghost"
                 onClick={() => {
-                  setAsking(selected);
+                  setAsking(selected.text);
                   setOpen(true);
                 }}
               >
                 Explain
               </Button>
+              {selected.start !== null && (
+                <Button
+                  variant="ghost"
+                  busy={highlight.isPending}
+                  onClick={() => highlight.mutate({ page_number: page, start: selected.start!, quote: selected.text })}
+                >
+                  Highlight
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 onClick={() =>
                   setDraft({
                     subject_id: resource.subject_id,
                     front: "",
-                    back: selected,
-                    source: { resource_id: resource.id, title: resource.title, page, quote: selected },
+                    back: selected.text,
+                    source: { resource_id: resource.id, title: resource.title, page, quote: selected.text.slice(0, 1000) },
                   })
                 }
               >
@@ -291,7 +363,7 @@ function Reader({ resource }: { resource: Resource }) {
               </Button>
             </div>
           )}
-          {!open && !selected && (
+          {!open && !selected.text && (
             <Button
               variant="primary"
               onClick={() => setOpen(true)}
@@ -303,9 +375,9 @@ function Reader({ resource }: { resource: Resource }) {
           )}
           <p
             role="status"
-            className={saved ? "absolute top-3 right-3 z-20 rounded-md bg-surface px-4 py-3 text-sm shadow-raised" : "sr-only"}
+            className={notice ? "absolute top-3 right-3 z-20 rounded-md bg-surface px-4 py-3 text-sm shadow-raised" : "sr-only"}
           >
-            {saved ? "Flashcard saved. It is due for review now." : ""}
+            {notice}
           </p>
         </main>
 
@@ -353,7 +425,18 @@ function Reader({ resource }: { resource: Resource }) {
           </RadixDialog.Portal>
         </RadixDialog.Root>
       )}
-      <CardDialog draft={draft} onClose={() => setDraft(null)} onSaved={() => setSaved(true)} />
+      <CardDialog draft={draft} onClose={() => setDraft(null)} onSaved={() => setNotice("Flashcard saved. It is due for review now.")} />
+      <FindPanel
+        resource={resource}
+        open={finding}
+        onClose={() => setFinding(false)}
+        onOpen={(target, place) => {
+          setFinding(false);
+          if (!wide) setOpen(false);
+          if (place) visit(target, place);
+          else go(target);
+        }}
+      />
     </div>
   );
 }

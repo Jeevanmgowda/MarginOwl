@@ -44,6 +44,110 @@ test("opens and highlights a source in another document, printed by a real brows
   await page.screenshot({ path: test.info().outputPath("browser-pdf.png") });
 });
 
+/** Selects words on the current page the way a drag would, also across lines. */
+async function selectText(page: Page, words: string) {
+  await page.locator(".pdf-page .textLayer").evaluate((layer, words) => {
+    const letters: [Node, number][] = [];
+    let text = "";
+    const walker = document.createTreeWalker(layer, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      Array.from(node.textContent!).forEach((char, i) => {
+        if (!char.trim()) return;
+        letters.push([node, i]);
+        text += char;
+      });
+    }
+    const target = words.replace(/\s/g, "");
+    const at = text.indexOf(target);
+    if (at < 0) throw new Error(`"${words}" is not on the page`);
+    const [first, start] = letters[at]!;
+    const [last, end] = letters[at + target.length - 1]!;
+    document.getSelection()!.setBaseAndExtent(first, start, last, end + 1);
+  }, words);
+}
+
+const marked = (page: Page, kind: "saved" | "target") => async () =>
+  (await page.locator(`.pdf-page mark.${kind}`).allTextContents()).join("").replace(/\s/g, "");
+
+test("finds words, and keeps highlights and bookmarks on the right spot", async ({ page }) => {
+  await signIn(page, "marks");
+  await createSubject(page, "Operating Systems");
+  await (await uploadPdf(page)).click();
+  await expect(page.locator(".pdf-page canvas")).toBeVisible();
+
+  // Ctrl+F searches the whole document. Opening a result does not lose the reading position.
+  await page.keyboard.press("Control+f");
+  await page.getByRole("searchbox").fill("processes");
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: /^Page 85/ }).click();
+  await expect(page.locator(".pdf-page mark.target").first()).toBeInViewport();
+  expect((await page.locator(".pdf-page mark.target").allTextContents()).map((t) => t.toLowerCase())).toEqual(["processes"]);
+
+  // "process" appears several times on this page. Only the selected copy is marked, also after a reload.
+  await selectText(page, "some other process");
+  await page.getByRole("button", { name: "Highlight", exact: true }).click();
+  await expect.poll(marked(page, "saved")).toBe("someotherprocess");
+  // Bookmarking while text is selected must not lose the selection.
+  await selectText(page, "process is holding");
+  await page.getByRole("button", { name: "Bookmark this page" }).press("Enter");
+  await expect(page.getByRole("button", { name: "Remove bookmark" })).toBeVisible();
+  await page.getByRole("button", { name: "Highlight", exact: true }).click();
+  await expect.poll(marked(page, "saved")).toBe("processisholdingsomeotherprocess");
+  await page.reload();
+  await expect(page.getByLabel("Page number")).toHaveValue("1");
+
+  await page.getByRole("button", { name: "Find and marks" }).click();
+  await page.getByRole("button", { name: "Page 85", exact: true }).click();
+  await expect(page.getByLabel("Page number")).toHaveValue("85");
+  await expect.poll(marked(page, "saved")).toBe("processisholdingsomeotherprocess");
+  await page.getByRole("button", { name: "Find and marks" }).click();
+  await page.getByRole("button", { name: /^Delete highlight on page 85: process is/ }).click();
+  await expect(page.getByRole("button", { name: /^Delete highlight/ })).toHaveCount(1);
+  await page.getByRole("button", { name: /^Page 85 ?some other process/ }).click();
+  await expect.poll(marked(page, "target")).toBe("someotherprocess");
+
+  await page.getByRole("button", { name: "Find and marks" }).click();
+  await page.getByRole("searchbox").fill("photosynthesis");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("No page contains “photosynthesis”")).toBeVisible();
+  await page.getByRole("searchbox").clear();
+  await expect(page.getByText("No page contains")).toBeHidden();
+});
+
+test("selects with a real mouse, also when the drag ends on blank paper or outside the page", async ({ page }) => {
+  await signIn(page, "drag");
+  await createSubject(page, "Operating Systems");
+  await (await uploadPdf(page)).click();
+  const lines = page.locator(".pdf-page .textLayer span", { hasText: /\S/ });
+  const box = async (text: string) => (await lines.filter({ hasText: text }).first().boundingBox())!;
+  const first = await box("An inode");
+  const last = await box("This is note");
+  const y = last.y + last.height / 2;
+  const drag = async (from: [number, number], to: [number, number]) => {
+    await page.evaluate(() => document.getSelection()!.removeAllRanges()); // pressing on selected text would move it
+    await page.mouse.move(...from);
+    await page.mouse.down();
+    await page.mouse.move(...to, { steps: 12 });
+    await page.mouse.up();
+  };
+  const selected = () => page.evaluate(() => document.getSelection()!.toString().replace(/\s+/g, " ").trim());
+
+  await drag([last.x + 2, y], [last.x + 300, y + 150]);
+  await expect.poll(selected).toBe("This is note 1 about file systems.");
+  await drag([last.x + last.width - 1, y], [last.x + 300, first.y - 12]);
+  await expect.poll(selected).toMatch(/^An inode .* about file systems\.?$/);
+
+  // Not from the middle of the line: Edge ignores a press at some points of stretched text, see steadySelection.
+  await drag([first.x + 50, first.y + first.height / 2], [last.x + 150, y]);
+  await page.getByRole("button", { name: "Highlight", exact: true }).click();
+  await expect.poll(marked(page, "saved")).toMatch(/pointers\.?Thisis/);
+
+  // Released on the title above the page. Nothing but the document's own text may reach Owl or a highlight.
+  await drag([last.x + 60, y], [last.x + 60, 24]);
+  await page.getByRole("button", { name: "Explain", exact: true }).click();
+  await expect(page.getByText(/^Selected: /)).toHaveText(/^Selected: Chapter 1 File systems An inode/);
+});
+
 test("explains selected text and makes a card from it", async ({ page }) => {
   await signIn(page, "select");
   await createSubject(page, "Operating Systems");
@@ -98,7 +202,7 @@ test("renews an expired session, and signs out fully", async ({ page, context })
   await expect(page.getByRole("main").getByRole("link", { name: /History/ })).toBeVisible();
   expect(refreshes, "parallel requests share one renewal").toBe(1);
   await page.unroute("**/api/v1/auth/refresh");
-  await page.getByRole("button", { name: "Account and theme" }).click();
+  await page.getByRole("button", { name: "Account and settings" }).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/signin/);
   await page.goto("/library");
@@ -149,6 +253,9 @@ for (const theme of ["light", "dark"] as const) {
       await page.goto("/signin");
       await expect(page.getByLabel("Email")).toBeVisible();
       await audit("signin");
+      await page.goto("/reset?token_hash=abc");
+      await expect(page.getByLabel("New password")).toBeVisible();
+      await audit("reset");
       await signIn(page, "sweep");
       await createSubject(page, "Operating Systems and Computer Architecture");
       const link = await uploadPdf(page);
@@ -159,6 +266,19 @@ for (const theme of ["light", "dark"] as const) {
       await ask(page, "Explain deadlocks");
       await expect(page.getByRole("article", { name: "Answer", exact: true })).toContainText("From your material");
       await audit("reader");
+      await page.getByRole("button", { name: "Close Owl" }).click();
+      await page.getByRole("button", { name: "Bookmark this page" }).click();
+      // Closing the panel resizes the page, which redraws its text a moment later.
+      await expect(async () => {
+        await selectText(page, "note 1");
+        await page.getByRole("button", { name: "Highlight", exact: true }).click({ timeout: 2000 });
+      }).toPass();
+      await page.getByRole("button", { name: "Find and marks" }).click();
+      await page.getByRole("searchbox").fill("paging");
+      await page.getByRole("button", { name: "Find", exact: true }).click();
+      await expect(page.getByText(/^Found on/)).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Highlights" })).toBeVisible();
+      await audit("find");
       expect(errors).toEqual([]);
     });
 
@@ -166,16 +286,23 @@ for (const theme of ["light", "dark"] as const) {
       const { audit, errors } = await auditor(page, info, theme);
       await signIn(page, "sweep");
       await createSubject(page, "Operating Systems and Computer Architecture");
+      await page.goto("/welcome");
+      await page.getByText("Study details (optional)").click();
+      await audit("welcome");
+      await page.getByRole("button", { name: "Continue" }).click();
+      await expect(page.getByRole("heading", { name: "Where do you want to start?" })).toBeVisible();
+      await audit("welcome-start");
       await page.goto("/cards");
       await page.getByRole("button", { name: "New flashcard" }).click();
       await page.getByRole("textbox", { name: "Question" }).fill("State the four conditions for deadlock.");
       await page.getByRole("textbox", { name: /^Answer/ }).fill("- Mutual exclusion\n- Hold and wait\n\n$$P(n) = 1 - e^{-n}$$");
       await page.getByRole("button", { name: "Save flashcard" }).click();
       await expect(page.getByText("1 flashcard")).toBeVisible();
-      for (const name of ["today", "library", "cards", "progress", "review"]) {
+      for (const name of ["today", "library", "cards", "progress", "settings", "review"]) {
         await page.goto(name === "today" ? "/" : `/${name}`);
         await expect(page.getByRole("heading", { level: 1 })).toBeAttached();
         if (name === "review") await page.getByRole("button", { name: "Show answer" }).click();
+        if (name === "settings") await page.getByText("Study details (optional)").click();
         await audit(name);
       }
       expect(errors).toEqual([]);
