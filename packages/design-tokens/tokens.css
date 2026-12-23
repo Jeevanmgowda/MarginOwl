@@ -1,0 +1,44 @@
+/* Source of truth for colour, type and shape. See design-system/marginowl/MASTER.md. */
+:root {
+  color-scheme: light;
+  --background: #f7f8fa;
+  --surface: #ffffff;
+  --sunken: #eef0f5;
+  --text: #111827;
+  --text-muted: #475569;
+  --border: #e2e8f0;
+  --border-strong: #7c8aa0; /* 3:1 against surface, for control outlines */
+  --primary: #4f46e5;
+  --primary-hover: #4338ca;
+  --on-primary: #ffffff;
+  --primary-soft: #eef0fe;
+  --accent: #0f766e;
+  --margin-rule: #5eb8ae;
+  --success: #15803d;
+  --warning: #b45309;
+  --error: #b91c1c;
+  --highlight: rgb(250 204 21 / 0.45);
+  --radius: 8px;
+  --shadow-raised: 0 8px 28px rgb(17 24 39 / 0.14);
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #0b1020;
+  --surface: #131c2e;
+  --sunken: #0f1728;
+  --text: #f1f5f9;
+  --text-muted: #a6b4c8;
+  --border: #29364b;
+  --border-strong: #6b7c98;
+  --primary: #a5b4fc;
+  --primary-hover: #c7d2fe;
+  --on-primary: #0b1020;
+  --primary-soft: #1e2947;
+  --accent: #5eead4;
+  --margin-rule: #2b7a72;
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --error: #fca5a5;
+  --shadow-raised: 0 8px 28px rgb(0 0 0 / 0.5);
+}
