@@ -28,6 +28,8 @@ const csp = [
 
 const config: NextConfig = {
   transpilePackages: ["@marginowl/api-client"],
+  // The default of 30 seconds cuts off a model that thinks for longer. The API gives up after 90, and retries once.
+  experimental: { proxyTimeout: 200_000 },
   // Same-origin API calls keep the session in HTTP-only cookies and avoid CORS.
   rewrites: async () => [{ source: "/api/v1/:path*", destination: `${api}/api/v1/:path*` }],
   headers: async () => [

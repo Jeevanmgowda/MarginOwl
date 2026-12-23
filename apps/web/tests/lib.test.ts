@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { fillBlanks, hideBlanks, plainFront } from "../lib/cards";
 import { daysUntil, inDays, interval } from "../lib/format";
 import { escapeHtml, locate, pageText, paint, type Place } from "../lib/highlight";
 import { readEvents } from "../lib/sse";
@@ -13,6 +14,16 @@ function marked(lines: readonly unknown[], place: Place, name = "target") {
     .map((item, i) => paint((item as { str?: string }).str ?? "", page.items.get(i) ?? 0, layers))
     .flatMap((html) => [...html.matchAll(/<mark class="\w+">(.*?)<\/mark>/g)].map((m) => m[1]));
 }
+
+describe("fill-in-the-blank cards", () => {
+  it("hides and fills every blank, and leaves other brackets alone", () => {
+    const front = "[[Mutual exclusion]] and (hold and [[ wait ]]) apply to a[0], [P1] and [[ ]]";
+    expect(hideBlanks(front)).toBe("[blank](#blank) and (hold and [blank](#blank)) apply to a[0], [P1] and [[ ]]");
+    expect(fillBlanks(front)).toBe("**Mutual exclusion** and (hold and **wait**) apply to a[0], [P1] and [[ ]]");
+    expect(plainFront({ kind: "cloze", front: "A [[deadlock]] blocks" })).toBe("A deadlock blocks");
+    expect(plainFront({ kind: "code", front: "a[[0]]" })).toBe("a[[0]]");
+  });
+});
 
 describe("highlighting", () => {
   it("finds a quote across lines, ignoring spacing, case and punctuation", () => {

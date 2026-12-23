@@ -307,5 +307,36 @@ for (const theme of ["light", "dark"] as const) {
       }
       expect(errors).toEqual([]);
     });
+
+    test("decks, card editor, suggestions and multiple choice", async ({ page }, info) => {
+      const { audit, errors } = await auditor(page, info, theme);
+      await signIn(page, "sweep");
+      await createSubject(page, "Operating Systems and Computer Architecture");
+      await uploadPdf(page);
+      await page.goto("/cards");
+      await page.getByRole("button", { name: "New deck" }).click();
+      await page.getByLabel("Name").fill("Unit 3 deadlocks and memory management for the final examination");
+      await page.getByRole("button", { name: "Create deck" }).click();
+      await expect(page.getByRole("link", { name: /Unit 3/ })).toBeVisible();
+      await page.getByRole("button", { name: "New flashcard" }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByLabel(/^Deck/).selectOption({ index: 1 });
+      await dialog.getByLabel(/^Type/).selectOption("multiple_choice");
+      await dialog.getByRole("textbox", { name: "Question" }).fill("Which formula gives the effective access time of a paged memory?");
+      await dialog.getByLabel(/^Correct answer/).fill("$EAT = h(t + m) + (1 - h)(t + 2m)$");
+      await dialog.getByLabel(/^Wrong choices/).fill("$EAT = m$\nThe page fault rate multiplied by the disk latency only");
+      await audit("card-editor");
+      await dialog.getByRole("button", { name: "Save flashcard" }).click();
+      await expect(page.getByRole("link", { name: /^Review 1 from/ })).toBeVisible();
+      await audit("decks");
+      await page.goto("/cards/suggest");
+      await page.getByRole("button", { name: "Suggest flashcards" }).click();
+      await expect(page.getByText(/new suggestions to check/)).toBeVisible();
+      await audit("suggest");
+      await page.goto("/review");
+      await expect(page.getByRole("group", { name: "Choices" })).toBeVisible();
+      await audit("choices");
+      expect(errors).toEqual([]);
+    });
   });
 }

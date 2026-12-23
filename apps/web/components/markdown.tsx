@@ -29,6 +29,9 @@ export function Markdown({
         urlTransform={(url) => (url.startsWith(CITE) ? url : defaultUrlTransform(url))}
         components={{
           a: ({ href, children: label }): ReactNode => {
+            if (href === "#blank") {
+              return <span role="img" aria-label="blank" className="mx-0.5 inline-block w-16 border-b-2 border-strong" />;
+            }
             const cited = href?.startsWith(CITE) && citations.find((c) => c.label === href.slice(CITE.length));
             if (!cited) return href?.startsWith(CITE) ? null : <span>{label}</span>;
             return (

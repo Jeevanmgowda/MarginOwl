@@ -2,12 +2,14 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { Markdown } from "@/components/markdown";
 import { Button, ErrorNotice, LinkButton, Skeleton } from "@/components/ui";
 import { api, unwrap, type DueCard } from "@/lib/api";
+import { fillBlanks, hideBlanks, shuffle } from "@/lib/cards";
 import { interval, plural } from "@/lib/format";
-import { dueQuery } from "@/lib/queries";
+import { deckDueQuery, dueQuery } from "@/lib/queries";
 
 const RATINGS = [
   { value: 1, label: "Again" },
@@ -16,25 +18,43 @@ const RATINGS = [
   { value: 4, label: "Easy" },
 ] as const;
 
-type Session = { cards: DueCard[]; remaining: number; nextDueAt: string | null; loadedAt: number };
+type Session = { cards: (DueCard & { options: string[] })[]; remaining: number; nextDueAt: string | null; loadedAt: number };
 
-export default function Review() {
+export default function ReviewPage() {
+  return (
+    <Suspense fallback={<Skeleton label="Loading flashcards" />}>
+      <Review />
+    </Suspense>
+  );
+}
+
+function Review() {
+  const deckId = useSearchParams().get("deck");
   const queryClient = useQueryClient();
   const [session, setSession] = useState<Session | null>(null);
   const [index, setIndex] = useState(0);
   const [reviewed, setReviewed] = useState(0);
   const [shown, setShown] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
   // One id per time a card is shown. Retrying a failed save reuses it, so a review can never count twice.
   const operation = useRef({ id: "", startedAt: 0 });
   const answer = useRef<HTMLDivElement>(null);
 
   // The session is a snapshot. Refetching during a review would reshuffle the cards under the student.
   const load = useMutation({
-    mutationFn: () => queryClient.fetchQuery({ ...dueQuery, staleTime: 0 }),
+    mutationFn: async () =>
+      deckId
+        ? queryClient.fetchQuery({ ...deckDueQuery(deckId), staleTime: 0 })
+        : queryClient.fetchQuery({ ...dueQuery, staleTime: 0 }),
     onSuccess: (due) => {
-      setSession({ cards: due.cards, remaining: due.total, nextDueAt: due.next_due_at, loadedAt: Date.now() });
+      const cards = due.cards.map((c) => ({
+        ...c,
+        options: c.kind === "multiple_choice" ? shuffle([c.back, ...c.choices]) : [],
+      }));
+      setSession({ cards, remaining: due.total, nextDueAt: due.next_due_at, loadedAt: Date.now() });
       setIndex(0);
       setShown(false);
+      setPicked(null);
       operation.current = { id: crypto.randomUUID(), startedAt: Date.now() };
     },
   });
@@ -58,6 +78,7 @@ export default function Review() {
       operation.current = { id: crypto.randomUUID(), startedAt: Date.now() };
       setReviewed((n) => n + 1);
       setShown(false);
+      setPicked(null);
       if (index + 1 < session!.cards.length) setIndex(index + 1);
       else loadCards(); // the next batch, or the end of the session
     },
@@ -93,7 +114,7 @@ export default function Review() {
         </h1>
         <p className="mt-2 text-muted">
           {wait !== null
-            ? `Your next flashcard is due in ${interval(wait)}.`
+            ? `Your next flashcard ${deckId ? "in this deck " : ""}is due in ${interval(wait)}.`
             : "Make a flashcard from an answer or a passage, and it will appear here."}
         </p>
         <div className="mt-5 flex flex-wrap gap-2">
@@ -111,10 +132,44 @@ export default function Review() {
       <h1 className="sr-only">Review flashcards</h1>
       <p className="mb-4 text-sm text-muted tabular-nums">{plural(session.remaining - index, "card")} left</p>
       <div className="min-h-56 rounded-md border border-border bg-surface p-5 sm:p-8">
-        <Markdown>{card.front}</Markdown>
+        <Markdown>{card.kind === "cloze" ? hideBlanks(card.front) : card.front}</Markdown>
+        {!!card.options.length && !shown && (
+          <div role="group" aria-label="Choices" className="mt-5 grid gap-2">
+            {card.options.map((option) => (
+              <button
+                key={option}
+                type="button"
+                aria-label={option} // rendered maths alone gives a button no name
+                onClick={() => {
+                  setPicked(option);
+                  reveal();
+                }}
+                className="min-h-11 rounded-md border border-strong px-4 py-2 text-left transition-colors duration-150 hover:bg-sunken"
+              >
+                <Markdown>{option}</Markdown>
+              </button>
+            ))}
+          </div>
+        )}
         {shown && (
           <div ref={answer} tabIndex={-1} role="group" aria-label="Answer" className="mt-6 border-t border-border pt-6 outline-none">
-            <Markdown>{card.back}</Markdown>
+            {picked !== null && (
+              <p className="mb-3 text-sm font-medium">
+                {picked === card.back ? "You chose the correct answer." : "Not this time. You chose:"}
+              </p>
+            )}
+            {picked !== null && picked !== card.back && (
+              <div className="mb-4 text-muted">
+                <Markdown>{picked}</Markdown>
+                <p className="mt-4 text-sm font-medium text-text">Correct answer:</p>
+              </div>
+            )}
+            {card.kind === "cloze" && <Markdown>{fillBlanks(card.front)}</Markdown>}
+            {card.back && (
+              <div className={card.kind === "cloze" ? "mt-4" : ""}>
+                <Markdown>{card.back}</Markdown>
+              </div>
+            )}
             {card.source_page && (
               <p className="mt-5 text-sm text-muted">
                 Source:{" "}

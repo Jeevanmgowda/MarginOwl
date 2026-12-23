@@ -59,10 +59,25 @@ export const conversationQuery = (id: string) =>
 
 export const cardsQuery = queryOptions({ queryKey: ["cards"], queryFn: () => unwrap(api.GET("/api/v1/cards")) });
 
+export const decksQuery = queryOptions({ queryKey: ["decks"], queryFn: () => unwrap(api.GET("/api/v1/decks")) });
+
+export const suggestionsQuery = queryOptions({
+  queryKey: ["suggestions"],
+  queryFn: () => unwrap(api.GET("/api/v1/cards/suggestions")),
+});
+
+export const usageQuery = queryOptions({ queryKey: ["usage"], queryFn: () => unwrap(api.GET("/api/v1/usage")) });
+
 export const dueQuery = queryOptions({
   queryKey: ["due"],
   queryFn: () => unwrap(api.GET("/api/v1/reviews/due")),
 });
+
+export const deckDueQuery = (deck_id: string) =>
+  queryOptions({
+    queryKey: ["due", deck_id],
+    queryFn: () => unwrap(api.GET("/api/v1/reviews/due", { params: { query: { deck_id } } })),
+  });
 
 export const progressQuery = queryOptions({
   queryKey: ["progress"],

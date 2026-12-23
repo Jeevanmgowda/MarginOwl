@@ -1,22 +1,28 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { CardDialog, type CardDraft } from "@/components/card-dialog";
+import { DeckList } from "@/components/deck-list";
 import { Button, ConfirmDelete, ErrorNotice, IconButton, LinkButton, Skeleton } from "@/components/ui";
 import { api, unwrap, type Card } from "@/lib/api";
+import { KINDS, plainFront } from "@/lib/cards";
 import { plural } from "@/lib/format";
-import { cardsQuery, dueQuery, subjectsQuery } from "@/lib/queries";
+import { cardsQuery, decksQuery, dueQuery, subjectsQuery, suggestionsQuery } from "@/lib/queries";
 
 function Cards() {
   const router = useRouter();
-  const subjectId = useSearchParams().get("subject") ?? "";
+  const params = useSearchParams();
+  const subjectId = params.get("subject") ?? "";
+  const deckId = params.get("deck") ?? "";
   const cards = useQuery(cardsQuery);
   const { data: subjects } = useQuery(subjectsQuery);
   const { data: due } = useQuery(dueQuery);
+  const { data: decks } = useQuery(decksQuery);
+  const { data: suggestions } = useQuery(suggestionsQuery);
   const [draft, setDraft] = useState<CardDraft | null>(null);
   const [editing, setEditing] = useState<Card | null>(null);
   const [deleting, setDeleting] = useState<Card | null>(null);
@@ -26,15 +32,26 @@ function Cards() {
   });
 
   if (cards.error) return <ErrorNotice onRetry={() => void cards.refetch()}>{cards.error.message}</ErrorNotice>;
-  const shown = cards.data?.filter((c) => !subjectId || c.subject_id === subjectId);
+  const shown = cards.data?.filter((c) => (!subjectId || c.subject_id === subjectId) && (!deckId || c.deck_id === deckId));
+  const deck = decks?.find((d) => d.id === deckId);
+  const hrefFor = (deck: string) => {
+    const query = new URLSearchParams({ ...(subjectId && { subject: subjectId }), ...(deck && { deck }) });
+    return query.size ? `/cards?${query}` : "/cards";
+  };
   const name = (id: string) => subjects?.find((s) => s.id === id)?.name;
 
   return (
     <>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-serif text-3xl font-semibold">Flashcards</h1>
-        <div className="flex gap-2">
-          <Button disabled={!subjects?.length} onClick={() => setDraft({ subject_id: subjectId || undefined, front: "", back: "" })}>
+        <div className="flex flex-wrap gap-2">
+          {!!subjects?.some((s) => s.resource_count) && (
+            <LinkButton href="/cards/suggest">
+              <Sparkles aria-hidden className="size-4" />
+              {suggestions?.length ? `Check ${plural(suggestions.length, "suggestion")}` : "Suggest flashcards"}
+            </LinkButton>
+          )}
+          <Button disabled={!subjects?.length} onClick={() => setDraft({ subject_id: deck?.subject_id ?? (subjectId || undefined), deck_id: deck?.id, front: "", back: "" })}>
             <Plus aria-hidden className="size-4" /> New flashcard
           </Button>
           {!!due?.total && (
@@ -59,25 +76,45 @@ function Cards() {
           ))}
         </select>
       )}
+      {!!subjects?.length && (
+        <DeckList
+          subjects={subjects}
+          subjectId={subjectId}
+          selected={deckId}
+          hrefFor={hrefFor}
+          onDeleted={(id) => id === deckId && router.replace(hrefFor(""))}
+        />
+      )}
       {!shown && <Skeleton label="Loading flashcards" />}
       {shown?.length === 0 && (
         <p className="text-muted">
-          {subjects?.length
+          {deck
+            ? `No flashcards in ${deck.name} yet. Choose this deck when you write or edit a card.`
+            : subjects?.length
             ? "No flashcards yet. Ask Owl about a topic and choose Make flashcard, or write one yourself."
             : "Flashcards belong to a subject. Create a subject in your library first."}
         </p>
       )}
       {!!shown?.length && (
         <>
-          <p className="mb-2 text-sm text-muted">{plural(shown.length, "flashcard")}</p>
+          <p className="mb-2 flex flex-wrap items-center gap-x-3 text-sm text-muted">
+            {plural(shown.length, "flashcard")}
+            {deck && ` in ${deck.name}`}
+            {deck && (
+              <Link href={hrefFor("")} className="inline-flex min-h-11 items-center text-primary underline underline-offset-4">
+                Show all
+              </Link>
+            )}
+          </p>
           <ul className="divide-y divide-border border-y border-border">
             {shown.map((c) => (
               <li key={c.id} className="flex items-start gap-2 py-3">
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium break-words">{c.front}</p>
+                  <p className="font-medium break-words">{plainFront(c)}</p>
                   <p className="line-clamp-2 text-sm break-words text-muted">{c.back}</p>
                   <p className="mt-1 text-sm text-muted">
                     {name(c.subject_id)}
+                    {c.kind !== "basic" && ` · ${KINDS[c.kind].label}`}
                     {c.source_page && c.source_resource_id && (
                       <>
                         {" · "}
@@ -91,10 +128,10 @@ function Cards() {
                     )}
                   </p>
                 </div>
-                <IconButton label={`Edit: ${c.front}`} onClick={() => setEditing(c)}>
+                <IconButton label={`Edit: ${plainFront(c)}`} onClick={() => setEditing(c)}>
                   <Pencil aria-hidden className="size-4" />
                 </IconButton>
-                <IconButton label={`Delete: ${c.front}`} onClick={() => setDeleting(c)}>
+                <IconButton label={`Delete: ${plainFront(c)}`} onClick={() => setDeleting(c)}>
                   <Trash2 aria-hidden className="size-4" />
                 </IconButton>
               </li>

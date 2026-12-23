@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Maximize2, Minimize2, Search, Undo2, X, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowLeft, Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Maximize2, Minimize2, Search, Sparkles, Undo2, X, ZoomIn, ZoomOut } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
@@ -249,6 +249,14 @@ function Reader({ resource }: { resource: Resource }) {
         <IconButton label="Find and marks" aria-keyshortcuts="Control+F" onClick={() => setFinding(true)}>
           <Search aria-hidden className="size-5" />
         </IconButton>
+        <Link
+          href={`/cards/suggest?resource=${resource.id}&page=${page}`}
+          aria-label="Suggest flashcards"
+          title="Suggest flashcards"
+          className="inline-flex size-11 shrink-0 items-center justify-center rounded-md hover:bg-sunken"
+        >
+          <Sparkles aria-hidden className="size-5" />
+        </Link>
         <div className="flex w-full items-center justify-center border-t border-border sm:w-auto sm:border-0">
           <IconButton label="Previous page" disabled={page <= 1} onClick={() => go(page - 1)}>
             <ChevronLeft aria-hidden className="size-5" />

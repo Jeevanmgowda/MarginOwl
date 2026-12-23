@@ -3,6 +3,8 @@ import { createApi, type Schemas } from "@marginowl/api-client";
 export type Subject = Schemas["SubjectOut"];
 export type Resource = Schemas["ResourceOut"];
 export type Card = Schemas["CardOut"];
+export type Deck = Schemas["DeckOut"];
+export type Suggestion = Schemas["SuggestionOut"];
 export type DueCard = Schemas["DueCardOut"];
 export type Message = Schemas["MessageOut"];
 export type Me = Schemas["MeOut"];
@@ -48,6 +50,9 @@ export const api = createApi({ baseUrl: typeof window === "undefined" ? "" : win
 export function errorMessage(body: unknown, status: number): string {
   const detail = body && typeof body === "object" && "detail" in body ? body.detail : null;
   if (typeof detail === "string" && detail) return detail;
+  // Only the messages written in schemas.py start this way. The rest are for developers.
+  const reason = Array.isArray(detail) && String(detail[0]?.msg ?? "").match(/^Value error, (.+)/s)?.[1];
+  if (reason) return reason;
   if (status === 422) return "Some of that could not be accepted. Check what you entered and try again.";
   return "MarginOwl could not complete that. Try again in a moment.";
 }
