@@ -431,6 +431,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/decks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Decks */
+        get: operations["list_decks"];
+        put?: never;
+        /** Create Deck */
+        post: operations["create_deck"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/decks/{deck_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Rename Deck */
+        put: operations["rename_deck"];
+        post?: never;
+        /** Delete Deck */
+        delete: operations["delete_deck"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cards": {
         parameters: {
             query?: never;
@@ -552,6 +588,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cards/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Suggestions */
+        get: operations["list_suggestions"];
+        put?: never;
+        /** Suggest Cards */
+        post: operations["suggest_cards"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cards/suggestions/{suggestion_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Reject Suggestion */
+        delete: operations["reject_suggestion"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -607,22 +678,52 @@ export interface components {
         };
         /** CardEdit */
         CardEdit: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "basic" | "reverse" | "cloze" | "multiple_choice" | "formula" | "code" | "comparison" | "application" | "explanation";
             /** Front */
             front: string;
-            /** Back */
+            /**
+             * Back
+             * @default
+             */
             back: string;
+            /** Choices */
+            choices: string[];
+            /** Deck Id */
+            deck_id: string | null;
         };
         /** CardIn */
         CardIn: {
+            /**
+             * Kind
+             * @default basic
+             * @enum {string}
+             */
+            kind: "basic" | "reverse" | "cloze" | "multiple_choice" | "formula" | "code" | "comparison" | "application" | "explanation";
+            /** Front */
+            front: string;
+            /**
+             * Back
+             * @default
+             */
+            back: string;
+            /**
+             * Choices
+             * @default []
+             */
+            choices: string[];
             /**
              * Subject Id
              * Format: uuid
              */
             subject_id: string;
-            /** Front */
-            front: string;
-            /** Back */
-            back: string;
+            /** Deck Id */
+            deck_id?: string | null;
+            /** Suggestion Id */
+            suggestion_id?: string | null;
             /** Source Resource Id */
             source_resource_id?: string | null;
             /** Source Page */
@@ -645,10 +746,19 @@ export interface components {
              * Format: uuid
              */
             subject_id: string;
+            /** Deck Id */
+            deck_id: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "basic" | "reverse" | "cloze" | "multiple_choice" | "formula" | "code" | "comparison" | "application" | "explanation";
             /** Front */
             front: string;
             /** Back */
             back: string;
+            /** Choices */
+            choices: string[];
             /** Source Resource Id */
             source_resource_id: string | null;
             /** Source Title */
@@ -705,6 +815,46 @@ export interface components {
             /** Reviews */
             reviews: number;
         };
+        /** DeckEdit */
+        DeckEdit: {
+            /** Name */
+            name: string;
+        };
+        /** DeckIn */
+        DeckIn: {
+            /** Name */
+            name: string;
+            /**
+             * Subject Id
+             * Format: uuid
+             */
+            subject_id: string;
+        };
+        /** DeckOut */
+        DeckOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Subject Id
+             * Format: uuid
+             */
+            subject_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Card Count
+             * @default 0
+             */
+            card_count: number;
+            /**
+             * Due Count
+             * @default 0
+             */
+            due_count: number;
+        };
         /** DeleteAccount */
         DeleteAccount: {
             /** Email */
@@ -730,10 +880,19 @@ export interface components {
              * Format: uuid
              */
             subject_id: string;
+            /** Deck Id */
+            deck_id: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "basic" | "reverse" | "cloze" | "multiple_choice" | "formula" | "code" | "comparison" | "application" | "explanation";
             /** Front */
             front: string;
             /** Back */
             back: string;
+            /** Choices */
+            choices: string[];
             /** Source Resource Id */
             source_resource_id: string | null;
             /** Source Title */
@@ -1143,12 +1302,85 @@ export interface components {
             /** Due */
             due: number;
         };
+        /** SuggestIn */
+        SuggestIn: {
+            /**
+             * Resource Id
+             * Format: uuid
+             */
+            resource_id: string;
+            /** Deck Id */
+            deck_id?: string | null;
+            /**
+             * Scope
+             * @default resource
+             * @enum {string}
+             */
+            scope: "resource" | "chapter" | "page" | "topic";
+            /** Page Number */
+            page_number?: number | null;
+            /**
+             * Topic
+             * @default
+             */
+            topic: string;
+            /**
+             * Count
+             * @default 10
+             */
+            count: number;
+        };
+        /** SuggestOut */
+        SuggestOut: {
+            /** Covered */
+            covered: boolean;
+            /** Suggestions */
+            suggestions: components["schemas"]["SuggestionOut"][];
+        };
+        /** SuggestionOut */
+        SuggestionOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Subject Id
+             * Format: uuid
+             */
+            subject_id: string;
+            /** Deck Id */
+            deck_id: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "basic" | "reverse" | "cloze" | "multiple_choice" | "formula" | "code" | "comparison" | "application" | "explanation";
+            /** Front */
+            front: string;
+            /** Back */
+            back: string;
+            /** Choices */
+            choices: string[];
+            /** Source Resource Id */
+            source_resource_id: string | null;
+            /** Source Title */
+            source_title: string;
+            /** Source Page */
+            source_page: number | null;
+            /** Source Quote */
+            source_quote: string;
+        };
         /** UsageOut */
         UsageOut: {
             /** Ai Responses Today */
             ai_responses_today: number;
             /** Ai Responses Limit */
             ai_responses_limit: number;
+            /** Ai Cards Today */
+            ai_cards_today: number;
+            /** Ai Cards Limit */
+            ai_cards_limit: number;
             /** Storage Bytes */
             storage_bytes: number;
             /** Storage Limit */
@@ -2064,6 +2296,123 @@ export interface operations {
             };
         };
     };
+    list_decks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeckOut"][];
+                };
+            };
+        };
+    };
+    create_deck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeckIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeckOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_deck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deck_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeckEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeckOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_deck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deck_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_cards: {
         parameters: {
             query?: {
@@ -2196,6 +2545,7 @@ export interface operations {
         parameters: {
             query?: {
                 subject_id?: string | null;
+                deck_id?: string | null;
             };
             header?: never;
             path?: never;
@@ -2339,6 +2689,88 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ConversationOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_suggestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionOut"][];
+                };
+            };
+        };
+    };
+    suggest_cards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuggestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_suggestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                suggestion_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

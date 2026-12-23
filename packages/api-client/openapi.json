@@ -1116,6 +1116,157 @@
         }
       }
     },
+    "/api/v1/decks": {
+      "get": {
+        "tags": [
+          "cards"
+        ],
+        "summary": "List Decks",
+        "operationId": "list_decks",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DeckOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Decks"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "cards"
+        ],
+        "summary": "Create Deck",
+        "operationId": "create_deck",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeckIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeckOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/decks/{deck_id}": {
+      "put": {
+        "tags": [
+          "cards"
+        ],
+        "summary": "Rename Deck",
+        "operationId": "rename_deck",
+        "parameters": [
+          {
+            "name": "deck_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Deck Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeckEdit"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeckOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "cards"
+        ],
+        "summary": "Delete Deck",
+        "operationId": "delete_deck",
+        "parameters": [
+          {
+            "name": "deck_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Deck Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/cards": {
       "get": {
         "tags": [
@@ -1320,6 +1471,23 @@
               ],
               "title": "Subject Id"
             }
+          },
+          {
+            "name": "deck_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Deck Id"
+            }
           }
         ],
         "responses": {
@@ -1511,6 +1679,106 @@
         }
       }
     },
+    "/api/v1/cards/suggestions": {
+      "get": {
+        "tags": [
+          "cards"
+        ],
+        "summary": "List Suggestions",
+        "operationId": "list_suggestions",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SuggestionOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Suggestions"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "cards"
+        ],
+        "summary": "Suggest Cards",
+        "operationId": "suggest_cards",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuggestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cards/suggestions/{suggestion_id}": {
+      "delete": {
+        "tags": [
+          "cards"
+        ],
+        "summary": "Reject Suggestion",
+        "operationId": "reject_suggestion",
+        "parameters": [
+          {
+            "name": "suggestion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Suggestion Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -1604,6 +1872,21 @@
       },
       "CardEdit": {
         "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "basic",
+              "reverse",
+              "cloze",
+              "multiple_choice",
+              "formula",
+              "code",
+              "comparison",
+              "application",
+              "explanation"
+            ],
+            "title": "Kind"
+          },
           "front": {
             "type": "string",
             "maxLength": 2000,
@@ -1613,23 +1896,58 @@
           "back": {
             "type": "string",
             "maxLength": 8000,
-            "minLength": 1,
-            "title": "Back"
+            "title": "Back",
+            "default": ""
+          },
+          "choices": {
+            "items": {
+              "type": "string",
+              "maxLength": 500,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Choices"
+          },
+          "deck_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deck Id"
           }
         },
         "type": "object",
         "required": [
+          "kind",
           "front",
-          "back"
+          "choices",
+          "deck_id"
         ],
         "title": "CardEdit"
       },
       "CardIn": {
         "properties": {
-          "subject_id": {
+          "kind": {
             "type": "string",
-            "format": "uuid",
-            "title": "Subject Id"
+            "enum": [
+              "basic",
+              "reverse",
+              "cloze",
+              "multiple_choice",
+              "formula",
+              "code",
+              "comparison",
+              "application",
+              "explanation"
+            ],
+            "title": "Kind",
+            "default": "basic"
           },
           "front": {
             "type": "string",
@@ -1640,8 +1958,48 @@
           "back": {
             "type": "string",
             "maxLength": 8000,
-            "minLength": 1,
-            "title": "Back"
+            "title": "Back",
+            "default": ""
+          },
+          "choices": {
+            "items": {
+              "type": "string",
+              "maxLength": 500,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Choices",
+            "default": []
+          },
+          "subject_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Subject Id"
+          },
+          "deck_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deck Id"
+          },
+          "suggestion_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggestion Id"
           },
           "source_resource_id": {
             "anyOf": [
@@ -1676,9 +2034,8 @@
         },
         "type": "object",
         "required": [
-          "subject_id",
           "front",
-          "back"
+          "subject_id"
         ],
         "title": "CardIn"
       },
@@ -1694,6 +2051,33 @@
             "format": "uuid",
             "title": "Subject Id"
           },
+          "deck_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deck Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "basic",
+              "reverse",
+              "cloze",
+              "multiple_choice",
+              "formula",
+              "code",
+              "comparison",
+              "application",
+              "explanation"
+            ],
+            "title": "Kind"
+          },
           "front": {
             "type": "string",
             "title": "Front"
@@ -1701,6 +2085,13 @@
           "back": {
             "type": "string",
             "title": "Back"
+          },
+          "choices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Choices"
           },
           "source_resource_id": {
             "anyOf": [
@@ -1743,8 +2134,11 @@
         "required": [
           "id",
           "subject_id",
+          "deck_id",
+          "kind",
           "front",
           "back",
+          "choices",
           "source_resource_id",
           "source_title",
           "source_page",
@@ -1868,6 +2262,77 @@
         ],
         "title": "DayCount"
       },
+      "DeckEdit": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "DeckEdit"
+      },
+      "DeckIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "subject_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Subject Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "subject_id"
+        ],
+        "title": "DeckIn"
+      },
+      "DeckOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "subject_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Subject Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "card_count": {
+            "type": "integer",
+            "title": "Card Count",
+            "default": 0
+          },
+          "due_count": {
+            "type": "integer",
+            "title": "Due Count",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "subject_id",
+          "name"
+        ],
+        "title": "DeckOut"
+      },
       "DeleteAccount": {
         "properties": {
           "email": {
@@ -1907,6 +2372,33 @@
             "format": "uuid",
             "title": "Subject Id"
           },
+          "deck_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deck Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "basic",
+              "reverse",
+              "cloze",
+              "multiple_choice",
+              "formula",
+              "code",
+              "comparison",
+              "application",
+              "explanation"
+            ],
+            "title": "Kind"
+          },
           "front": {
             "type": "string",
             "title": "Front"
@@ -1914,6 +2406,13 @@
           "back": {
             "type": "string",
             "title": "Back"
+          },
+          "choices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Choices"
           },
           "source_resource_id": {
             "anyOf": [
@@ -1963,8 +2462,11 @@
         "required": [
           "id",
           "subject_id",
+          "deck_id",
+          "kind",
           "front",
           "back",
+          "choices",
           "source_resource_id",
           "source_title",
           "source_page",
@@ -2867,6 +3369,191 @@
         ],
         "title": "SubjectProgress"
       },
+      "SuggestIn": {
+        "properties": {
+          "resource_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Resource Id"
+          },
+          "deck_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deck Id"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "resource",
+              "chapter",
+              "page",
+              "topic"
+            ],
+            "title": "Scope",
+            "default": "resource"
+          },
+          "page_number": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Number"
+          },
+          "topic": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Topic",
+            "default": ""
+          },
+          "count": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "default": 10
+          }
+        },
+        "type": "object",
+        "required": [
+          "resource_id"
+        ],
+        "title": "SuggestIn"
+      },
+      "SuggestOut": {
+        "properties": {
+          "covered": {
+            "type": "boolean",
+            "title": "Covered"
+          },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/SuggestionOut"
+            },
+            "type": "array",
+            "title": "Suggestions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "covered",
+          "suggestions"
+        ],
+        "title": "SuggestOut"
+      },
+      "SuggestionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "subject_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Subject Id"
+          },
+          "deck_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deck Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "basic",
+              "reverse",
+              "cloze",
+              "multiple_choice",
+              "formula",
+              "code",
+              "comparison",
+              "application",
+              "explanation"
+            ],
+            "title": "Kind"
+          },
+          "front": {
+            "type": "string",
+            "title": "Front"
+          },
+          "back": {
+            "type": "string",
+            "title": "Back"
+          },
+          "choices": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Choices"
+          },
+          "source_resource_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Resource Id"
+          },
+          "source_title": {
+            "type": "string",
+            "title": "Source Title"
+          },
+          "source_page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Page"
+          },
+          "source_quote": {
+            "type": "string",
+            "title": "Source Quote"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "subject_id",
+          "deck_id",
+          "kind",
+          "front",
+          "back",
+          "choices",
+          "source_resource_id",
+          "source_title",
+          "source_page",
+          "source_quote"
+        ],
+        "title": "SuggestionOut"
+      },
       "UsageOut": {
         "properties": {
           "ai_responses_today": {
@@ -2876,6 +3563,14 @@
           "ai_responses_limit": {
             "type": "integer",
             "title": "Ai Responses Limit"
+          },
+          "ai_cards_today": {
+            "type": "integer",
+            "title": "Ai Cards Today"
+          },
+          "ai_cards_limit": {
+            "type": "integer",
+            "title": "Ai Cards Limit"
           },
           "storage_bytes": {
             "type": "integer",
@@ -2890,6 +3585,8 @@
         "required": [
           "ai_responses_today",
           "ai_responses_limit",
+          "ai_cards_today",
+          "ai_cards_limit",
           "storage_bytes",
           "storage_limit"
         ],
