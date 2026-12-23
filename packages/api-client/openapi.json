@@ -135,6 +135,111 @@
         }
       }
     },
+    "/api/v1/auth/recover": {
+      "post": {
+        "tags": [
+          "session"
+        ],
+        "summary": "Request Password Reset",
+        "description": "The reply is the same whether or not the account exists.",
+        "operationId": "request_password_reset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoverIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/recover/verify": {
+      "post": {
+        "tags": [
+          "session"
+        ],
+        "summary": "Verify Password Reset",
+        "description": "Trade the emailed link, which works once, for ten minutes in which to choose a password.",
+        "operationId": "verify_password_reset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoveryToken"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/password": {
+      "put": {
+        "tags": [
+          "session"
+        ],
+        "summary": "Set New Password",
+        "description": "Needs the cookie from the emailed link. An ordinary session is not enough to change a password.",
+        "operationId": "set_new_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPassword"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/refresh": {
       "post": {
         "tags": [
@@ -180,6 +285,91 @@
                 }
               }
             }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "session"
+        ],
+        "summary": "Update Me",
+        "operationId": "update_me",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "session"
+        ],
+        "summary": "Delete Account",
+        "operationId": "delete_account",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteAccount"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/export": {
+      "get": {
+        "tags": [
+          "session"
+        ],
+        "summary": "Export Account",
+        "operationId": "export_account",
+        "responses": {
+          "200": {
+            "description": "Successful Response"
           }
         }
       }
@@ -634,6 +824,281 @@
             }
           }
         },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/resources/{resource_id}/search": {
+      "get": {
+        "tags": [
+          "resources"
+        ],
+        "summary": "Search Resource",
+        "description": "Pages containing the exact words, ignoring case and line breaks.",
+        "operationId": "search_resource",
+        "parameters": [
+          {
+            "name": "resource_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Resource Id"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 200,
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/resources/{resource_id}/marks": {
+      "get": {
+        "tags": [
+          "resources"
+        ],
+        "summary": "Get Marks",
+        "operationId": "get_marks",
+        "parameters": [
+          {
+            "name": "resource_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Resource Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarksOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/resources/{resource_id}/bookmarks/{page}": {
+      "put": {
+        "tags": [
+          "resources"
+        ],
+        "summary": "Add Bookmark",
+        "operationId": "add_bookmark",
+        "parameters": [
+          {
+            "name": "resource_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Resource Id"
+            }
+          },
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Page"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "resources"
+        ],
+        "summary": "Remove Bookmark",
+        "operationId": "remove_bookmark",
+        "parameters": [
+          {
+            "name": "resource_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Resource Id"
+            }
+          },
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Page"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/resources/{resource_id}/highlights": {
+      "post": {
+        "tags": [
+          "resources"
+        ],
+        "summary": "Add Highlight",
+        "operationId": "add_highlight",
+        "parameters": [
+          {
+            "name": "resource_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Resource Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HighlightIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HighlightOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/highlights/{highlight_id}": {
+      "delete": {
+        "tags": [
+          "resources"
+        ],
+        "summary": "Delete Highlight",
+        "operationId": "delete_highlight",
+        "parameters": [
+          {
+            "name": "highlight_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Highlight Id"
+            }
+          }
+        ],
         "responses": {
           "204": {
             "description": "Successful Response"
@@ -1403,6 +1868,19 @@
         ],
         "title": "DayCount"
       },
+      "DeleteAccount": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "DeleteAccount"
+      },
       "DevSignIn": {
         "properties": {
           "email": {
@@ -1637,8 +2115,164 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "HighlightIn": {
+        "properties": {
+          "page_number": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Page Number"
+          },
+          "start": {
+            "type": "integer",
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Start"
+          },
+          "quote": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Quote"
+          }
+        },
+        "type": "object",
+        "required": [
+          "page_number",
+          "start",
+          "quote"
+        ],
+        "title": "HighlightIn"
+      },
+      "HighlightOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "page_number": {
+            "type": "integer",
+            "title": "Page Number"
+          },
+          "start": {
+            "type": "integer",
+            "title": "Start"
+          },
+          "quote": {
+            "type": "string",
+            "title": "Quote"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "page_number",
+          "start",
+          "quote"
+        ],
+        "title": "HighlightOut"
+      },
+      "MarksOut": {
+        "properties": {
+          "bookmarks": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Bookmarks"
+          },
+          "highlights": {
+            "items": {
+              "$ref": "#/components/schemas/HighlightOut"
+            },
+            "type": "array",
+            "title": "Highlights"
+          }
+        },
+        "type": "object",
+        "required": [
+          "bookmarks",
+          "highlights"
+        ],
+        "title": "MarksOut"
+      },
       "MeOut": {
         "properties": {
+          "display_name": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Display Name",
+            "default": ""
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "kn",
+              "hi"
+            ],
+            "title": "Language",
+            "default": "en"
+          },
+          "explanation_style": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "simplify",
+              "deep_dive",
+              "step_by_step",
+              "example",
+              "exam_answer",
+              "prerequisites",
+              "compare",
+              "socratic"
+            ],
+            "title": "Explanation Style",
+            "default": "standard"
+          },
+          "university": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "University",
+            "default": ""
+          },
+          "degree": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Degree",
+            "default": ""
+          },
+          "study_year": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Study Year",
+            "default": ""
+          },
+          "study_time": {
+            "type": "string",
+            "enum": [
+              "",
+              "morning",
+              "afternoon",
+              "evening",
+              "night"
+            ],
+            "title": "Study Time",
+            "default": ""
+          },
+          "daily_minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1440.0,
+                "minimum": 5.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Minutes"
+          },
           "id": {
             "type": "string",
             "format": "uuid",
@@ -1647,12 +2281,25 @@
           "email": {
             "type": "string",
             "title": "Email"
+          },
+          "onboarded_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Onboarded At"
           }
         },
         "type": "object",
         "required": [
           "id",
-          "email"
+          "email",
+          "onboarded_at"
         ],
         "title": "MeOut"
       },
@@ -1713,6 +2360,21 @@
         ],
         "title": "MessageOut"
       },
+      "NewPassword": {
+        "properties": {
+          "password": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 8,
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "title": "NewPassword"
+      },
       "PositionIn": {
         "properties": {
           "page": {
@@ -1726,6 +2388,87 @@
           "page"
         ],
         "title": "PositionIn"
+      },
+      "ProfileIn": {
+        "properties": {
+          "display_name": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Display Name",
+            "default": ""
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "kn",
+              "hi"
+            ],
+            "title": "Language",
+            "default": "en"
+          },
+          "explanation_style": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "simplify",
+              "deep_dive",
+              "step_by_step",
+              "example",
+              "exam_answer",
+              "prerequisites",
+              "compare",
+              "socratic"
+            ],
+            "title": "Explanation Style",
+            "default": "standard"
+          },
+          "university": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "University",
+            "default": ""
+          },
+          "degree": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Degree",
+            "default": ""
+          },
+          "study_year": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Study Year",
+            "default": ""
+          },
+          "study_time": {
+            "type": "string",
+            "enum": [
+              "",
+              "morning",
+              "afternoon",
+              "evening",
+              "night"
+            ],
+            "title": "Study Time",
+            "default": ""
+          },
+          "daily_minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1440.0,
+                "minimum": 5.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Minutes"
+          }
+        },
+        "type": "object",
+        "title": "ProfileIn"
       },
       "ProgressOut": {
         "properties": {
@@ -1765,6 +2508,35 @@
           "subjects"
         ],
         "title": "ProgressOut"
+      },
+      "RecoverIn": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "RecoverIn"
+      },
+      "RecoveryToken": {
+        "properties": {
+          "token_hash": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Token Hash"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token_hash"
+        ],
+        "title": "RecoveryToken"
       },
       "ResourceOut": {
         "properties": {
@@ -1918,6 +2690,61 @@
           "duplicate"
         ],
         "title": "ReviewOut"
+      },
+      "SearchHit": {
+        "properties": {
+          "page_number": {
+            "type": "integer",
+            "title": "Page Number"
+          },
+          "matches": {
+            "type": "integer",
+            "title": "Matches"
+          },
+          "before": {
+            "type": "string",
+            "title": "Before"
+          },
+          "match": {
+            "type": "string",
+            "title": "Match"
+          },
+          "after": {
+            "type": "string",
+            "title": "After"
+          }
+        },
+        "type": "object",
+        "required": [
+          "page_number",
+          "matches",
+          "before",
+          "match",
+          "after"
+        ],
+        "title": "SearchHit",
+        "description": "One page. The text is the first match with what surrounds it."
+      },
+      "SearchOut": {
+        "properties": {
+          "total_pages": {
+            "type": "integer",
+            "title": "Total Pages"
+          },
+          "hits": {
+            "items": {
+              "$ref": "#/components/schemas/SearchHit"
+            },
+            "type": "array",
+            "title": "Hits"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total_pages",
+          "hits"
+        ],
+        "title": "SearchOut"
       },
       "SignUpOut": {
         "properties": {
