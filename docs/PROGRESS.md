@@ -16,6 +16,8 @@ Phase 1 now also has onboarding with a sample subject, highlights, bookmarks, se
 - `pnpm dev` with no AI provider: welcome, sample subject, question, source, search inside the document
 - The new migration on a test database that already held students and documents
 
+The API checks also passed locally on Linux with the locked dependencies and PostgreSQL: 65 tests passed, 1 skipped; Ruff and mypy passed. The sample PDF freshness test compares extracted page text because compressed PDF bytes vary across platforms.
+
 ## Not checked
 
 - A real AI answer. The Anthropic and OpenAI adapters were tested against a local imitation only, so answer quality is unknown.
