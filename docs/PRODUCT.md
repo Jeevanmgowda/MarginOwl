@@ -17,9 +17,10 @@ MarginOwl helps university students prepare for exams from their own material. T
 11. Edit and save a flashcard from an answer. Nothing is saved without approval.
 12. Group cards into decks inside a subject, and choose from nine card types. Fill-in-the-blank and multiple choice behave differently in review. The others share a front and a back.
 13. Ask Owl to suggest cards from a whole document, a chapter, a page or a topic (needs an AI provider). Each one waits, with its source, until the student adds, edits or discards it.
-14. Review due cards with FSRS scheduling, all together or by deck, by touch or keyboard.
-15. See counts of real reviews, and recall after a delay once there are ten such reviews.
-16. Change their preferences, reset their password (Supabase sign-in only), download their data, and delete their account.
+14. Take a multiple-choice quiz that Owl writes from the same choices of material (needs an AI provider). The answers, explanations and sources appear only after finishing. A mistake can become a flashcard.
+15. Review due cards with FSRS scheduling, all together or by deck, by touch or keyboard.
+16. See counts of real reviews, and recall after a delay once there are ten such reviews.
+17. Change their preferences, reset their password (Supabase sign-in only), download their data, and delete their account.
 
 ## Rules behind it
 
@@ -27,3 +28,4 @@ MarginOwl helps university students prepare for exams from their own material. T
 - General knowledge is used only when the student asks for it.
 - "Today" recommends one step and gives the reason.
 - MarginOwl never claims mastery. It says when there is not enough evidence.
+- A quiz result counts right, wrong and unanswered questions. A second attempt is labelled, because the student had already seen the answers.

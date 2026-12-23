@@ -16,14 +16,24 @@
 
 A valid source shows where a card came from. It does not prove that the card is right, so the student is told to check. The daily limit is 100 suggested cards, separate from answers.
 
+## Quizzes
+
+1. **Choose passages** as for cards, first from pages that no earlier quiz used.
+2. **Write.** Every question has one right option and one to five wrong ones, plus a concept and an explanation.
+3. **Check** as for cards, against every question in the subject's earlier quizzes. The server shuffles the options.
+4. **Hide.** Until the student finishes, the API sends only the questions and options.
+5. **Grade** by comparing the chosen option with the stored one. No AI is used, so the same answers always get the same result.
+
+A wrong answer key would mark a right answer as wrong. The results say so, and each question links to its source. The daily limit is 5 quizzes. An attempt that makes no quiz counts as one answer instead, while answers are left that day.
+
 ## Providers
 
 | `MARGINOWL_AI_PROVIDER` | Behaviour |
 |---|---|
-| `none` (default) | Shows matching passages. Does not use the daily limit. No suggested cards |
+| `none` (default) | Shows matching passages. Does not use the daily limit. No suggested cards or quizzes |
 | `anthropic` | Default model `claude-opus-5-6` |
 | `openai` | Any OpenAI-compatible API. Set the model, and the base URL if needed |
-| `demo` | Quotes passages, and turns their sentences into cards, without a model. Development only |
+| `demo` | Quotes passages, and turns their sentences into cards and quiz questions, without a model. Development only |
 
 Claude Opus 5.6 requires 30-day data retention at Anthropic. Under zero data retention, set `MARGINOWL_AI_MODEL=claude-opus-5-5`. For models that support it, a refused request is retried on Anthropic's default fallback model.
 

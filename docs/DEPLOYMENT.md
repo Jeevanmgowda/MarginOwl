@@ -12,7 +12,7 @@ You need a host for Next.js, one for Python that runs two processes, PostgreSQL 
 ```sh
 uv sync --locked --no-dev
 uv run alembic upgrade head
-uv run uvicorn app.main:app --host 0.0.0.0 --port 8000
+uv run uvicorn app.main:app --host 0.0.0.0 --port 8000 --timeout-keep-alive 75
 uv run dramatiq app.worker --processes 1 --threads 2
 ```
 
