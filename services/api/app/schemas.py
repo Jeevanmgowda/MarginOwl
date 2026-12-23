@@ -273,13 +273,13 @@ class SuggestionOut(Out):
     source_quote: str
 
 
-class SuggestIn(BaseModel):
+class PartIn(BaseModel):
+    """The part of a document that cards or a quiz are written from."""
+
     resource_id: uuid.UUID
-    deck_id: uuid.UUID | None = None
     scope: Literal["resource", "chapter", "page", "topic"] = "resource"
     page_number: Annotated[int, Field(ge=1)] | None = None
     topic: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] = ""
-    count: Annotated[int, Field(ge=1, le=20)] = 10
 
     @model_validator(mode="after")
     def check_scope(self) -> Self:
@@ -288,6 +288,11 @@ class SuggestIn(BaseModel):
         if self.scope == "topic" and not self.topic:
             raise ValueError("Enter a topic.")
         return self
+
+
+class SuggestIn(PartIn):
+    deck_id: uuid.UUID | None = None
+    count: Annotated[int, Field(ge=1, le=20)] = 10
 
 
 class SuggestOut(BaseModel):
@@ -323,6 +328,71 @@ class ReviewOut(BaseModel):
     duplicate: bool
 
 
+class QuizIn(PartIn):
+    count: Annotated[int, Field(ge=1, le=15)] = 10
+
+
+class QuizOut(Out):
+    id: uuid.UUID
+    subject_id: uuid.UUID
+    title: str
+    source_resource_id: uuid.UUID | None
+    source_title: str
+    question_count: int = 0
+    attempts: int = 0
+    last_attempt_id: uuid.UUID | None = None
+    last_correct: int = 0
+
+
+class QuizMadeOut(BaseModel):
+    covered: bool  # false when the document has nothing on the topic or page, so no AI was used
+    quiz: QuizOut | None  # empty when nothing usable came back
+
+
+class QuestionOut(Out):
+    """What a student sees before answering. The answer, its explanation and its source must never be added here."""
+
+    id: uuid.UUID
+    prompt: str
+    options: list[str]
+
+
+class QuizQuestionsOut(QuizOut):
+    questions: list[QuestionOut]
+
+
+class AnswerIn(BaseModel):
+    question_id: uuid.UUID
+    choice: Annotated[int, Field(ge=0)]
+
+
+class AttemptIn(BaseModel):
+    operation_id: uuid.UUID
+    answers: Annotated[list[AnswerIn], Field(max_length=100)]  # a question left out counts as unanswered
+
+
+class ResultOut(QuestionOut):
+    choice: int | None
+    correct: bool
+    correct_option: int
+    concept: str
+    explanation: str
+    source_page: int
+    source_quote: str
+
+
+class AttemptOut(BaseModel):
+    id: uuid.UUID
+    quiz_id: uuid.UUID
+    subject_id: uuid.UUID
+    title: str
+    source_resource_id: uuid.UUID | None
+    source_title: str
+    submitted_at: datetime
+    retake: bool  # the student had already seen the answers
+    results: list[ResultOut]
+
+
 class DayCount(BaseModel):
     day: date
     reviews: int
@@ -349,5 +419,7 @@ class UsageOut(BaseModel):
     ai_responses_limit: int
     ai_cards_today: int
     ai_cards_limit: int
+    ai_quizzes_today: int
+    ai_quizzes_limit: int
     storage_bytes: int
     storage_limit: int

@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from app.suggestions import parse_cards
+from app.suggestions import WrittenCard, parse_items
 from tests.conftest import new_subject
 from tests.test_tutor import explain, fake_ai
 
@@ -128,9 +128,9 @@ def test_invented_sources_repeats_and_bad_cards_are_dropped(client, book, monkey
     assert (usage["ai_cards_today"], usage["ai_responses_today"]) == (2, 0)
 
 
-def test_parse_cards_accepts_a_spread_out_array():
+def test_parsing_accepts_a_spread_out_array():
     text = "[\n" + json.dumps(json.loads(line("One")), indent=2) + ",\n" + line("Two") + "]"
-    assert [c.front for c in parse_cards(text)] == ["One", "Two"]
+    assert [c.front for c in parse_items(text, WrittenCard)] == ["One", "Two"]
 
 
 def test_whole_document_reaches_new_pages_each_time(client, book, settings):

@@ -11,6 +11,7 @@ from app import auth, storage
 from app.config import Settings
 from app.main import app
 from tests.conftest import new_subject
+from tests.test_quizzes import add_quiz, submit
 
 SECRET = "s" * 40
 
@@ -39,6 +40,8 @@ def test_another_student_gets_404_everywhere(client, other_client, book, setting
     deck = client.post("decks", json={"subject_id": sid, "name": "Exam"}).json()["id"]
     settings(ai_provider="demo")
     suggestion = client.post("cards/suggestions", json={"resource_id": rid}).json()["suggestions"][0]["id"]
+    quiz = add_quiz(client, book)
+    attempt = submit(client, quiz, {0: 0}).json()["id"]
     text = {"front": "x", "back": "y"}
     edit = {**text, "kind": "basic", "choices": [], "deck_id": None}
     my_card = other_client.post("cards", json={**text, "subject_id": theirs}).json()["id"]
@@ -68,6 +71,11 @@ def test_another_student_gets_404_everywhere(client, other_client, book, setting
         ("POST", "cards", {**text, "subject_id": theirs, "suggestion_id": suggestion}),
         ("POST", "cards/suggestions", {"resource_id": rid}),
         ("DELETE", f"cards/suggestions/{suggestion}", None),
+        ("POST", "quizzes", {"resource_id": rid}),
+        ("GET", f"quizzes/{quiz}", None),
+        ("POST", f"quizzes/{quiz}/attempts", {"operation_id": str(uuid.uuid4()), "answers": []}),
+        ("GET", f"attempts/{attempt}", None),
+        ("DELETE", f"quizzes/{quiz}", None),
         ("DELETE", f"cards/{cid}", None),
         ("POST", "cards", {**text, "subject_id": sid}),
         ("POST", "cards", {**text, "subject_id": theirs, "source_resource_id": rid}),
@@ -83,6 +91,7 @@ def test_another_student_gets_404_everywhere(client, other_client, book, setting
         "cards",
         "decks",
         "cards/suggestions",
+        "quizzes",
         f"resources?subject_id={sid}",
         f"cards?subject_id={sid}",
     ):

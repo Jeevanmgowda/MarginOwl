@@ -14,6 +14,10 @@ from app.models import (
     Message,
     MessageCitation,
     Profile,
+    Quiz,
+    QuizAnswer,
+    QuizAttempt,
+    QuizQuestion,
     Resource,
     ReviewEvent,
     Subject,
@@ -30,6 +34,7 @@ def export(db: Session, user: Profile) -> dict[str, Any]:
     owned_tables = (
         *(Subject, Resource, Highlight, Bookmark, Conversation),
         *(Deck, Card, Suggestion, ReviewEvent, UsageEvent),
+        *(Quiz, QuizQuestion, QuizAttempt, QuizAnswer),
     )
     queries: dict[str, Select[Any]] = {"profiles": select(Profile).where(Profile.id == user.id)}
     for model in owned_tables:

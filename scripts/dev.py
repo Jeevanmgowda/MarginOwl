@@ -80,6 +80,8 @@ def main() -> None:
         requeue = "from app.worker import requeue_unfinished; requeue_unfinished()"
         subprocess.run([sys.executable, "-c", requeue], cwd=API, env=env, check=True)
         uvicorn = ["uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", args.api_port]
+        # The default of 5 seconds equals the web server's own, so it could reuse a connection that was just closed.
+        uvicorn += ["--timeout-keep-alive", "75"]
         processes.append(subprocess.Popen([*python, *uvicorn], cwd=API, env=env))
         worker = ["dramatiq", "app.worker", "--processes", "1", "--threads", "2"]
         processes.append(subprocess.Popen([*python, *worker], cwd=API, env=env))

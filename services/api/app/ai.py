@@ -12,7 +12,7 @@ import openai
 
 from app.config import get_settings
 from app.models import EMBEDDING_DIMENSIONS
-from app.prompts import CARDS
+from app.prompts import CARDS, QUIZ
 
 log = logging.getLogger(__name__)
 
@@ -49,7 +49,12 @@ def stream_answer(system: str, messages: list[Any], usage: Usage) -> Iterator[st
     elif provider == "openai":
         yield from _openai(system, messages, usage)
     elif provider == "demo":
-        yield from _demo_cards(messages) if system == CARDS else _demo(messages)
+        if system == CARDS:
+            yield from _demo_cards(messages, ("cloze", "multiple_choice", "basic"))
+        elif system == QUIZ:
+            yield from _demo_cards(messages, ("multiple_choice",))
+        else:
+            yield from _demo(messages)
     else:
         raise AIError("No AI provider is configured.")
 
@@ -146,8 +151,8 @@ def _demo(messages: list[Any]) -> Iterator[str]:
             yield word + " "
 
 
-def _demo_cards(messages: list[Any]) -> Iterator[str]:
-    """Turns one sentence of each passage into a card, rotating through three types."""
+def _demo_cards(messages: list[Any], kinds: tuple[str, ...]) -> Iterator[str]:
+    """Turns one sentence of each passage into a card or a quiz question."""
     passages = re.findall(
         r'<passage id="(P\d+)"[^>]*page="(\d+)"[^>]*>\n(.*?)\n</passage>', messages[-1]["content"], re.S
     )
@@ -156,8 +161,8 @@ def _demo_cards(messages: list[Any]) -> Iterator[str]:
         words = sorted(set(re.findall(r"[^\W\d_]{4,}", sentence)), key=lambda w: (-len(w), w))
         if len(words) < 3:
             continue
-        kind = ("cloze", "multiple_choice", "basic")[i % 3]
-        card: dict[str, Any] = {"source": label, "kind": kind, "back": words[0]}
+        kind = kinds[i % len(kinds)]
+        card: dict[str, Any] = {"source": label, "kind": kind, "back": words[0], "explanation": sentence}
         if kind == "cloze":
             card |= {"front": sentence.replace(words[0], f"[[{words[0]}]]", 1), "back": ""}
         elif kind == "multiple_choice":

@@ -200,13 +200,15 @@ def delete_account(body: s.DeleteAccount, user: User, db: Db, response: Response
 @router.get("/usage", tags=["session"])
 def usage(user: User, db: Db) -> s.UsageOut:
     c = get_settings()
-    answers, cards = used_today(db, user.id)
+    answers, cards, quizzes = used_today(db, user.id)
     stored = select(func.coalesce(func.sum(Resource.size_bytes), 0)).where(Resource.user_id == user.id)
     return s.UsageOut(
         ai_responses_today=answers,
         ai_responses_limit=c.daily_ai_responses,
         ai_cards_today=cards,
         ai_cards_limit=c.daily_ai_cards,
+        ai_quizzes_today=quizzes,
+        ai_quizzes_limit=c.daily_ai_quizzes,
         storage_bytes=db.scalar(stored) or 0,
         storage_limit=c.max_storage_bytes,
     )

@@ -6,7 +6,7 @@ import re
 import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
@@ -32,15 +32,16 @@ def start_of_today() -> datetime:
     return datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
 
 
-def used_today(db: Db, user_id: uuid.UUID) -> tuple[int, int]:
-    """AI answers and suggested cards since midnight UTC."""
-    answers, cards = db.execute(
+def used_today(db: Db, user_id: uuid.UUID) -> tuple[int, int, int]:
+    """AI answers, suggested cards and quizzes since midnight UTC."""
+    answers, cards, quizzes = db.execute(
         select(
             func.count().filter(UsageEvent.kind == "answer"),
             func.coalesce(func.sum(UsageEvent.card_count), 0),
+            func.count().filter(UsageEvent.kind == "quiz"),
         ).where(UsageEvent.user_id == user_id, UsageEvent.created_at >= start_of_today())
     ).one()
-    return answers, cards
+    return answers, cards, quizzes
 
 
 def passages_block(passages: list[Passage]) -> str:
@@ -55,16 +56,22 @@ def passages_block(passages: list[Passage]) -> str:
     return f"<passages>\n{items}\n</passages>"
 
 
-def reserve_ai(db: Db, user_id: uuid.UUID, cards: int = 0) -> uuid.UUID:
-    """Count an answer or some cards before calling the provider, so parallel requests cannot pass the limit."""
+def reserve_ai(
+    db: Db, user_id: uuid.UUID, kind: Literal["answer", "cards", "quiz"] = "answer", cards: int = 0
+) -> uuid.UUID:
+    """Count an answer, some cards or a quiz before calling the provider, so parallel requests cannot pass the limit."""
     s = get_settings()
     db.execute(select(Profile.id).where(Profile.id == user_id).with_for_update())
     today = start_of_today()
-    answers, suggested = used_today(db, user_id)
-    if cards and suggested + cards > s.daily_ai_cards:
+    answers, suggested, quizzes = used_today(db, user_id)
+    if kind == "cards" and suggested + cards > s.daily_ai_cards:
         left = max(0, s.daily_ai_cards - suggested)
         raise HTTPException(429, f"You can ask for {left} more suggested cards today. Writing your own has no limit.")
-    if not cards and answers >= s.daily_ai_responses:
+    if kind == "quiz" and quizzes >= s.daily_ai_quizzes:
+        raise HTTPException(
+            429, f"You have made today's {s.daily_ai_quizzes} quizzes. You can still take the ones you have."
+        )
+    if kind == "answer" and answers >= s.daily_ai_responses:
         raise HTTPException(
             429,
             f"You have used today's {s.daily_ai_responses} AI answers. Your documents and flashcards still work.",
@@ -78,7 +85,7 @@ def reserve_ai(db: Db, user_id: uuid.UUID, cards: int = 0) -> uuid.UUID:
         raise HTTPException(429, "MarginOwl has reached its AI budget for this month.")
     event = UsageEvent(
         user_id=user_id,
-        kind="cards" if cards else "answer",
+        kind=kind,
         card_count=cards,
         provider=s.ai_provider,
         model=ai.model_name(),

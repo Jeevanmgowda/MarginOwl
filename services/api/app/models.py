@@ -280,12 +280,66 @@ class ReviewEvent(Base):
     reviewed_at: Mapped[datetime]
 
 
+class Quiz(Base):
+    __tablename__ = "quizzes"
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = owner()
+    subject_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("subjects.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str]
+    source_resource_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("resources.id", ondelete="SET NULL"), index=True
+    )
+    source_title: Mapped[str]
+    created_at: Mapped[datetime] = created()
+
+
+class QuizQuestion(Base):
+    """One question with one correct option. The options keep the order they were shuffled into."""
+
+    __tablename__ = "quiz_questions"
+    __table_args__ = (UniqueConstraint("quiz_id", "position"),)
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = owner()
+    quiz_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("quizzes.id", ondelete="CASCADE"))
+    position: Mapped[int]
+    prompt: Mapped[str]
+    options: Mapped[list[str]]
+    correct_option: Mapped[int]
+    concept: Mapped[str]
+    explanation: Mapped[str]
+    source_page: Mapped[int]
+    source_quote: Mapped[str]
+
+
+class QuizAttempt(Base):
+    """Append-only, like review events. It is written once, already graded."""
+
+    __tablename__ = "quiz_attempts"
+    __table_args__ = (UniqueConstraint("user_id", "operation_id"),)
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"))
+    quiz_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("quizzes.id", ondelete="CASCADE"), index=True)
+    operation_id: Mapped[uuid.UUID]
+    submitted_at: Mapped[datetime]
+
+
+class QuizAnswer(Base):
+    __tablename__ = "quiz_answers"
+    attempt_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("quiz_attempts.id", ondelete="CASCADE"), primary_key=True)
+    question_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("quiz_questions.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    user_id: Mapped[uuid.UUID] = owner()
+    choice: Mapped[int | None]  # empty when the student left it out
+    correct: Mapped[bool]
+
+
 class UsageEvent(Base):
     __tablename__ = "usage_events"
     __table_args__ = (Index("ix_usage_events_user_time", "user_id", "created_at"),)
     id: Mapped[uuid.UUID] = pk()
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"))
-    kind: Mapped[str] = mapped_column(server_default="answer")  # "answer" or "cards"
+    kind: Mapped[str] = mapped_column(server_default="answer")  # "answer", "cards" or "quiz"
     card_count: Mapped[int] = mapped_column(server_default="0")
     provider: Mapped[str]
     model: Mapped[str]

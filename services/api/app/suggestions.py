@@ -3,11 +3,11 @@
 import json
 import re
 import uuid
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 from sqlalchemy import select, update
 
 from app import ai
@@ -26,12 +26,18 @@ LISTED_FRONTS = 60
 CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f]")
 
 
-class _Written(s.CardContent):
+class WrittenCard(s.CardContent):
     source: str
 
 
-def parse_cards(text: str) -> Iterator[_Written]:
-    """Every complete, valid card in the reply. Prose, code fences and a cut-off last card are skipped."""
+def _strings(value: Any) -> Iterator[str]:
+    for item in value if isinstance(value, list) else [value]:
+        if isinstance(item, str):
+            yield item
+
+
+def parse_items[T: BaseModel](text: str, model: type[T]) -> Iterator[T]:
+    """Every complete, valid object in the reply. Prose, code fences and a cut-off last object are skipped."""
     decoder = json.JSONDecoder(strict=False)
     at = text.find("{")
     while at >= 0:
@@ -41,9 +47,10 @@ def parse_cards(text: str) -> Iterator[_Written]:
             end = at + 1
         else:
             try:
-                card = _Written.model_validate(value)
-                if not CONTROL.search("".join((card.front, card.back, *card.choices))):
-                    yield card
+                item = model.model_validate(value)
+                # Checked before validation trims the text, which would hide a control character at the start.
+                if not any(CONTROL.search(x) for field in value.values() for x in _strings(field)):
+                    yield item
             except ValidationError:
                 pass
         at = text.find("{", end)
@@ -53,17 +60,15 @@ def same_question(front: str) -> str:
     return " ".join(front.casefold().split()).strip(" ?.!:")
 
 
-def _find_passages(db: Db, user_id: uuid.UUID, resource: Resource, body: s.SuggestIn) -> Evidence:
+def find_passages(
+    db: Db, user_id: uuid.UUID, resource: Resource, body: s.PartIn, used_pages: Iterable[int | None]
+) -> Evidence:
     if body.scope == "topic":
         return retrieve(db, user_id, [resource.id], body.topic)
     if body.scope == "page":
         return retrieve(db, user_id, [resource.id], "", page=body.page_number)
-    used: set[int] = set()
-    for model in (Card, Suggestion):
-        pages = select(model.source_page).where(model.user_id == user_id, model.source_resource_id == resource.id)
-        used |= {page for page in db.scalars(pages) if page}
     chapter_of = body.page_number if body.scope == "chapter" else None
-    return sample(db, user_id, resource, chapter_of_page=chapter_of, used_pages=used)
+    return sample(db, user_id, resource, chapter_of_page=chapter_of, used_pages={p for p in used_pages if p})
 
 
 @router.get("")
@@ -80,7 +85,11 @@ def suggest_cards(body: s.SuggestIn, user: User, db: Db) -> s.SuggestOut:
         raise HTTPException(409, "This document is not ready yet.")
     if not ai.configured():
         raise HTTPException(409, "Suggested cards need an AI provider, and none is configured.")
-    evidence = _find_passages(db, user.id, resource, body)
+    used: list[int | None] = []
+    for model in (Card, Suggestion):
+        pages = select(model.source_page).where(model.user_id == user.id, model.source_resource_id == resource.id)
+        used += db.scalars(pages)
+    evidence = find_passages(db, user.id, resource, body, used)
     if not evidence.passages:
         return s.SuggestOut(covered=False, suggestions=[])
 
@@ -98,7 +107,7 @@ def suggest_cards(body: s.SuggestIn, user: User, db: Db) -> s.SuggestOut:
         parts.insert(1, f"Topic: {body.topic}. Leave out passages that are not about it.")
     messages: list[Any] = [{"role": "user", "content": "\n\n".join(parts)}]
 
-    usage_id = reserve_ai(db, user.id, cards=body.count)
+    usage_id = reserve_ai(db, user.id, "cards", cards=body.count)
     db.commit()  # releases the lock on the profile before the slow call
 
     usage = ai.Usage()
@@ -107,7 +116,7 @@ def suggest_cards(body: s.SuggestIn, user: User, db: Db) -> s.SuggestOut:
         reply = "".join(ai.stream_answer(CARDS, messages, usage))
         passages = {p.label: p for p in evidence.passages}
         seen = {same_question(f) for f in fronts}
-        for card in parse_cards(reply):
+        for card in parse_items(reply, WrittenCard):
             passage, question = passages.get(card.source), same_question(card.front)
             if passage is None or question in seen or len(created) == body.count:
                 continue
