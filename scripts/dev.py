@@ -57,7 +57,10 @@ def main() -> None:
     args = parser.parse_args()
 
     HOME.mkdir(parents=True, exist_ok=True)
-    server, database_url = start_database()
+    server = None
+    database_url = os.environ.get("MARGINOWL_DATABASE_URL")
+    if database_url is None:
+        server, database_url = start_database()
     queue = TcpFakeServer(("127.0.0.1", args.redis_port), server_type="redis")
     queue.daemon_threads = True
     threading.Thread(target=queue.serve_forever, daemon=True).start()
@@ -97,7 +100,8 @@ def main() -> None:
     finally:
         for process in reversed(processes):
             stop(process)
-        server.cleanup()
+        if server is not None:
+            server.cleanup()
 
 
 if __name__ == "__main__":
