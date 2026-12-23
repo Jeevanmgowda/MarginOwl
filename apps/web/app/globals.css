@@ -1,0 +1,114 @@
+@import "tailwindcss";
+@import "@marginowl/design-tokens/tokens.css";
+@import "katex/dist/katex.min.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-text: var(--text);
+  --color-muted: var(--text-muted);
+  --color-border: var(--border);
+  --color-strong: var(--border-strong);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-on-primary: var(--on-primary);
+  --color-primary-soft: var(--primary-soft);
+  --color-accent: var(--accent);
+  --color-rule: var(--margin-rule);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-error: var(--error);
+  --font-sans: var(--font-geist), var(--font-kannada), var(--font-devanagari), system-ui, sans-serif;
+  --font-serif: var(--font-source-serif), var(--font-kannada), var(--font-devanagari), Georgia, serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --radius-md: var(--radius);
+  --shadow-raised: var(--shadow-raised);
+}
+
+@layer base {
+  body {
+    @apply bg-background font-sans text-text antialiased;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-primary;
+  }
+  button:not(:disabled),
+  select,
+  summary {
+    cursor: pointer;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+}
+
+/* Form controls. 16px text stops iOS from zooming in on focus. */
+@utility control {
+  @apply min-h-11 w-full rounded-md border border-strong bg-surface px-3 py-2 text-base text-text placeholder:text-muted;
+}
+
+/* Rendered Markdown from answers and flashcards. */
+.reading {
+  @apply font-serif text-[1.0625rem] leading-relaxed;
+  overflow-wrap: anywhere;
+  > * + * {
+    @apply mt-3;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply mt-5 font-sans text-base font-semibold;
+  }
+  ul {
+    @apply list-disc pl-5;
+  }
+  ol {
+    @apply list-decimal pl-5;
+  }
+  li + li {
+    @apply mt-1;
+  }
+  blockquote {
+    @apply border-l-2 border-rule pl-3 text-muted;
+  }
+  code {
+    @apply rounded bg-sunken px-1 font-mono text-[0.875em];
+  }
+  pre {
+    @apply overflow-x-auto rounded-md bg-sunken p-3;
+  }
+  pre code {
+    @apply bg-transparent p-0;
+  }
+  .table-scroll {
+    @apply overflow-x-auto;
+  }
+  th,
+  td {
+    @apply border border-border px-2 py-1 text-left align-top;
+  }
+  .katex-display {
+    @apply overflow-x-auto overflow-y-hidden py-1;
+  }
+}
+
+.pdf-page mark {
+  background: var(--highlight);
+  color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

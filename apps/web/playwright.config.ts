@@ -1,0 +1,29 @@
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { defineConfig, devices } from "@playwright/test";
+
+// Uses the installed Edge on Windows. Elsewhere run `pnpm exec playwright install chromium` first.
+const channel = process.env.CI || process.platform !== "win32" ? undefined : "msedge";
+
+export default defineConfig({
+  testDir: "e2e",
+  fullyParallel: true,
+  workers: 4,
+  timeout: 90_000,
+  expect: { timeout: 20_000 },
+  forbidOnly: !!process.env.CI,
+  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
+  use: { baseURL: "http://localhost:3000", channel, trace: "retain-on-failure" },
+  projects: [
+    { name: "desktop", use: { ...devices["Desktop Chrome"], channel, viewport: { width: 1280, height: 800 } } },
+    { name: "phone", testMatch: "journey.spec.ts", use: { ...devices["Pixel 7"], channel, viewport: { width: 375, height: 812 } } },
+  ],
+  webServer: {
+    // Needs `pnpm build` first. Runs the real API, database, queue and worker, with the labelled demo AI provider.
+    command: "uv run --project ../../services/api python ../../scripts/dev.py --web-command start",
+    url: "http://localhost:3000/api/v1/config",
+    reuseExistingServer: !process.env.CI,
+    timeout: 120_000,
+    env: { MARGINOWL_HOME: path.join(tmpdir(), "marginowl-e2e"), MARGINOWL_AI_PROVIDER: "demo" },
+  },
+});

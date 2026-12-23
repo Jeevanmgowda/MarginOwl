@@ -1,0 +1,45 @@
+import { cpSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+import type { NextConfig } from "next";
+
+const pdfjs = path.dirname(createRequire(import.meta.url).resolve("pdfjs-dist/package.json"));
+for (const folder of ["cmaps", "standard_fonts", "wasm", "iccs"]) {
+  cpSync(path.join(pdfjs, folder), path.join("public/pdfjs", folder), { recursive: true });
+}
+
+const api = process.env.MARGINOWL_API_URL ?? "http://127.0.0.1:8000";
+const dev = process.env.NODE_ENV === "development";
+
+const csp = [
+  "default-src 'self'",
+  // Next.js inlines its bootstrap scripts. 'unsafe-eval' is only for its development tooling.
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${dev ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  `connect-src 'self' blob:${dev ? " ws:" : ""}`,
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
+const config: NextConfig = {
+  transpilePackages: ["@marginowl/api-client"],
+  // Same-origin API calls keep the session in HTTP-only cookies and avoid CORS.
+  rewrites: async () => [{ source: "/api/v1/:path*", destination: `${api}/api/v1/:path*` }],
+  headers: async () => [
+    {
+      source: "/((?!api/).*)",
+      headers: [
+        { key: "Content-Security-Policy", value: csp },
+        { key: "Referrer-Policy", value: "same-origin" },
+        { key: "X-Content-Type-Options", value: "nosniff" },
+      ],
+    },
+  ],
+};
+
+export default config;

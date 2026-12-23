@@ -1,0 +1,62 @@
+import { createApi, type Schemas } from "@marginowl/api-client";
+
+export type Subject = Schemas["SubjectOut"];
+export type Resource = Schemas["ResourceOut"];
+export type Card = Schemas["CardOut"];
+export type DueCard = Schemas["DueCardOut"];
+export type Message = Schemas["MessageOut"];
+export type Citation = Schemas["CitationOut"];
+export type ExplainRequest = Schemas["ExplainIn"];
+export type AppConfig = Schemas["AppConfigOut"];
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+let refreshing: Promise<boolean> | null = null;
+
+function refreshSession(): Promise<boolean> {
+  // Refresh tokens work once, so parallel requests must share one refresh.
+  refreshing ??= fetch("/api/v1/auth/refresh", { method: "POST" })
+    .then((r) => r.ok)
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+}
+
+/** fetch() that renews an expired session once, then sends the user to sign in. */
+export async function sessionFetch(input: Request): Promise<Response> {
+  const retry = input.clone();
+  const response = await fetch(input);
+  if (response.status !== 401 || new URL(input.url).pathname.startsWith("/api/v1/auth/")) return response;
+  if (await refreshSession()) return fetch(retry);
+  if (window.location.pathname !== "/signin") window.location.assign("/signin");
+  return response;
+}
+
+export const api = createApi({ baseUrl: typeof window === "undefined" ? "" : window.location.origin, fetch: sessionFetch });
+
+export function errorMessage(body: unknown, status: number): string {
+  const detail = body && typeof body === "object" && "detail" in body ? body.detail : null;
+  if (typeof detail === "string" && detail) return detail;
+  if (status === 422) return "Some of that could not be accepted. Check what you entered and try again.";
+  return "MarginOwl could not complete that. Try again in a moment.";
+}
+
+/** Turn an openapi-fetch result into data, or throw an error with a message for the user. */
+export async function unwrap<T>(call: Promise<{ data?: T; error?: unknown; response: Response }>): Promise<T> {
+  let result;
+  try {
+    result = await call;
+  } catch {
+    throw new ApiError("You appear to be offline. Check your connection and try again.", 0);
+  }
+  if (!result.response.ok) throw new ApiError(errorMessage(result.error, result.response.status), result.response.status);
+  return result.data as T;
+}

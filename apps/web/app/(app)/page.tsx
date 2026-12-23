@@ -1,0 +1,129 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
+import { useState } from "react";
+import { SubjectDialog } from "@/components/subject-dialog";
+import { Button, ErrorNotice, LinkButton, Margin, Skeleton } from "@/components/ui";
+import { daysUntil, inDays, plural, shortDate } from "@/lib/format";
+import { dueQuery, isPending, resourcesQuery, subjectsQuery } from "@/lib/queries";
+import { useRouter } from "next/navigation";
+
+export default function Today() {
+  const router = useRouter();
+  const subjects = useQuery(subjectsQuery);
+  const resources = useQuery(resourcesQuery);
+  const due = useQuery(dueQuery);
+  const [creating, setCreating] = useState(false);
+
+  const failed = [subjects, resources, due].find((q) => q.error);
+  if (failed) {
+    const retry = () => [subjects, resources, due].forEach((q) => void q.refetch());
+    return <ErrorNotice onRetry={retry}>{failed.error!.message}</ErrorNotice>;
+  }
+  if (!subjects.data || !resources.data || !due.data) return <Skeleton label="Loading your day" />;
+
+  const readable = resources.data.filter((r) => r.status === "ready" || r.status === "partial");
+  const opened = readable
+    .filter((r) => r.last_opened_at)
+    .sort((a, b) => b.last_opened_at!.localeCompare(a.last_opened_at!));
+  const next = opened[0] ?? readable[0];
+  const exams = subjects.data
+    .filter((s) => s.exam_date && daysUntil(s.exam_date) >= 0)
+    .sort((a, b) => a.exam_date!.localeCompare(b.exam_date!));
+  const firstSubject = subjects.data[0];
+
+  // One recommendation, always with its reason. Memory fades on a schedule, so due cards come first.
+  let step: { title: string; reason: string; action: React.ReactNode };
+  if (due.data.total) {
+    step = {
+      title: `Review ${plural(due.data.total, "flashcard")}`,
+      reason: "These are due now. Reviewing them before anything else keeps them from fading.",
+      action: (
+        <LinkButton href="/review" variant="primary">
+          Start review
+        </LinkButton>
+      ),
+    };
+  } else if (next) {
+    step = {
+      title: `${next.last_opened_at ? "Continue" : "Start"} ${next.title.replace(/\.pdf$/i, "")}`,
+      reason: next.last_opened_at
+        ? `No flashcards are due. You stopped on page ${next.last_page} of ${next.page_count}.`
+        : "It has been read and is ready for your questions.",
+      action: (
+        <LinkButton href={`/read/${next.id}`} variant="primary">
+          Open document
+        </LinkButton>
+      ),
+    };
+  } else if (firstSubject) {
+    const working = resources.data.some((r) => isPending(r.status));
+    step = {
+      title: working ? "Your document is being read" : "Upload your first PDF",
+      reason: working
+        ? "This usually takes under a minute. You can ask questions as soon as it finishes."
+        : "Lecture notes or a textbook chapter both work well. Owl answers from what you upload.",
+      action: (
+        <LinkButton href={`/library/${firstSubject.id}`} variant="primary">
+          Open {firstSubject.name}
+        </LinkButton>
+      ),
+    };
+  } else {
+    step = {
+      title: "Create your first subject",
+      reason: "A subject keeps its documents, questions and flashcards together.",
+      action: (
+        <Button variant="primary" onClick={() => setCreating(true)}>
+          Create subject
+        </Button>
+      ),
+    };
+  }
+
+  return (
+    <div className="space-y-10">
+      <Margin note="Next">
+        <h1 className="font-serif text-3xl leading-tight font-semibold sm:text-4xl">{step.title}</h1>
+        <p className="mt-2 max-w-prose text-muted">{step.reason}</p>
+        <div className="mt-5">{step.action}</div>
+      </Margin>
+      {!!opened.length && (
+        <Margin note="Reading">
+          <h2 className="sr-only">Continue reading</h2>
+          <ul className="divide-y divide-border">
+            {opened.slice(0, 4).map((r) => (
+              <li key={r.id}>
+                <Link href={`/read/${r.id}`} className="flex min-h-12 items-center justify-between gap-4 py-2 hover:text-primary">
+                  <span className="truncate font-medium">{r.title}</span>
+                  <span className="shrink-0 text-sm text-muted tabular-nums">
+                    Page {r.last_page} of {r.page_count}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Margin>
+      )}
+      {!!exams.length && (
+        <Margin note="Exams">
+          <h2 className="sr-only">Upcoming exams</h2>
+          <ul className="divide-y divide-border">
+            {exams.map((s) => (
+              <li key={s.id}>
+                <Link href={`/library/${s.id}`} className="flex min-h-12 items-center justify-between gap-4 py-2 hover:text-primary">
+                  <span className="truncate font-medium">{s.name}</span>
+                  <span className="shrink-0 text-sm text-muted">
+                    {inDays(daysUntil(s.exam_date!))} · {shortDate(s.exam_date!)}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Margin>
+      )}
+      <SubjectDialog open={creating} onClose={() => setCreating(false)} onSaved={(s) => router.push(`/library/${s.id}`)} />
+    </div>
+  );
+}
