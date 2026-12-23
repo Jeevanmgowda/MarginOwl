@@ -1,0 +1,125 @@
+import uuid
+
+import httpx
+import jwt
+import pytest
+from fastapi.testclient import TestClient
+from pydantic import ValidationError
+
+from app import auth, storage
+from app.config import Settings
+from app.main import app
+from tests.conftest import new_subject
+
+SECRET = "s" * 40
+
+
+def test_every_route_needs_a_session():
+    public = {"/config", "/auth/dev", "/auth/session", "/auth/signup", "/auth/refresh", "/auth/signout"}
+    client = TestClient(app)
+    checked = 0
+    for path, methods in app.openapi()["paths"].items():
+        if path == "/health" or path.removeprefix("/api/v1") in public:
+            continue
+        for method in methods:
+            url = path.replace("{resource_id}", str(uuid.uuid4())).replace("{subject_id}", str(uuid.uuid4()))
+            assert client.request(method, url.replace("{card_id}", str(uuid.uuid4()))).status_code == 401, path
+            checked += 1
+    assert checked > 15
+
+
+def test_another_student_gets_404_everywhere(client, other_client, book):
+    card = client.post("cards", json={"subject_id": book["subject_id"], "front": "Q", "back": "A"}).json()
+    theirs = new_subject(other_client)
+    rid, sid, cid = book["id"], book["subject_id"], card["id"]
+    asked = client.post("tutor/explain", json={"resource_id": rid, "question": "Explain deadlocks"})
+    conversation = asked.text.split('"conversation_id": "')[1][:36]
+    text = {"front": "x", "back": "y"}
+    attempts = [
+        ("GET", f"resources/{rid}", None),
+        ("GET", f"resources/{rid}/file", None),
+        ("GET", f"resources/{rid}/conversation", None),
+        ("PUT", f"resources/{rid}/position", {"page": 1}),
+        ("POST", f"resources/{rid}/retry", None),
+        ("DELETE", f"resources/{rid}", None),
+        ("PUT", f"subjects/{sid}", {"name": "Mine now"}),
+        ("DELETE", f"subjects/{sid}", None),
+        ("PUT", f"cards/{cid}", text),
+        ("DELETE", f"cards/{cid}", None),
+        ("POST", "cards", {**text, "subject_id": sid}),
+        ("POST", "cards", {**text, "subject_id": theirs, "source_resource_id": rid}),
+        ("POST", "reviews", {"operation_id": str(uuid.uuid4()), "card_id": cid, "rating": 3}),
+        ("POST", "tutor/explain", {"resource_id": rid, "question": "Explain deadlocks"}),
+    ]
+    for method, path, body in attempts:
+        r = other_client.request(method, path, json=body)
+        assert r.status_code == 404, f"{method} {path} gave {r.status_code}"
+    for path in ("resources", "cards", f"resources?subject_id={sid}", f"cards?subject_id={sid}"):
+        assert other_client.get(path).json() == []
+    assert other_client.get(f"reviews/due?subject_id={sid}").json()["total"] == 0
+    assert client.get(f"resources/{rid}").status_code == 200
+    # A conversation id from someone else's account must not work with your own document either.
+    r = client.post("tutor/explain", json={"resource_id": rid, "question": "hi", "conversation_id": conversation})
+    assert r.status_code == 200
+
+
+def test_forged_tokens_are_rejected(client):
+    claims = {"sub": str(uuid.uuid4()), "aud": "authenticated", "iss": "marginowl-dev", "exp": 9_999_999_999}
+    for token in (jwt.encode(claims, SECRET, "HS256"), jwt.encode(claims, None, "none"), "junk"):
+        forged = TestClient(app, cookies={"mo_access": token})
+        assert forged.get("/api/v1/me").status_code == 401
+
+
+def test_dev_shortcuts_cannot_run_in_production():
+    for bad in ({"auth_mode": "dev", "dev_auth_secret": SECRET}, {"ai_provider": "demo"}):
+        values = {"auth_mode": "supabase", "supabase_url": "https://x", "supabase_anon_key": "k", **bad}
+        with pytest.raises(ValidationError):
+            Settings(env="production", **values)
+
+
+def test_supabase_session(settings, monkeypatch):
+    url = "https://project.supabase.co"
+    settings(auth_mode="supabase", supabase_url=url, supabase_anon_key="anon", supabase_jwt_secret=SECRET)
+    claims = {"sub": str(uuid.uuid4()), "email": "a@b.co", "aud": "authenticated", "iss": f"{url}/auth/v1"}
+    good = jwt.encode({**claims, "exp": 9_999_999_999}, SECRET, "HS256")
+    expired = jwt.encode({**claims, "exp": 1}, SECRET, "HS256")
+    calls = []
+
+    def post(target, json, headers, timeout):
+        calls.append((target, json))
+        ok = json.get("password") == "correct-horse" or json.get("refresh_token") == "r1"
+        body = {"access_token": good, "refresh_token": "r2"} if ok else {"msg": "Invalid login credentials"}
+        return httpx.Response(200 if ok else 400, json=body)
+
+    monkeypatch.setattr(auth.httpx, "post", post)
+    client = TestClient(app, base_url="http://testserver/api/v1/")
+    assert client.post("auth/dev", json={"email": "a@b.co"}).status_code == 404
+    assert client.post("auth/session", json={"email": "a@b.co", "password": "wrong-password"}).status_code == 401
+    r = client.post("auth/session", json={"email": "a@b.co", "password": "correct-horse"})
+    assert r.status_code == 204
+    assert all("HttpOnly" in c and "samesite=lax" in c.lower() for c in r.headers.get_list("set-cookie"))
+    assert client.get("me").json()["email"] == "a@b.co"
+    client.cookies.clear()
+    client.cookies.set("mo_access", expired)
+    client.cookies.set("mo_refresh", "r1")
+    assert client.get("me").status_code == 401
+    assert client.post("auth/refresh").status_code == 204
+    assert calls[-1][1] == {"refresh_token": "r1"}
+
+
+def test_supabase_storage_requests(settings, monkeypatch):
+    settings(storage_backend="supabase", supabase_url="https://p.supabase.co", supabase_service_role_key="svc")
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.method, request.url.path, request.headers["authorization"]))
+        return httpx.Response(200, content=b"pdf")
+
+    mock = httpx.Client(transport=httpx.MockTransport(handler))
+    for method in ("get", "post", "delete"):
+        monkeypatch.setattr(storage.httpx, method, getattr(mock, method))
+    storage.save("u/r.pdf", b"pdf")
+    assert storage.read("u/r.pdf") == b"pdf"
+    storage.delete("u/r.pdf")
+    path = "/storage/v1/object/resources/u/r.pdf"
+    assert seen == [(m, path, "Bearer svc") for m in ("POST", "GET", "DELETE")]

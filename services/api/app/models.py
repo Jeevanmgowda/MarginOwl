@@ -1,0 +1,218 @@
+import uuid
+from datetime import date, datetime
+from typing import Any
+
+from pgvector.sqlalchemy import Vector
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    Computed,
+    DateTime,
+    ForeignKey,
+    Index,
+    MetaData,
+    Text,
+    UniqueConstraint,
+    func,
+)
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+EMBEDDING_DIMENSIONS = 1536
+
+
+class Base(DeclarativeBase):
+    metadata = MetaData(
+        naming_convention={
+            "ix": "ix_%(column_0_N_label)s",
+            "uq": "uq_%(table_name)s_%(column_0_N_name)s",
+            "ck": "ck_%(table_name)s_%(constraint_name)s",
+            "fk": "fk_%(table_name)s_%(column_0_N_name)s_%(referred_table_name)s",
+            "pk": "pk_%(table_name)s",
+        }
+    )
+    type_annotation_map = {
+        str: Text,
+        datetime: DateTime(timezone=True),
+        dict[str, Any]: JSONB,
+        list[str]: JSONB,
+    }
+
+
+def pk() -> Mapped[uuid.UUID]:
+    return mapped_column(primary_key=True, default=uuid.uuid4)
+
+
+def owner() -> Mapped[uuid.UUID]:
+    return mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"), index=True)
+
+
+def created() -> Mapped[datetime]:
+    return mapped_column(server_default=func.now())
+
+
+class Profile(Base):
+    __tablename__ = "profiles"
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)  # same id as the auth provider's user
+    email: Mapped[str]
+    display_name: Mapped[str] = mapped_column(server_default="")
+    created_at: Mapped[datetime] = created()
+
+
+class Subject(Base):
+    __tablename__ = "subjects"
+    __table_args__ = (UniqueConstraint("user_id", "name"),)
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = owner()
+    name: Mapped[str]
+    exam_date: Mapped[date | None]
+    created_at: Mapped[datetime] = created()
+
+
+class Resource(Base):
+    __tablename__ = "resources"
+    __table_args__ = (
+        UniqueConstraint("user_id", "sha256"),
+        CheckConstraint("status in ('queued','processing','ready','partial','failed')", name="status"),
+    )
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = owner()
+    subject_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("subjects.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str]
+    storage_key: Mapped[str]
+    size_bytes: Mapped[int] = mapped_column(BigInteger)
+    sha256: Mapped[str]
+    status: Mapped[str] = mapped_column(server_default="queued")
+    status_detail: Mapped[str] = mapped_column(server_default="")
+    status_changed_at: Mapped[datetime] = created()
+    page_count: Mapped[int | None]
+    last_page: Mapped[int] = mapped_column(server_default="1")
+    last_opened_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = created()
+
+
+class ResourcePage(Base):
+    __tablename__ = "resource_pages"
+    resource_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("resources.id", ondelete="CASCADE"), primary_key=True)
+    page_number: Mapped[int] = mapped_column(primary_key=True)
+    text: Mapped[str]
+    warning: Mapped[str] = mapped_column(server_default="")
+
+
+class ResourceChunk(Base):
+    __tablename__ = "resource_chunks"
+    __table_args__ = (
+        UniqueConstraint("resource_id", "position"),
+        Index("ix_resource_chunks_tsv", "tsv", postgresql_using="gin"),
+        Index(
+            "ix_resource_chunks_embedding",
+            "embedding",
+            postgresql_using="hnsw",
+            postgresql_ops={"embedding": "vector_cosine_ops"},
+        ),
+    )
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = owner()
+    resource_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("resources.id", ondelete="CASCADE"))
+    position: Mapped[int]
+    page_number: Mapped[int]
+    chapter: Mapped[str] = mapped_column(server_default="")
+    heading: Mapped[str] = mapped_column(server_default="")
+    content: Mapped[str]
+    tsv: Mapped[Any] = mapped_column(
+        TSVECTOR,
+        Computed(
+            "setweight(to_tsvector('english', heading), 'A') || setweight(to_tsvector('english', content), 'B')",
+            persisted=True,
+        ),
+    )
+    embedding: Mapped[Any | None] = mapped_column(Vector(EMBEDDING_DIMENSIONS))
+    embedding_model: Mapped[str | None]
+
+
+class Conversation(Base):
+    __tablename__ = "conversations"
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = owner()
+    subject_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("subjects.id", ondelete="CASCADE"), index=True)
+    resource_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("resources.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = created()
+
+
+class Message(Base):
+    __tablename__ = "messages"
+    __table_args__ = (Index("ix_messages_conversation", "conversation_id", "created_at"),)
+    id: Mapped[uuid.UUID] = pk()
+    conversation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"))
+    role: Mapped[str]
+    content: Mapped[str]
+    evidence: Mapped[str] = mapped_column(server_default="")
+    missing_terms: Mapped[list[str]] = mapped_column(server_default="[]")
+    # clock_timestamp: a question and its answer can share a transaction, and now() would tie them
+    created_at: Mapped[datetime] = mapped_column(server_default=func.clock_timestamp())
+
+
+class MessageCitation(Base):
+    """A snapshot of the evidence, so an answer still shows its sources after a resource is deleted."""
+
+    __tablename__ = "message_citations"
+    message_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("messages.id", ondelete="CASCADE"), primary_key=True)
+    label: Mapped[str] = mapped_column(primary_key=True)
+    chunk_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("resource_chunks.id", ondelete="SET NULL"))
+    resource_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("resources.id", ondelete="SET NULL"))
+    resource_title: Mapped[str]
+    page_number: Mapped[int]
+    heading: Mapped[str]
+    quote: Mapped[str]
+
+
+class Card(Base):
+    __tablename__ = "cards"
+    __table_args__ = (Index("ix_cards_due", "user_id", "due_at"),)
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"))
+    subject_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("subjects.id", ondelete="CASCADE"), index=True)
+    front: Mapped[str]
+    back: Mapped[str]
+    source_resource_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("resources.id", ondelete="SET NULL"), index=True
+    )
+    source_title: Mapped[str] = mapped_column(server_default="")
+    source_page: Mapped[int | None]
+    source_quote: Mapped[str] = mapped_column(server_default="")
+    fsrs_state: Mapped[dict[str, Any]]
+    due_at: Mapped[datetime]
+    created_at: Mapped[datetime] = created()
+
+
+class ReviewEvent(Base):
+    """Append-only: rows are never updated, and only disappear with the card or account."""
+
+    __tablename__ = "review_events"
+    __table_args__ = (
+        UniqueConstraint("user_id", "operation_id"),
+        Index("ix_review_events_user_time", "user_id", "reviewed_at"),
+        CheckConstraint("rating between 1 and 4", name="rating"),
+    )
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"))
+    card_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cards.id", ondelete="CASCADE"), index=True)
+    operation_id: Mapped[uuid.UUID]
+    rating: Mapped[int]
+    duration_ms: Mapped[int | None]
+    state_before: Mapped[dict[str, Any]]
+    state_after: Mapped[dict[str, Any]]
+    scheduler_version: Mapped[str]
+    reviewed_at: Mapped[datetime]
+
+
+class UsageEvent(Base):
+    __tablename__ = "usage_events"
+    __table_args__ = (Index("ix_usage_events_user_time", "user_id", "created_at"),)
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"))
+    provider: Mapped[str]
+    model: Mapped[str]
+    input_tokens: Mapped[int] = mapped_column(server_default="0")
+    output_tokens: Mapped[int] = mapped_column(server_default="0")
+    created_at: Mapped[datetime] = created()

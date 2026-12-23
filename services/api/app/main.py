@@ -1,0 +1,28 @@
+import logging
+
+from fastapi import FastAPI
+from sqlalchemy import text
+
+from app import routes, tutor
+from app.auth import Db
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+# Request URLs of outgoing calls are noise at best and leak identifiers at worst.
+for name in ("httpx", "httpx2"):
+    logging.getLogger(name).setLevel(logging.WARNING)
+
+app = FastAPI(
+    title="MarginOwl API",
+    version="0.1.0",
+    openapi_url="/api/v1/openapi.json",
+    docs_url="/api/v1/docs",
+    generate_unique_id_function=lambda route: route.name,
+)
+app.include_router(routes.router, prefix="/api/v1")
+app.include_router(tutor.router, prefix="/api/v1")
+
+
+@app.get("/health", tags=["health"])
+def health(db: Db) -> dict[str, str]:
+    db.execute(text("select 1"))
+    return {"status": "ok"}
