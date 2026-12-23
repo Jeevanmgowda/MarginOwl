@@ -623,6 +623,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/quizzes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Quizzes */
+        get: operations["list_quizzes"];
+        put?: never;
+        /** Make Quiz */
+        post: operations["make_quiz"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quizzes/{quiz_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Quiz */
+        get: operations["get_quiz"];
+        put?: never;
+        post?: never;
+        /** Delete Quiz */
+        delete: operations["delete_quiz"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quizzes/{quiz_id}/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit Quiz */
+        post: operations["submit_quiz"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attempts/{attempt_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Attempt */
+        get: operations["get_attempt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -644,6 +714,16 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AnswerIn */
+        AnswerIn: {
+            /**
+             * Question Id
+             * Format: uuid
+             */
+            question_id: string;
+            /** Choice */
+            choice: number;
+        };
         /** AppConfigOut */
         AppConfigOut: {
             /**
@@ -662,6 +742,49 @@ export interface components {
             semantic_search: boolean;
             /** Max Upload Bytes */
             max_upload_bytes: number;
+        };
+        /** AttemptIn */
+        AttemptIn: {
+            /**
+             * Operation Id
+             * Format: uuid
+             */
+            operation_id: string;
+            /** Answers */
+            answers: components["schemas"]["AnswerIn"][];
+        };
+        /** AttemptOut */
+        AttemptOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Quiz Id
+             * Format: uuid
+             */
+            quiz_id: string;
+            /**
+             * Subject Id
+             * Format: uuid
+             */
+            subject_id: string;
+            /** Title */
+            title: string;
+            /** Source Resource Id */
+            source_resource_id: string | null;
+            /** Source Title */
+            source_title: string;
+            /**
+             * Submitted At
+             * Format: date-time
+             */
+            submitted_at: string;
+            /** Retake */
+            retake: boolean;
+            /** Results */
+            results: components["schemas"]["ResultOut"][];
         };
         /** Body_upload_resource */
         Body_upload_resource: {
@@ -1142,6 +1265,127 @@ export interface components {
             /** Subjects */
             subjects: components["schemas"]["SubjectProgress"][];
         };
+        /**
+         * QuestionOut
+         * @description What a student sees before answering. The answer, its explanation and its source must never be added here.
+         */
+        QuestionOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Prompt */
+            prompt: string;
+            /** Options */
+            options: string[];
+        };
+        /** QuizIn */
+        QuizIn: {
+            /**
+             * Resource Id
+             * Format: uuid
+             */
+            resource_id: string;
+            /**
+             * Scope
+             * @default resource
+             * @enum {string}
+             */
+            scope: "resource" | "chapter" | "page" | "topic";
+            /** Page Number */
+            page_number?: number | null;
+            /**
+             * Topic
+             * @default
+             */
+            topic: string;
+            /**
+             * Count
+             * @default 10
+             */
+            count: number;
+        };
+        /** QuizMadeOut */
+        QuizMadeOut: {
+            /** Covered */
+            covered: boolean;
+            quiz: components["schemas"]["QuizOut"] | null;
+        };
+        /** QuizOut */
+        QuizOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Subject Id
+             * Format: uuid
+             */
+            subject_id: string;
+            /** Title */
+            title: string;
+            /** Source Resource Id */
+            source_resource_id: string | null;
+            /** Source Title */
+            source_title: string;
+            /**
+             * Question Count
+             * @default 0
+             */
+            question_count: number;
+            /**
+             * Attempts
+             * @default 0
+             */
+            attempts: number;
+            /** Last Attempt Id */
+            last_attempt_id?: string | null;
+            /**
+             * Last Correct
+             * @default 0
+             */
+            last_correct: number;
+        };
+        /** QuizQuestionsOut */
+        QuizQuestionsOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Subject Id
+             * Format: uuid
+             */
+            subject_id: string;
+            /** Title */
+            title: string;
+            /** Source Resource Id */
+            source_resource_id: string | null;
+            /** Source Title */
+            source_title: string;
+            /**
+             * Question Count
+             * @default 0
+             */
+            question_count: number;
+            /**
+             * Attempts
+             * @default 0
+             */
+            attempts: number;
+            /** Last Attempt Id */
+            last_attempt_id?: string | null;
+            /**
+             * Last Correct
+             * @default 0
+             */
+            last_correct: number;
+            /** Questions */
+            questions: components["schemas"]["QuestionOut"][];
+        };
         /** RecoverIn */
         RecoverIn: {
             /**
@@ -1189,6 +1433,32 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** ResultOut */
+        ResultOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Prompt */
+            prompt: string;
+            /** Options */
+            options: string[];
+            /** Choice */
+            choice: number | null;
+            /** Correct */
+            correct: boolean;
+            /** Correct Option */
+            correct_option: number;
+            /** Concept */
+            concept: string;
+            /** Explanation */
+            explanation: string;
+            /** Source Page */
+            source_page: number;
+            /** Source Quote */
+            source_quote: string;
         };
         /** ReviewIn */
         ReviewIn: {
@@ -1309,8 +1579,6 @@ export interface components {
              * Format: uuid
              */
             resource_id: string;
-            /** Deck Id */
-            deck_id?: string | null;
             /**
              * Scope
              * @default resource
@@ -1324,6 +1592,8 @@ export interface components {
              * @default
              */
             topic: string;
+            /** Deck Id */
+            deck_id?: string | null;
             /**
              * Count
              * @default 10
@@ -1381,6 +1651,10 @@ export interface components {
             ai_cards_today: number;
             /** Ai Cards Limit */
             ai_cards_limit: number;
+            /** Ai Quizzes Today */
+            ai_quizzes_today: number;
+            /** Ai Quizzes Limit */
+            ai_quizzes_limit: number;
             /** Storage Bytes */
             storage_bytes: number;
             /** Storage Limit */
@@ -2771,6 +3045,185 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_quizzes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuizOut"][];
+                };
+            };
+        };
+    };
+    make_quiz: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuizIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuizMadeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_quiz: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quiz_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuizQuestionsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_quiz: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quiz_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_quiz: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quiz_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttemptIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_attempt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptOut"];
+                };
             };
             /** @description Validation Error */
             422: {
