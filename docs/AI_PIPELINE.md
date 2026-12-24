@@ -26,6 +26,14 @@ A valid source shows where a card came from. It does not prove that the card is 
 
 A wrong answer key would mark a right answer as wrong. The results say so, and each question links to its source. The daily limit is 5 quizzes. An attempt that makes no quiz counts as one answer instead, while answers are left that day.
 
+## Concepts
+
+1. **Name.** The quiz prompt lists the subject's existing concepts and asks the model to reuse a name exactly when it fits. Names that differ only in capitals or spacing are joined. Other near-duplicates stay apart.
+2. **Weigh.** A question counts only the first time it is finished, and only if it was answered. After that its answer has been shown, so even one that was skipped no longer counts.
+3. **Estimate.** With `r` right out of `n`, the estimate is `(r + 1) / (n + 2)`, and its range holds the middle 80% of the matching beta distribution. Nothing is shown below three answers. No AI is used.
+
+The rules are in `services/api/app/mastery.py` and carry a version name. They do not allow for lucky guesses, for how hard a question is, or for forgetting. No student data has tested them.
+
 ## Providers
 
 | `MARGINOWL_AI_PROVIDER` | Behaviour |

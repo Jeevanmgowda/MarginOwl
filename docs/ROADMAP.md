@@ -16,14 +16,16 @@ Left to do, and all need you:
 
 ## Phase 2: Learning intelligence
 
-Built, not proven with a real AI provider: decks, nine card types, AI card suggestions, multiple-choice quizzes with grading and flashcards from mistakes.
+Built, not proven with a real AI provider: decks, nine card types, AI card suggestions, multiple-choice quizzes with grading and flashcards from mistakes, and concept estimates with their evidence and later checks.
 
 Next, in this order because each step feeds the one after it:
 
-1. Concept mastery, misconceptions and delayed checks
+1. Misconceptions: spotting a repeated wrong idea, correcting it, and checking again later
 2. Study planner
 
 Flashcard features still to build: hints, CSV import, review history, a forecast of due cards, and a choice of target recall.
+
+Concept features still to build: renaming and joining concepts, prerequisites, and a suggestion on Today to check a concept again.
 
 Quiz features still to build: written answers graded against a rubric, a time limit, and keeping answers when the page is reloaded. The exam simulator in Phase 4 needs all three.
 

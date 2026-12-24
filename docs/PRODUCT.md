@@ -20,7 +20,8 @@ MarginOwl helps university students prepare for exams from their own material. T
 14. Take a multiple-choice quiz that Owl writes from the same choices of material (needs an AI provider). The answers, explanations and sources appear only after finishing. A mistake can become a flashcard.
 15. Review due cards with FSRS scheduling, all together or by deck, by touch or keyboard.
 16. See counts of real reviews, and recall after a delay once there are ten such reviews.
-17. Change their preferences, reset their password (Supabase sign-in only), download their data, and delete their account.
+17. See what quiz answers show about each concept: an estimate with its range, results after a day or more, and every answer behind them. A button makes a new quiz on that concept.
+18. Change their preferences, reset their password (Supabase sign-in only), download their data, and delete their account.
 
 ## Rules behind it
 
@@ -28,4 +29,6 @@ MarginOwl helps university students prepare for exams from their own material. T
 - General knowledge is used only when the student asks for it.
 - "Today" recommends one step and gives the reason.
 - MarginOwl never claims mastery. It says when there is not enough evidence.
+- A concept estimate needs three answers to different questions. Only the first try at a question counts. Skipped questions and repeats are listed but not counted.
+- An answer counts as a later check when at least a day has passed since the student last finished a quiz on that concept.
 - A quiz result counts right, wrong and unanswered questions. A second attempt is labelled, because the student had already seen the answers.

@@ -21,10 +21,11 @@ PostgreSQL 16 with pgvector. Models are in `services/api/app/models.py`. Migrati
 | `quiz_questions` | Question, options in their shown order, the right one, concept, explanation, page and quote |
 | `quiz_attempts` | Append-only. One row per finished attempt. A repeated request finds the first one by its operation id |
 | `quiz_answers` | The option chosen for each question, empty when left out, and whether it was right. Scores are counted from these |
+| `concepts` | One name per idea in a subject. Quiz questions point to it. Estimates are worked out from `quiz_answers` when asked for and are not stored |
 | `usage_events` | Tokens for each AI answer, batch of suggested cards or quiz, for limits |
 
 - Everything belongs to a student and is deleted with them.
-- Deleting a document keeps the cards and quizzes made from it. Deleting a quiz deletes its results. Deleting a deck keeps its cards. Deleting a subject deletes its documents, decks, cards, reviews and quizzes.
+- Deleting a document keeps the cards and quizzes made from it. Deleting a quiz deletes its results, so they stop counting towards concepts. Deleting a deck keeps its cards. Deleting a subject deletes its documents, decks, cards, reviews and quizzes.
 - Row-level security is on with no policies, so Supabase's public API can read nothing. The API's own database role must own the tables.
 - The same file cannot be uploaded twice by one student.
 
