@@ -8,16 +8,19 @@ from sqlalchemy.orm import Session
 from app.models import (
     Bookmark,
     Card,
+    Concept,
     Conversation,
     Deck,
     Highlight,
     Message,
     MessageCitation,
+    Misconception,
     Profile,
     Quiz,
     QuizAnswer,
     QuizAttempt,
     QuizQuestion,
+    QuizTrap,
     Resource,
     ReviewEvent,
     Subject,
@@ -34,7 +37,8 @@ def export(db: Session, user: Profile) -> dict[str, Any]:
     owned_tables = (
         *(Subject, Resource, Highlight, Bookmark, Conversation),
         *(Deck, Card, Suggestion, ReviewEvent, UsageEvent),
-        *(Quiz, QuizQuestion, QuizAttempt, QuizAnswer),
+        *(Concept, Quiz, QuizQuestion, QuizAttempt, QuizAnswer),
+        *(Misconception, QuizTrap),
     )
     queries: dict[str, Select[Any]] = {"profiles": select(Profile).where(Profile.id == user.id)}
     for model in owned_tables:

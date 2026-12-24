@@ -83,8 +83,18 @@ clearly wrong according to the passage, and similar in length and style to the c
 Reply with one JSON object per question, each on its own line, and nothing else. Inside JSON strings, write every \
 backslash twice. Fields:
 - "source": the id of the one passage that supports the answer, such as "P1"
-- "concept": the name of the idea being tested, in one to five words
+- "concept": the name of the idea being tested, in one to five words. When <existing_concepts> has that same idea, \
+copy its name exactly. Never use an existing name for a different idea
 - "front": the question
 - "back": the correct option
 - "choices": three wrong options, or one for a true or false question
+- "mistakes": one string for each entry of "choices", in the same order. It is the wrong idea that would lead a \
+student to that option, as one short sentence that states the idea itself, such as "A safe state means that no process \
+is waiting". When an idea in <existing_mistakes> fits exactly, write only its label, such as "M1". Write an empty \
+string when the option is a wrong detail with no idea behind it. Use plain words, without maths or code
 - "explanation": one to three sentences that say why the correct option is right"""
+
+FOLLOW_UP = """This is a follow-up check on the idea M1, which the student may hold. Every question tests exactly \
+that idea from a different angle than <existing_questions>. In each question, exactly one wrong option is what a \
+student who believes M1 would choose, and its entry in "mistakes" is "M1". Do not mention that the idea is wrong, and \
+do not hint at it. Write no question that the passages cannot support."""

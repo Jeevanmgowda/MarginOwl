@@ -40,8 +40,10 @@ def test_another_student_gets_404_everywhere(client, other_client, book, setting
     deck = client.post("decks", json={"subject_id": sid, "name": "Exam"}).json()["id"]
     settings(ai_provider="demo")
     suggestion = client.post("cards/suggestions", json={"resource_id": rid}).json()["suggestions"][0]["id"]
-    quiz = add_quiz(client, book)
+    quiz = add_quiz(client, book, ideas=[{0: "A wrong idea"}])
     attempt = submit(client, quiz, {0: 0}).json()["id"]
+    concept = client.get("learning/mastery").json()["concepts"][0]["id"]
+    misconception = client.get("learning/misconceptions").json()[0]["id"]
     text = {"front": "x", "back": "y"}
     edit = {**text, "kind": "basic", "choices": [], "deck_id": None}
     my_card = other_client.post("cards", json={**text, "subject_id": theirs}).json()["id"]
@@ -75,6 +77,10 @@ def test_another_student_gets_404_everywhere(client, other_client, book, setting
         ("GET", f"quizzes/{quiz}", None),
         ("POST", f"quizzes/{quiz}/attempts", {"operation_id": str(uuid.uuid4()), "answers": []}),
         ("GET", f"attempts/{attempt}", None),
+        ("GET", f"learning/concepts/{concept}", None),
+        ("GET", f"learning/misconceptions/{misconception}", None),
+        ("PUT", f"learning/misconceptions/{misconception}", {"dismissed": True}),
+        ("POST", f"learning/misconceptions/{misconception}/quiz", None),
         ("DELETE", f"quizzes/{quiz}", None),
         ("DELETE", f"cards/{cid}", None),
         ("POST", "cards", {**text, "subject_id": sid}),
@@ -92,10 +98,12 @@ def test_another_student_gets_404_everywhere(client, other_client, book, setting
         "decks",
         "cards/suggestions",
         "quizzes",
+        "learning/misconceptions",
         f"resources?subject_id={sid}",
         f"cards?subject_id={sid}",
     ):
         assert other_client.get(path).json() == []
+    assert other_client.get("learning/mastery").json()["concepts"] == []
     assert other_client.get(f"reviews/due?subject_id={sid}").json()["total"] == 0
     assert other_client.get(f"reviews/due?deck_id={deck}").json()["total"] == 0
     assert client.get(f"resources/{rid}").status_code == 200

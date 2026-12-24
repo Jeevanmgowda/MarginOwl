@@ -4,11 +4,12 @@ from concurrent.futures import ThreadPoolExecutor
 
 from app.db import SessionLocal
 from app.models import Quiz, QuizQuestion
+from app.quizzes import _concept_ids, _save_traps, concept_key
 from tests.test_tutor import explain, fake_ai
 
 
-def add_quiz(client, book, title="Deadlocks"):
-    """Two questions, both with option 1 correct. Written directly, so no AI provider is needed."""
+def add_quiz(client, book, title="Deadlocks", concepts=("SECRET concept", "SECRET concept"), ideas=()):
+    """One question for each concept, all with option 1 correct. `ideas` has the wrong ideas by option, per question. Written directly, so no AI provider is needed."""
     user_id = uuid.UUID(client.get("me").json()["id"])
     with SessionLocal() as db:
         quiz = Quiz(
@@ -20,8 +21,10 @@ def add_quiz(client, book, title="Deadlocks"):
         )
         db.add(quiz)
         db.flush()
-        for i in range(2):
-            db.add(
+        ids = _concept_ids(db, user_id, quiz.subject_id, list(concepts))
+        questions = []
+        for i, concept in enumerate(concepts):
+            questions.append(
                 QuizQuestion(
                     user_id=user_id,
                     quiz_id=quiz.id,
@@ -29,12 +32,16 @@ def add_quiz(client, book, title="Deadlocks"):
                     prompt=f"Question {i}?",
                     options=["No", "Yes", "Maybe"],
                     correct_option=1,
-                    concept="SECRET concept",
+                    concept=concept,
+                    concept_id=ids.get(concept_key(concept)),
                     explanation="SECRET explanation",
                     source_page=85,
                     source_quote="SECRET quote",
                 )
             )
+        db.add_all(questions)
+        db.flush()
+        _save_traps(db, questions[: len(ideas)], list(ideas), {})
         db.commit()
         return str(quiz.id)
 
@@ -75,10 +82,16 @@ def test_quiz_is_graded_and_keeps_its_source(client, book, settings):
 
 
 def test_answers_stay_hidden_until_the_quiz_is_submitted(client, book, monkeypatch, settings):
-    quiz = add_quiz(client, book)
-    fake_ai(monkeypatch, settings, line("Which condition?", explanation="SECRET", concept="SECRET"))
+    quiz = add_quiz(client, book, ideas=[{0: "SECRET idea"}])
+    fake_ai(monkeypatch, settings, line("Which?", explanation="SECRET", concept="SECRET", mistakes=["SECRET", ""]))
     made = client.post("quizzes", json={"resource_id": book["id"], "scope": "page", "page_number": 85})
-    for r in (made, client.get("quizzes"), client.get(f"quizzes/{quiz}")):
+    for r in (
+        made,
+        client.get("quizzes"),
+        client.get(f"quizzes/{quiz}"),
+        client.get("learning/mastery"),
+        client.get("learning/misconceptions"),
+    ):
         assert r.status_code == 200
         assert not any(word in r.text for word in ("SECRET", "correct_option", "explanation", "source_page"))
     assert "SECRET" in submit(client, quiz, {}).text

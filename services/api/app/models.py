@@ -280,6 +280,19 @@ class ReviewEvent(Base):
     reviewed_at: Mapped[datetime]
 
 
+class Concept(Base):
+    """An idea that questions test. Its id stays the same while quizzes come and go."""
+
+    __tablename__ = "concepts"
+    __table_args__ = (UniqueConstraint("subject_id", "key"),)
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = owner()
+    subject_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("subjects.id", ondelete="CASCADE"))
+    name: Mapped[str]
+    key: Mapped[str]  # the name without differences in case and spacing
+    created_at: Mapped[datetime] = created()
+
+
 class Quiz(Base):
     __tablename__ = "quizzes"
     id: Mapped[uuid.UUID] = pk()
@@ -305,10 +318,37 @@ class QuizQuestion(Base):
     prompt: Mapped[str]
     options: Mapped[list[str]]
     correct_option: Mapped[int]
-    concept: Mapped[str]
+    concept: Mapped[str]  # as written with the question, or the section heading when no concept was named
+    concept_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("concepts.id", ondelete="SET NULL"), index=True)
     explanation: Mapped[str]
     source_page: Mapped[int]
     source_quote: Mapped[str]
+
+
+class Misconception(Base):
+    """A wrong idea about a concept. It stays hidden until the student chooses an option that holds it."""
+
+    __tablename__ = "misconceptions"
+    __table_args__ = (UniqueConstraint("concept_id", "key"),)
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = owner()
+    concept_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("concepts.id", ondelete="CASCADE"))
+    belief: Mapped[str]
+    key: Mapped[str]  # the belief without differences in case and spacing
+    dismissed_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = created()
+
+
+class QuizTrap(Base):
+    """A wrong option, and the wrong idea it holds."""
+
+    __tablename__ = "quiz_traps"
+    question_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("quiz_questions.id", ondelete="CASCADE"), primary_key=True
+    )
+    option: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[uuid.UUID] = owner()
+    misconception_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("misconceptions.id", ondelete="CASCADE"), index=True)
 
 
 class QuizAttempt(Base):

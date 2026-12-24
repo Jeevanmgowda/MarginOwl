@@ -376,9 +376,12 @@ class ResultOut(QuestionOut):
     correct: bool
     correct_option: int
     concept: str
+    concept_id: uuid.UUID | None
     explanation: str
     source_page: int
     source_quote: str
+    belief: str = ""  # the wrong idea behind the chosen option, when it was written down
+    misconception_id: uuid.UUID | None = None
 
 
 class AttemptOut(BaseModel):
@@ -391,6 +394,88 @@ class AttemptOut(BaseModel):
     submitted_at: datetime
     retake: bool  # the student had already seen the answers
     results: list[ResultOut]
+
+
+class ConceptOut(BaseModel):
+    """Counts of real answers. Only the first try at a question counts, because its answer is shown afterwards."""
+
+    id: uuid.UUID
+    subject_id: uuid.UUID
+    name: str
+    answered: int
+    correct: int
+    skipped: int  # left blank on the first try
+    repeats: int  # answers to a question already seen, which never count
+    delayed_answered: int  # the part of `answered` that came a day or more after the concept was last seen
+    delayed_correct: int
+    estimate: float | None  # empty until there is enough evidence
+    low: float | None  # the estimate is likely to be between low and high
+    high: float | None
+    delayed_from: datetime  # from then on, a new question counts as a delayed check
+    source_resource_id: uuid.UUID | None  # the document of the latest quiz on it, when it still exists
+
+
+class MasteryOut(BaseModel):
+    model: str
+    needed: int  # answers needed before there is an estimate
+    concepts: list[ConceptOut]
+
+
+EvidenceKind = Literal["first", "delayed", "repeat", "skipped"]
+
+
+class EvidenceOut(BaseModel):
+    quiz_id: uuid.UUID
+    attempt_id: uuid.UUID
+    submitted_at: datetime
+    prompt: str
+    kind: EvidenceKind
+    correct: bool
+
+
+class ConceptDetailOut(BaseModel):
+    model: str
+    needed: int
+    concept: ConceptOut
+    evidence: list[EvidenceOut]
+
+
+MisconceptionStatus = Literal["suspected", "confirmed", "practicing", "verified", "dismissed"]
+
+
+class MisconceptionOut(BaseModel):
+    id: uuid.UUID
+    concept_id: uuid.UUID
+    subject_id: uuid.UUID
+    concept: str
+    belief: str  # written by AI with the quiz, so it can be wrong about what the student thinks
+    status: MisconceptionStatus
+    chosen: int  # different questions on which the student chose this idea
+    passed: int  # checks passed since it was last chosen
+    passed_delayed: bool  # at least one of those came a day or more after the concept was last seen
+    checks: int  # how many must be passed
+    delayed_from: datetime
+    source_resource_id: uuid.UUID | None  # empty when no document is left to write a check from
+
+
+class SightingOut(BaseModel):
+    attempt_id: uuid.UUID
+    quiz_id: uuid.UUID
+    submitted_at: datetime
+    kind: EvidenceKind
+    outcome: Literal["chosen", "right", "other", "skipped"]
+    source_resource_id: uuid.UUID | None
+    source_title: str
+    result: ResultOut
+
+
+class MisconceptionDetailOut(BaseModel):
+    misconception: MisconceptionOut
+    evidence: list[SightingOut]
+
+
+class DismissIn(BaseModel):
+    dismissed: bool
 
 
 class DayCount(BaseModel):

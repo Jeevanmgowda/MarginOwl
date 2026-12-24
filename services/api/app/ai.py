@@ -12,7 +12,7 @@ import openai
 
 from app.config import get_settings
 from app.models import EMBEDDING_DIMENSIONS
-from app.prompts import CARDS, QUIZ
+from app.prompts import CARDS, FOLLOW_UP, QUIZ
 
 log = logging.getLogger(__name__)
 
@@ -52,7 +52,8 @@ def stream_answer(system: str, messages: list[Any], usage: Usage) -> Iterator[st
         if system == CARDS:
             yield from _demo_cards(messages, ("cloze", "multiple_choice", "basic"))
         elif system == QUIZ:
-            yield from _demo_cards(messages, ("multiple_choice",))
+            follow_up = FOLLOW_UP in messages[-1]["content"]
+            yield from _demo_follow_up(messages) if follow_up else _demo_cards(messages, ("multiple_choice",))
         else:
             yield from _demo(messages)
     else:
@@ -151,23 +152,39 @@ def _demo(messages: list[Any]) -> Iterator[str]:
             yield word + " "
 
 
+DEMO_PASSAGE = re.compile(r'<passage id="(P\d+)"[^>]*page="(\d+)" section="([^"]*)">\n(.*?)\n</passage>', re.S)
+
+
+def _demo_follow_up(messages: list[Any]) -> Iterator[str]:
+    """Every sentence with each of its longer words hidden in turn. Questions asked before are dropped later."""
+    for label, page, section, text in DEMO_PASSAGE.findall(messages[-1]["content"]):
+        for sentence in re.split(r"(?<=[.!?])\s", " ".join(text.split())):
+            words = sorted(set(re.findall(r"[^\W\d_]{4,}", sentence)), key=lambda w: (-len(w), w))
+            for i, word in enumerate(words[1:], start=1):
+                front = f"Which word is missing on page {page}? {sentence.replace(word, '…')}"
+                item = {"source": label, "kind": "multiple_choice", "concept": section, "front": front, "back": word}
+                yield (
+                    json.dumps({**item, "choices": [words[i - 1]], "mistakes": ["M1"], "explanation": sentence}) + "\n"
+                )
+
+
 def _demo_cards(messages: list[Any], kinds: tuple[str, ...]) -> Iterator[str]:
     """Turns one sentence of each passage into a card or a quiz question."""
-    passages = re.findall(
-        r'<passage id="(P\d+)"[^>]*page="(\d+)"[^>]*>\n(.*?)\n</passage>', messages[-1]["content"], re.S
-    )
-    for i, (label, page, text) in enumerate(passages):
+    passages = DEMO_PASSAGE.findall(messages[-1]["content"])
+    for i, (label, page, section, text) in enumerate(passages):
         sentence = re.split(r"(?<=[.!?])\s", " ".join(text.split()))[0]
         words = sorted(set(re.findall(r"[^\W\d_]{4,}", sentence)), key=lambda w: (-len(w), w))
         if len(words) < 3:
             continue
         kind = kinds[i % len(kinds)]
-        card: dict[str, Any] = {"source": label, "kind": kind, "back": words[0], "explanation": sentence}
+        card: dict[str, Any] = {"source": label, "kind": kind, "back": words[0]}
+        card |= {"concept": section, "explanation": sentence}
         if kind == "cloze":
             card |= {"front": sentence.replace(words[0], f"[[{words[0]}]]", 1), "back": ""}
         elif kind == "multiple_choice":
             blank = sentence.replace(words[0], "…")
             card |= {"front": f"Which word is missing on page {page}? {blank}", "choices": words[1:3]}
+            card |= {"mistakes": [f"“{words[1]}” and “{words[0]}” mean the same here", ""]}
         else:
             card |= {"front": f"What does page {page} say about {words[0]}?", "back": sentence}
         yield json.dumps(card) + "\n"
