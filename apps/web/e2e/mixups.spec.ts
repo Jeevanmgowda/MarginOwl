@@ -35,7 +35,7 @@ test("a wrong idea is suspected, confirmed, checked, dismissed, and offered agai
   await expect(page.getByText("Improving", { exact: true })).toBeVisible();
 
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Continue/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Start/);
   // Pretend that a day has passed.
   await page.route("**/api/v1/learning/misconceptions", async (route) => {
     const response = await route.fetch();
