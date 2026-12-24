@@ -362,7 +362,22 @@ for (const theme of ["light", "dark"] as const) {
       await page.getByRole("button", { name: "Check anyway" }).click();
       await expect(page.getByRole("heading", { level: 1, name: /correct$/ })).toBeFocused();
       await audit("results");
-      await page.getByRole("link", { name: "Back to quizzes" }).click();
+      // An estimate with later checks needs a day to pass, so one is written into the replies here.
+      const checked = { answered: 9, correct: 6, delayed_answered: 4, delayed_correct: 3, estimate: 0.636, low: 0.45, high: 0.81, delayed_from: "2026-01-02T00:00:00Z" };
+      await page.route(/\/api\/v1\/learning\//, async (route) => {
+        const response = await route.fetch();
+        const body = await response.json();
+        Object.assign(body.concept ?? body.concepts[0], checked);
+        await route.fulfill({ response, json: body });
+      });
+      await page.goto("/progress");
+      await expect(page.getByText("What your quiz answers show")).toBeVisible();
+      await audit("concepts");
+      await page.locator('main a[href^="/progress/concepts/"]').first().click();
+      await expect(page.getByRole("heading", { name: "Where this comes from" })).toBeVisible();
+      await expect(page.getByText("3 of 4 answers right.")).toBeVisible();
+      await audit("concept");
+      await page.goto("/quizzes");
       await expect(page.getByRole("link", { name: /^Last result/ })).toBeVisible();
       await audit("quizzes");
       expect(errors).toEqual([]);

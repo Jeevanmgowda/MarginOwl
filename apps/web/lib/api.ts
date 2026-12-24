@@ -6,6 +6,7 @@ export type Card = Schemas["CardOut"];
 export type Deck = Schemas["DeckOut"];
 export type Suggestion = Schemas["SuggestionOut"];
 export type Quiz = Schemas["QuizOut"];
+export type Concept = Schemas["ConceptOut"];
 export type Attempt = Schemas["AttemptOut"];
 export type DueCard = Schemas["DueCardOut"];
 export type Message = Schemas["MessageOut"];

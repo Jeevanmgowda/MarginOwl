@@ -93,6 +93,17 @@ export const deckDueQuery = (deck_id: string) =>
     queryFn: () => unwrap(api.GET("/api/v1/reviews/due", { params: { query: { deck_id } } })),
   });
 
+export const masteryQuery = queryOptions({
+  queryKey: ["mastery"],
+  queryFn: () => unwrap(api.GET("/api/v1/learning/mastery")),
+});
+
+export const conceptQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["mastery", id],
+    queryFn: () => unwrap(api.GET("/api/v1/learning/concepts/{concept_id}", { params: { path: { concept_id: id } } })),
+  });
+
 export const progressQuery = queryOptions({
   queryKey: ["progress"],
   queryFn: () =>

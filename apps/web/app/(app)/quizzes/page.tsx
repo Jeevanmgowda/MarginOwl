@@ -134,7 +134,7 @@ function Quizzes() {
         open={!!deleting}
         onClose={() => setDeleting(null)}
         title="Delete this quiz?"
-        description="Its questions and all your results for it will be deleted. This cannot be undone."
+        description="Its questions and all your results for it will be deleted, and those answers stop counting on your Progress page. This cannot be undone."
         action="Delete quiz"
         mutation={remove}
       />

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { CardDialog, type CardDraft } from "@/components/card-dialog";
@@ -133,7 +134,7 @@ function Results({ id }: { id: string }) {
   const correct = results.filter((r) => r.correct).length;
   const unanswered = results.filter((r) => r.choice === null).length;
   const wrong = results.length - correct - unanswered;
-  const revisit = [...new Set(results.filter((r) => !r.correct && r.concept).map((r) => r.concept))];
+  const revisit = new Map(results.filter((r) => !r.correct && r.concept).map((r) => [r.concept_id ?? r.concept, r]));
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -145,13 +146,22 @@ function Results({ id }: { id: string }) {
         {wrong} wrong, {unanswered} not answered.
         {quiz.retake && " You had already seen these answers, so this says less about what you know."}
       </p>
-      {!!revisit.length && (
+      {!!revisit.size && (
         <>
           <h2 className="mt-6 text-lg font-semibold">Go over again</h2>
           <ul className="mt-1 list-disc pl-5">
-            {revisit.map((concept) => (
-              <li key={concept} className="break-words">
-                {concept}
+            {[...revisit].map(([key, r]) => (
+              <li key={key} className="break-words">
+                {r.concept_id ? (
+                  <Link
+                    href={`/progress/concepts/${r.concept_id}`}
+                    className="inline-block py-1 text-primary underline underline-offset-4"
+                  >
+                    {r.concept}
+                  </Link>
+                ) : (
+                  r.concept
+                )}
               </li>
             ))}
           </ul>

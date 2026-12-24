@@ -29,3 +29,5 @@ export const shortDate = (date: string) =>
 export function greeting(name: string, hour = new Date().getHours()): string {
   return `Good ${hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}, ${name}.`;
 }
+
+export const percent = (share: number) => `${Math.round(share * 100)}%`;

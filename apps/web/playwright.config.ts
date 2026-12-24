@@ -22,7 +22,8 @@ export default defineConfig({
     // Needs `pnpm build` first. Runs the real API, database, queue and worker, with the labelled demo AI provider.
     command: "uv run --project ../../services/api python ../../scripts/dev.py --web-command start",
     url: "http://localhost:3000/api/v1/config",
-    reuseExistingServer: !process.env.CI,
+    // Never reuse one: a running `pnpm dev` holds real study data, which the tests would write to.
+    reuseExistingServer: false,
     timeout: 120_000,
     env: {
       MARGINOWL_HOME: path.join(tmpdir(), "marginowl-e2e"),
