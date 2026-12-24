@@ -52,3 +52,12 @@ Claude Opus 5.6 requires 30-day data retention at Anthropic. Under zero data ret
 - Keyword search uses English word forms. Kannada or Hindi documents match exact words only, unless embeddings are on.
 - Pages after a chapter heading inherit that heading, so a later page of the chapter can be sent to the model for its title. Without a model, those pages are left out.
 - Scanned pages have no text. There is no OCR yet.
+
+## Misconceptions
+
+1. **Write.** With each quiz, the model writes the wrong idea behind each wrong option, or leaves it empty. A list that does not match the options is dropped and the question is kept.
+2. **Reuse.** The prompt lists up to 30 open mix-ups of the subject as `M1`, `M2` and so on. A label counts only when the question is about the same concept.
+3. **Hide.** An idea is shown only after the student chooses it on a first try. Until then, only the student's own data export contains it.
+4. **Check.** A follow-up quiz uses the page of the latest mistake. A question is kept only when exactly one option holds the idea.
+
+Quizzes made before this feature have no ideas stored, so they cannot show mix-ups.

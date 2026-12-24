@@ -21,6 +21,8 @@ MarginOwl helps university students prepare for exams from their own material. T
 15. Review due cards with FSRS scheduling, all together or by deck, by touch or keyboard.
 16. See counts of real reviews, and recall after a delay once there are ten such reviews.
 17. See what quiz answers show about each concept: an estimate with its range, results after a day or more, and every answer behind them. A button makes a new quiz on that concept.
+18. See which wrong ideas their answers fit, called mix-ups. Each one can be checked with new questions, or dismissed while it is not cleared up, and Today suggests a check once a day has passed.
+19. Get a study plan for the next seven days from exam dates, minutes a day, quiz answers, mix-ups and due flashcards. Today recommends its first task.
 18. Change their preferences, reset their password (Supabase sign-in only), download their data, and delete their account.
 
 ## Rules behind it
@@ -31,4 +33,10 @@ MarginOwl helps university students prepare for exams from their own material. T
 - MarginOwl never claims mastery. It says when there is not enough evidence.
 - A concept estimate needs three answers to different questions. Only the first try at a question counts. Skipped questions and repeats are listed but not counted.
 - An answer counts as a later check when at least a day has passed since the student last finished a quiz on that concept.
+- A mix-up is possible after one answer that fits it, and repeated after two different questions. It is cleared up after two passed checks in separate quizzes, one of them a later check. Choosing it again reopens it.
+- Only a question that offers the wrong idea as an option can check it. The check never says which idea it is about.
+- A dismissed mix-up stays dismissed until the student undoes it.
+- A topic in the plan is a chapter, or a whole document without chapters. The plan never goes over the minutes of a day, counts what was already done today, and names what will not fit before an exam.
+- Topics are ordered by knowledge gap (30%), exam (25%), time since the last answer (20%), importance set by the student (15%) and open mix-ups (10%).
+- Without AI, topics are for reading and the student marks them as done. That is never counted as knowing them.
 - A quiz result counts right, wrong and unanswered questions. A second attempt is labelled, because the student had already seen the answers.

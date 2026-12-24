@@ -22,6 +22,10 @@ PostgreSQL 16 with pgvector. Models are in `services/api/app/models.py`. Migrati
 | `quiz_attempts` | Append-only. One row per finished attempt. A repeated request finds the first one by its operation id |
 | `quiz_answers` | The option chosen for each question, empty when left out, and whether it was right. Scores are counted from these |
 | `concepts` | One name per idea in a subject. Quiz questions point to it. Estimates are worked out from `quiz_answers` when asked for and are not stored |
+| `misconceptions` | A wrong idea about a concept, and when it was dismissed. Its status is worked out from `quiz_answers` and not stored |
+| `quiz_traps` | Which wrong option of a question holds which wrong idea |
+| `plan_topics` | What the student decided about a chapter: importance, a day it was moved to, and when it was read. The plan is worked out and not stored |
+| `plan_days` | Days with other minutes than usual |
 | `usage_events` | Tokens for each AI answer, batch of suggested cards or quiz, for limits |
 
 - Everything belongs to a student and is deleted with them.
