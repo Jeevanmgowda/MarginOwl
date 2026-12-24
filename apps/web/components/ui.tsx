@@ -156,7 +156,7 @@ export function Margin({ note, children }: { note: ReactNode; children: ReactNod
   return (
     <section className="grid gap-x-6 md:grid-cols-[8rem_1fr]">
       <div className="pb-2 text-sm text-muted tabular-nums md:pt-1 md:text-right">{note}</div>
-      <div className="border-l-2 border-rule pl-4 md:pl-6">{children}</div>
+      <div className="min-w-0 border-l-2 border-rule pl-4 md:pl-6">{children}</div>
     </section>
   );
 }

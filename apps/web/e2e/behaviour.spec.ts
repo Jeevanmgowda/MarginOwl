@@ -2,6 +2,9 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { answerQuiz, quizFromDeadlockPage, createSubject, signIn, uploadPdf } from "./helpers";
 
+// A faked reply can still be on its way when a test ends, and would fail it.
+test.afterEach(({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
+
 async function ask(page: Page, question: string) {
   await page.getByLabel("Your question").fill(question);
   await page.getByRole("button", { name: "Ask", exact: true }).click();
@@ -380,6 +383,35 @@ for (const theme of ["light", "dark"] as const) {
       await page.goto("/quizzes");
       await expect(page.getByRole("link", { name: /^Last result/ })).toBeVisible();
       await audit("quizzes");
+      expect(errors).toEqual([]);
+    });
+
+    test("study plan", async ({ page }, info) => {
+      const { audit, errors } = await auditor(page, info, theme);
+      await signIn(page, "sweep");
+      await createSubject(page, "Operating Systems and Computer Architecture");
+      await uploadPdf(page);
+      await page.goto("/plan");
+      await expect(page.getByLabel("Minutes a day")).toBeVisible();
+      await audit("plan-start");
+      const [subject] = await (await page.request.get("/api/v1/subjects")).json();
+      const exam = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+      await page.request.put(`/api/v1/subjects/${subject.id}`, { data: { name: subject.name, exam_date: exam } });
+      await page.request.post("/api/v1/cards", { data: { subject_id: subject.id, front: "Q", back: "A" } });
+      await page.getByLabel("Minutes a day").fill("10");
+      await page.getByRole("button", { name: "Make my plan" }).click();
+      await expect(page.getByRole("heading", { name: "Will not fit before the exam" })).toBeVisible();
+      await audit("plan");
+      await page.getByText(/^Show \d topics?$/).first().click();
+      await audit("plan-left-out");
+      await page.getByRole("button", { name: /^Change Chapter/ }).first().click();
+      await audit("plan-topic");
+      await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: /^Change time on/ }).first().click();
+      await audit("plan-day");
+      await page.goto("/");
+      await expect(page.getByRole("heading", { level: 1, name: "Review 1 flashcard" })).toBeVisible();
+      await audit("plan-today");
       expect(errors).toEqual([]);
     });
 

@@ -1,6 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createSubject, signIn, uploadPdf } from "./helpers";
 
+// A faked reply can still be on its way when a test ends, and would fail it.
+test.afterEach(({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
+
 const results = (page: Page) => page.getByRole("article", { name: /^Question/ });
 
 test("a quiz hides its answers, is graded once, and turns mistakes into flashcards", async ({ page }) => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { BarChart3, BookOpen, Check, Layers, ListChecks, LogOut, Settings, Sun, UserRound, type LucideIcon } from "lucide-react";
+import { BarChart3, BookOpen, CalendarDays, Check, Layers, ListChecks, LogOut, Settings, Sun, UserRound, type LucideIcon } from "lucide-react";
 import { useTheme } from "next-themes";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -10,9 +10,11 @@ import { api } from "@/lib/api";
 import { dueQuery, meQuery, subjectsQuery } from "@/lib/queries";
 import { Owl } from "./ui";
 
-const NAV: { href: string; label: string; icon: LucideIcon }[] = [
+// The phone bar has room for five, so there the plan is reached from Today.
+const NAV: { href: string; label: string; icon: LucideIcon; wideOnly?: boolean }[] = [
   { href: "/", label: "Today", icon: Sun },
   { href: "/library", label: "Library", icon: BookOpen },
+  { href: "/plan", label: "Study plan", icon: CalendarDays, wideOnly: true },
   { href: "/cards", label: "Flashcards", icon: Layers },
   { href: "/quizzes", label: "Quizzes", icon: ListChecks },
   { href: "/progress", label: "Progress", icon: BarChart3 },
@@ -152,7 +154,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         <ul className="grid grid-cols-5">
-          {NAV.map(({ href, label, icon: Icon }) => (
+          {NAV.filter((n) => !n.wideOnly).map(({ href, label, icon: Icon }) => (
             <li key={href}>
               <Link
                 href={href}

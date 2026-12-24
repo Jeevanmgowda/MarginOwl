@@ -20,7 +20,7 @@ const KINDS = {
 };
 
 function explain(m: Mixup) {
-  const chosen = `You chose an answer that fits this idea in ${plural(m.chosen, "different question")}.`;
+  const chosen = `You chose an answer that fits this idea in ${plural(m.chosen, "question")}.`;
   if (m.status === "suspected") return `${chosen} One answer can be a slip, so this is only a possibility.`;
   if (m.status === "verified") return `${chosen} Since then you passed ${plural(m.passed, "check")}, one of them after a day or more.`;
   return m.status === "practicing" ? `${chosen} Since then you passed ${plural(m.passed, "check")}.` : chosen;

@@ -2,6 +2,9 @@ import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { createSubject, signIn } from "./helpers";
 
+// A faked reply can still be on its way when a test ends, and would fail it.
+test.afterEach(({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
+
 test("onboarding sets how Owl answers and opens the sample", async ({ page }) => {
   await page.goto("/signin");
   await page.getByLabel("Email").fill(`welcome-${crypto.randomUUID().slice(0, 8)}@example.com`);

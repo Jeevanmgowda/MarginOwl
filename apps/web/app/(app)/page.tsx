@@ -4,11 +4,12 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { MakeQuiz } from "@/components/make-quiz";
+import { TaskAction, taskReason, taskTitle, useDone } from "@/components/plan-task";
 import { isOpen } from "@/components/mixup-list";
 import { SubjectDialog } from "@/components/subject-dialog";
 import { Button, ErrorNotice, LinkButton, Margin, Skeleton } from "@/components/ui";
 import { daysUntil, greeting, inDays, plural, shortDate } from "@/lib/format";
-import { configQuery, dueQuery, followUp, isPending, meQuery, mixupsQuery, resourcesQuery, subjectsQuery, usageQuery } from "@/lib/queries";
+import { configQuery, dueQuery, followUp, isPending, meQuery, mixupsQuery, planQuery, resourcesQuery, subjectsQuery, usageQuery } from "@/lib/queries";
 import { useSample } from "@/lib/use-sample";
 import { useRouter } from "next/navigation";
 
@@ -21,6 +22,9 @@ export default function Today() {
   const mixups = useQuery(mixupsQuery);
   const config = useQuery(configQuery);
   const usage = useQuery(usageQuery);
+  const plan = useQuery(planQuery);
+  const today = plan.data?.days[0];
+  const done = useDone(today?.day);
   const sample = useSample();
   const [creating, setCreating] = useState(false);
 
@@ -29,13 +33,13 @@ export default function Today() {
     if (isNew) router.replace("/welcome");
   }, [isNew, router]);
 
-  const needed = [subjects, resources, due, me, mixups, config, usage];
+  const needed = [subjects, resources, due, me, mixups, config, usage, plan];
   const failed = needed.find((q) => q.error);
   if (failed) {
     const retry = () => needed.forEach((q) => void q.refetch());
     return <ErrorNotice onRetry={retry}>{failed.error!.message}</ErrorNotice>;
   }
-  if (!subjects.data || !resources.data || !due.data || !me.data || !mixups.data || !config.data || !usage.data || isNew)
+  if (!subjects.data || !resources.data || !due.data || !me.data || !mixups.data || !config.data || !usage.data || !plan.data || isNew)
     return <Skeleton label="Loading your day" />;
 
   const readable = resources.data.filter((r) => r.status === "ready" || r.status === "partial");
@@ -53,7 +57,29 @@ export default function Today() {
 
   // One recommendation, always with its reason. Memory fades on a schedule, so due cards come first.
   let step: { title: string; reason: string; action: React.ReactNode };
-  if (due.data.total) {
+  const task = today?.tasks[0];
+  if (today && task) {
+    step = {
+      title: task.cards && task.cards < due.data.total ? `Review ${task.cards} of ${due.data.total} flashcards` : taskTitle(task),
+      reason: `${taskReason(task, today.day)} It takes about ${plural(task.minutes, "minute")}.`,
+      action: (
+        <>
+          <TaskAction task={task} done={done} />
+          {task.kind === "study" && (
+            <LinkButton href={`/read/${task.topic!.resource_id}?page=${task.topic!.first_page}`} className="mt-3">
+              Open page {task.topic!.first_page}
+            </LinkButton>
+          )}
+        </>
+      ),
+    };
+  } else if (today && today.used >= today.minutes) {
+    step = {
+      title: today.minutes ? "You have used your study time for today" : "Today is a day off",
+      reason: today.minutes ? `You planned ${today.minutes} minutes. You can stop here.` : "Your plan continues on the next study day.",
+      action: <LinkButton href="/plan">Open study plan</LinkButton>,
+    };
+  } else if (due.data.total) {
     step = {
       title: `Review ${plural(due.data.total, "flashcard")}`,
       reason: "These are due now. Reviewing them before anything else keeps them from fading.",
@@ -63,7 +89,7 @@ export default function Today() {
         </LinkButton>
       ),
     };
-  } else if (check && canCheck) {
+  } else if (check && canCheck && !today) {
     step = {
       title: `Check ${check.concept} again`,
       // The wrong idea is not named here, because that would show which answers to avoid.
@@ -125,6 +151,12 @@ export default function Today() {
         <h1 className="font-serif text-3xl leading-tight font-semibold sm:text-4xl">{step.title}</h1>
         <p className="mt-2 max-w-prose text-muted">{step.reason}</p>
         <div className="mt-5">{step.action}</div>
+        <div className="mt-3">{done.notice}</div>
+        {!!subjects.data.length && (
+          <Link href="/plan" className="mt-2 inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4">
+            {today ? "See the whole study plan" : "Make a study plan"}
+          </Link>
+        )}
         {sample.error && <ErrorNotice>{sample.error.message}</ErrorNotice>}
       </Margin>
       {!!opened.length && (

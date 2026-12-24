@@ -124,12 +124,15 @@ export const followUp = (id: string) =>
     api.POST("/api/v1/learning/misconceptions/{misconception_id}/quiz", { params: { path: { misconception_id: id } } }),
   );
 
+/** The server counts days in the student's own time zone. */
+const inMyZone = () => ({ params: { query: { tz: Intl.DateTimeFormat().resolvedOptions().timeZone } } });
+
+export const planQuery = queryOptions({
+  queryKey: ["plan"],
+  queryFn: () => unwrap(api.GET("/api/v1/plan", inMyZone())),
+});
+
 export const progressQuery = queryOptions({
   queryKey: ["progress"],
-  queryFn: () =>
-    unwrap(
-      api.GET("/api/v1/progress", {
-        params: { query: { tz: Intl.DateTimeFormat().resolvedOptions().timeZone } },
-      }),
-    ),
+  queryFn: () => unwrap(api.GET("/api/v1/progress", inMyZone())),
 });

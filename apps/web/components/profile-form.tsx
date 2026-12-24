@@ -59,7 +59,7 @@ export function ProfileForm({ me, action, onSaved }: { me: Me; action: string; o
         <summary className="flex min-h-11 items-center px-3 text-sm font-medium">Study details (optional)</summary>
         <div className="grid gap-4 p-3 pt-1 sm:grid-cols-2">
           <p className="text-sm text-muted sm:col-span-2">
-            Kept for the study planner, which is not available yet. Nothing else uses them.
+            Your study plan uses the minutes. The rest is only kept for later.
           </p>
           <Field label="University">
             <input name="university" maxLength={120} defaultValue={me.university} className="control" />
