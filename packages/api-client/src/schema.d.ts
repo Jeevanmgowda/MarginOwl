@@ -693,6 +693,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/learning/mastery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Mastery
+         * @description Lowest estimate first, then the concepts that do not have one yet.
+         */
+        get: operations["get_mastery"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/learning/concepts/{concept_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Concept */
+        get: operations["get_concept"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -911,6 +948,59 @@ export interface components {
             /** Quote */
             quote: string;
         };
+        /** ConceptDetailOut */
+        ConceptDetailOut: {
+            /** Model */
+            model: string;
+            /** Needed */
+            needed: number;
+            concept: components["schemas"]["ConceptOut"];
+            /** Evidence */
+            evidence: components["schemas"]["EvidenceOut"][];
+        };
+        /**
+         * ConceptOut
+         * @description Counts of real answers. Only the first try at a question counts, because its answer is shown afterwards.
+         */
+        ConceptOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Subject Id
+             * Format: uuid
+             */
+            subject_id: string;
+            /** Name */
+            name: string;
+            /** Answered */
+            answered: number;
+            /** Correct */
+            correct: number;
+            /** Skipped */
+            skipped: number;
+            /** Repeats */
+            repeats: number;
+            /** Delayed Answered */
+            delayed_answered: number;
+            /** Delayed Correct */
+            delayed_correct: number;
+            /** Estimate */
+            estimate: number | null;
+            /** Low */
+            low: number | null;
+            /** High */
+            high: number | null;
+            /**
+             * Delayed From
+             * Format: date-time
+             */
+            delayed_from: string;
+            /** Source Resource Id */
+            source_resource_id: string | null;
+        };
         /** ConversationOut */
         ConversationOut: {
             /** Id */
@@ -1043,6 +1133,33 @@ export interface components {
             /** Cards */
             cards: components["schemas"]["DueCardOut"][];
         };
+        /** EvidenceOut */
+        EvidenceOut: {
+            /**
+             * Quiz Id
+             * Format: uuid
+             */
+            quiz_id: string;
+            /**
+             * Attempt Id
+             * Format: uuid
+             */
+            attempt_id: string;
+            /**
+             * Submitted At
+             * Format: date-time
+             */
+            submitted_at: string;
+            /** Prompt */
+            prompt: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "first" | "delayed" | "repeat" | "skipped";
+            /** Correct */
+            correct: boolean;
+        };
         /** ExplainIn */
         ExplainIn: {
             /** Question */
@@ -1119,6 +1236,15 @@ export interface components {
             bookmarks: number[];
             /** Highlights */
             highlights: components["schemas"]["HighlightOut"][];
+        };
+        /** MasteryOut */
+        MasteryOut: {
+            /** Model */
+            model: string;
+            /** Needed */
+            needed: number;
+            /** Concepts */
+            concepts: components["schemas"]["ConceptOut"][];
         };
         /** MeOut */
         MeOut: {
@@ -1453,6 +1579,8 @@ export interface components {
             correct_option: number;
             /** Concept */
             concept: string;
+            /** Concept Id */
+            concept_id: string | null;
             /** Explanation */
             explanation: string;
             /** Source Page */
@@ -3223,6 +3351,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AttemptOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_mastery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MasteryOut"];
+                };
+            };
+        };
+    };
+    get_concept: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                concept_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConceptDetailOut"];
                 };
             };
             /** @description Validation Error */

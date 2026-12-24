@@ -2016,6 +2016,71 @@
         }
       }
     },
+    "/api/v1/learning/mastery": {
+      "get": {
+        "tags": [
+          "learning"
+        ],
+        "summary": "Get Mastery",
+        "description": "Lowest estimate first, then the concepts that do not have one yet.",
+        "operationId": "get_mastery",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MasteryOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/learning/concepts/{concept_id}": {
+      "get": {
+        "tags": [
+          "learning"
+        ],
+        "summary": "Get Concept",
+        "operationId": "get_concept",
+        "parameters": [
+          {
+            "name": "concept_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Concept Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConceptDetailOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -2541,6 +2606,147 @@
         ],
         "title": "CitationOut"
       },
+      "ConceptDetailOut": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "needed": {
+            "type": "integer",
+            "title": "Needed"
+          },
+          "concept": {
+            "$ref": "#/components/schemas/ConceptOut"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceOut"
+            },
+            "type": "array",
+            "title": "Evidence"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "needed",
+          "concept",
+          "evidence"
+        ],
+        "title": "ConceptDetailOut"
+      },
+      "ConceptOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "subject_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Subject Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "answered": {
+            "type": "integer",
+            "title": "Answered"
+          },
+          "correct": {
+            "type": "integer",
+            "title": "Correct"
+          },
+          "skipped": {
+            "type": "integer",
+            "title": "Skipped"
+          },
+          "repeats": {
+            "type": "integer",
+            "title": "Repeats"
+          },
+          "delayed_answered": {
+            "type": "integer",
+            "title": "Delayed Answered"
+          },
+          "delayed_correct": {
+            "type": "integer",
+            "title": "Delayed Correct"
+          },
+          "estimate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimate"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low"
+          },
+          "high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High"
+          },
+          "delayed_from": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Delayed From"
+          },
+          "source_resource_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Resource Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "subject_id",
+          "name",
+          "answered",
+          "correct",
+          "skipped",
+          "repeats",
+          "delayed_answered",
+          "delayed_correct",
+          "estimate",
+          "low",
+          "high",
+          "delayed_from",
+          "source_resource_id"
+        ],
+        "title": "ConceptOut",
+        "description": "Counts of real answers. Only the first try at a question counts, because its answer is shown afterwards."
+      },
       "ConversationOut": {
         "properties": {
           "id": {
@@ -2858,6 +3064,53 @@
         ],
         "title": "DueOut"
       },
+      "EvidenceOut": {
+        "properties": {
+          "quiz_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Quiz Id"
+          },
+          "attempt_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Attempt Id"
+          },
+          "submitted_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Submitted At"
+          },
+          "prompt": {
+            "type": "string",
+            "title": "Prompt"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "first",
+              "delayed",
+              "repeat",
+              "skipped"
+            ],
+            "title": "Kind"
+          },
+          "correct": {
+            "type": "boolean",
+            "title": "Correct"
+          }
+        },
+        "type": "object",
+        "required": [
+          "quiz_id",
+          "attempt_id",
+          "submitted_at",
+          "prompt",
+          "kind",
+          "correct"
+        ],
+        "title": "EvidenceOut"
+      },
       "ExplainIn": {
         "properties": {
           "question": {
@@ -3045,6 +3298,32 @@
           "highlights"
         ],
         "title": "MarksOut"
+      },
+      "MasteryOut": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "needed": {
+            "type": "integer",
+            "title": "Needed"
+          },
+          "concepts": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptOut"
+            },
+            "type": "array",
+            "title": "Concepts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "needed",
+          "concepts"
+        ],
+        "title": "MasteryOut"
       },
       "MeOut": {
         "properties": {
@@ -3762,6 +4041,18 @@
             "type": "string",
             "title": "Concept"
           },
+          "concept_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concept Id"
+          },
           "explanation": {
             "type": "string",
             "title": "Explanation"
@@ -3784,6 +4075,7 @@
           "correct",
           "correct_option",
           "concept",
+          "concept_id",
           "explanation",
           "source_page",
           "source_quote"
