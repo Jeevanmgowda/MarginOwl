@@ -641,6 +641,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/learning/misconceptions/{misconception_id}/quiz": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Follow Up
+         * @description New questions from the same page, each with one option that holds the wrong idea.
+         */
+        post: operations["make_follow_up"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/quizzes/{quiz_id}": {
         parameters: {
             query?: never;
@@ -723,6 +743,41 @@ export interface paths {
         /** Get Concept */
         get: operations["get_concept"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/learning/misconceptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Misconceptions */
+        get: operations["list_misconceptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/learning/misconceptions/{misconception_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Misconception */
+        get: operations["get_misconception"];
+        /** Set Dismissed */
+        put: operations["set_dismissed"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1081,6 +1136,11 @@ export interface components {
              */
             email: string;
         };
+        /** DismissIn */
+        DismissIn: {
+            /** Dismissed */
+            dismissed: boolean;
+        };
         /** DueCardOut */
         DueCardOut: {
             /**
@@ -1324,6 +1384,54 @@ export interface components {
              * @default []
              */
             citations: components["schemas"]["CitationOut"][];
+        };
+        /** MisconceptionDetailOut */
+        MisconceptionDetailOut: {
+            misconception: components["schemas"]["MisconceptionOut"];
+            /** Evidence */
+            evidence: components["schemas"]["SightingOut"][];
+        };
+        /** MisconceptionOut */
+        MisconceptionOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Concept Id
+             * Format: uuid
+             */
+            concept_id: string;
+            /**
+             * Subject Id
+             * Format: uuid
+             */
+            subject_id: string;
+            /** Concept */
+            concept: string;
+            /** Belief */
+            belief: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "suspected" | "confirmed" | "practicing" | "verified" | "dismissed";
+            /** Chosen */
+            chosen: number;
+            /** Passed */
+            passed: number;
+            /** Passed Delayed */
+            passed_delayed: boolean;
+            /** Checks */
+            checks: number;
+            /**
+             * Delayed From
+             * Format: date-time
+             */
+            delayed_from: string;
+            /** Source Resource Id */
+            source_resource_id: string | null;
         };
         /** NewPassword */
         NewPassword: {
@@ -1587,6 +1695,13 @@ export interface components {
             source_page: number;
             /** Source Quote */
             source_quote: string;
+            /**
+             * Belief
+             * @default
+             */
+            belief: string;
+            /** Misconception Id */
+            misconception_id?: string | null;
         };
         /** ReviewIn */
         ReviewIn: {
@@ -1644,6 +1759,39 @@ export interface components {
             total_pages: number;
             /** Hits */
             hits: components["schemas"]["SearchHit"][];
+        };
+        /** SightingOut */
+        SightingOut: {
+            /**
+             * Attempt Id
+             * Format: uuid
+             */
+            attempt_id: string;
+            /**
+             * Quiz Id
+             * Format: uuid
+             */
+            quiz_id: string;
+            /**
+             * Submitted At
+             * Format: date-time
+             */
+            submitted_at: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "first" | "delayed" | "repeat" | "skipped";
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "chosen" | "right" | "other" | "skipped";
+            /** Source Resource Id */
+            source_resource_id: string | null;
+            /** Source Title */
+            source_title: string;
+            result: components["schemas"]["ResultOut"];
         };
         /** SignUpOut */
         SignUpOut: {
@@ -3238,6 +3386,37 @@ export interface operations {
             };
         };
     };
+    make_follow_up: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                misconception_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuizMadeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_quiz: {
         parameters: {
             query?: never;
@@ -3402,6 +3581,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConceptDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_misconceptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MisconceptionOut"][];
+                };
+            };
+        };
+    };
+    get_misconception: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                misconception_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MisconceptionDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_dismissed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                misconception_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DismissIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MisconceptionOut"];
                 };
             };
             /** @description Validation Error */

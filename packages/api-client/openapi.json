@@ -1843,6 +1843,50 @@
         }
       }
     },
+    "/api/v1/learning/misconceptions/{misconception_id}/quiz": {
+      "post": {
+        "tags": [
+          "quizzes"
+        ],
+        "summary": "Make Follow Up",
+        "description": "New questions from the same page, each with one option that holds the wrong idea.",
+        "operationId": "make_follow_up",
+        "parameters": [
+          {
+            "name": "misconception_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Misconception Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizMadeOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/quizzes/{quiz_id}": {
       "get": {
         "tags": [
@@ -2064,6 +2108,125 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ConceptDetailOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/learning/misconceptions": {
+      "get": {
+        "tags": [
+          "learning"
+        ],
+        "summary": "List Misconceptions",
+        "operationId": "list_misconceptions",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MisconceptionOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Misconceptions"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/learning/misconceptions/{misconception_id}": {
+      "get": {
+        "tags": [
+          "learning"
+        ],
+        "summary": "Get Misconception",
+        "operationId": "get_misconception",
+        "parameters": [
+          {
+            "name": "misconception_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Misconception Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MisconceptionDetailOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "learning"
+        ],
+        "summary": "Set Dismissed",
+        "operationId": "set_dismissed",
+        "parameters": [
+          {
+            "name": "misconception_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Misconception Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DismissIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MisconceptionOut"
                 }
               }
             }
@@ -2914,6 +3077,19 @@
         ],
         "title": "DevSignIn"
       },
+      "DismissIn": {
+        "properties": {
+          "dismissed": {
+            "type": "boolean",
+            "title": "Dismissed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dismissed"
+        ],
+        "title": "DismissIn"
+      },
       "DueCardOut": {
         "properties": {
           "id": {
@@ -3488,6 +3664,113 @@
           "missing_terms"
         ],
         "title": "MessageOut"
+      },
+      "MisconceptionDetailOut": {
+        "properties": {
+          "misconception": {
+            "$ref": "#/components/schemas/MisconceptionOut"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/SightingOut"
+            },
+            "type": "array",
+            "title": "Evidence"
+          }
+        },
+        "type": "object",
+        "required": [
+          "misconception",
+          "evidence"
+        ],
+        "title": "MisconceptionDetailOut"
+      },
+      "MisconceptionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "concept_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Concept Id"
+          },
+          "subject_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Subject Id"
+          },
+          "concept": {
+            "type": "string",
+            "title": "Concept"
+          },
+          "belief": {
+            "type": "string",
+            "title": "Belief"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "suspected",
+              "confirmed",
+              "practicing",
+              "verified",
+              "dismissed"
+            ],
+            "title": "Status"
+          },
+          "chosen": {
+            "type": "integer",
+            "title": "Chosen"
+          },
+          "passed": {
+            "type": "integer",
+            "title": "Passed"
+          },
+          "passed_delayed": {
+            "type": "boolean",
+            "title": "Passed Delayed"
+          },
+          "checks": {
+            "type": "integer",
+            "title": "Checks"
+          },
+          "delayed_from": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Delayed From"
+          },
+          "source_resource_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Resource Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "concept_id",
+          "subject_id",
+          "concept",
+          "belief",
+          "status",
+          "chosen",
+          "passed",
+          "passed_delayed",
+          "checks",
+          "delayed_from",
+          "source_resource_id"
+        ],
+        "title": "MisconceptionOut"
       },
       "NewPassword": {
         "properties": {
@@ -4064,6 +4347,23 @@
           "source_quote": {
             "type": "string",
             "title": "Source Quote"
+          },
+          "belief": {
+            "type": "string",
+            "title": "Belief",
+            "default": ""
+          },
+          "misconception_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Misconception Id"
           }
         },
         "type": "object",
@@ -4206,6 +4506,76 @@
           "hits"
         ],
         "title": "SearchOut"
+      },
+      "SightingOut": {
+        "properties": {
+          "attempt_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Attempt Id"
+          },
+          "quiz_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Quiz Id"
+          },
+          "submitted_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Submitted At"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "first",
+              "delayed",
+              "repeat",
+              "skipped"
+            ],
+            "title": "Kind"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "chosen",
+              "right",
+              "other",
+              "skipped"
+            ],
+            "title": "Outcome"
+          },
+          "source_resource_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Resource Id"
+          },
+          "source_title": {
+            "type": "string",
+            "title": "Source Title"
+          },
+          "result": {
+            "$ref": "#/components/schemas/ResultOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "attempt_id",
+          "quiz_id",
+          "submitted_at",
+          "kind",
+          "outcome",
+          "source_resource_id",
+          "source_title",
+          "result"
+        ],
+        "title": "SightingOut"
       },
       "SignUpOut": {
         "properties": {
