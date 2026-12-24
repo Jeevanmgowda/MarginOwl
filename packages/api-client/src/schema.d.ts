@@ -785,6 +785,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Plan */
+        get: operations["get_plan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plan/topics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change Topic */
+        put: operations["change_topic"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plan/days/{day}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Day
+         * @description Another number of minutes for one day, such as 0 for a day off. Empty means the usual minutes.
+         */
+        put: operations["change_day"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -1290,6 +1344,20 @@ export interface components {
             /** Quote */
             quote: string;
         };
+        /** LeftOutOut */
+        LeftOutOut: {
+            topic: components["schemas"]["PlanTopicOut"];
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "no_room" | "quiz_limit" | "moved_past_exam" | "later" | "exam_passed" | "skipped";
+            /**
+             * Minutes
+             * @default 0
+             */
+            minutes: number;
+        };
         /** MarksOut */
         MarksOut: {
             /** Bookmarks */
@@ -1437,6 +1505,134 @@ export interface components {
         NewPassword: {
             /** Password */
             password: string;
+        };
+        /** PlanDayIn */
+        PlanDayIn: {
+            /** Minutes */
+            minutes: number | null;
+        };
+        /** PlanDayOut */
+        PlanDayOut: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Minutes */
+            minutes: number;
+            /** Used */
+            used: number;
+            /** Tasks */
+            tasks: components["schemas"]["PlanTaskOut"][];
+        };
+        /** PlanOut */
+        PlanOut: {
+            /** Minutes */
+            minutes: number | null;
+            /** Shortest */
+            shortest: number;
+            /** Days */
+            days: components["schemas"]["PlanDayOut"][];
+            /** Left Out */
+            left_out: components["schemas"]["LeftOutOut"][];
+        };
+        /** PlanTaskOut */
+        PlanTaskOut: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "review" | "check" | "test" | "study" | "read";
+            /** Minutes */
+            minutes: number;
+            /**
+             * Cards
+             * @default 0
+             */
+            cards: number;
+            /**
+             * Questions
+             * @default 0
+             */
+            questions: number;
+            topic?: components["schemas"]["PlanTopicOut"] | null;
+            /** Misconception Id */
+            misconception_id?: string | null;
+            /** Quiz Id */
+            quiz_id?: string | null;
+        };
+        /**
+         * PlanTopicIn
+         * @description Everything the student decided about a topic. It replaces what was stored.
+         */
+        PlanTopicIn: {
+            /**
+             * Resource Id
+             * Format: uuid
+             */
+            resource_id: string;
+            /** Chapter */
+            chapter: string;
+            /**
+             * Importance
+             * @default normal
+             * @enum {string}
+             */
+            importance: "skip" | "low" | "normal" | "high";
+            /** Moved To */
+            moved_to?: string | null;
+            /** Done On */
+            done_on?: string | null;
+        };
+        /**
+         * PlanTopicOut
+         * @description A chapter of a document, or a whole document that has no chapters, and what is known about it.
+         */
+        PlanTopicOut: {
+            /**
+             * Resource Id
+             * Format: uuid
+             */
+            resource_id: string;
+            /** Resource Title */
+            resource_title: string;
+            /**
+             * Subject Id
+             * Format: uuid
+             */
+            subject_id: string;
+            /** Subject */
+            subject: string;
+            /** Exam Date */
+            exam_date: string | null;
+            /** Chapter */
+            chapter: string;
+            /** First Page */
+            first_page: number;
+            /** Last Page */
+            last_page: number;
+            /**
+             * Answered
+             * @default 0
+             */
+            answered: number;
+            /**
+             * Correct
+             * @default 0
+             */
+            correct: number;
+            /** Last Answered On */
+            last_answered_on?: string | null;
+            /**
+             * Importance
+             * @default normal
+             * @enum {string}
+             */
+            importance: "skip" | "low" | "normal" | "high";
+            /** Moved To */
+            moved_to?: string | null;
+            /** Done On */
+            done_on?: string | null;
         };
         /** PositionIn */
         PositionIn: {
@@ -3668,6 +3864,101 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MisconceptionOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_plan: {
+        parameters: {
+            query?: {
+                tz?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_topic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanTopicIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_day: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                day: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanDayIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -2244,6 +2244,131 @@
         }
       }
     },
+    "/api/v1/plan": {
+      "get": {
+        "tags": [
+          "plan"
+        ],
+        "summary": "Get Plan",
+        "operationId": "get_plan",
+        "parameters": [
+          {
+            "name": "tz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "default": "UTC",
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plan/topics": {
+      "put": {
+        "tags": [
+          "plan"
+        ],
+        "summary": "Change Topic",
+        "operationId": "change_topic",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanTopicIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/plan/days/{day}": {
+      "put": {
+        "tags": [
+          "plan"
+        ],
+        "summary": "Change Day",
+        "description": "Another number of minutes for one day, such as 0 for a day off. Empty means the usual minutes.",
+        "operationId": "change_day",
+        "parameters": [
+          {
+            "name": "day",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Day"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanDayIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -3451,6 +3576,36 @@
         ],
         "title": "HighlightOut"
       },
+      "LeftOutOut": {
+        "properties": {
+          "topic": {
+            "$ref": "#/components/schemas/PlanTopicOut"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "no_room",
+              "quiz_limit",
+              "moved_past_exam",
+              "later",
+              "exam_passed",
+              "skipped"
+            ],
+            "title": "Reason"
+          },
+          "minutes": {
+            "type": "integer",
+            "title": "Minutes",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "topic",
+          "reason"
+        ],
+        "title": "LeftOutOut"
+      },
       "MarksOut": {
         "properties": {
           "bookmarks": {
@@ -3786,6 +3941,342 @@
           "password"
         ],
         "title": "NewPassword"
+      },
+      "PlanDayIn": {
+        "properties": {
+          "minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1440.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "minutes"
+        ],
+        "title": "PlanDayIn"
+      },
+      "PlanDayOut": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "minutes": {
+            "type": "integer",
+            "title": "Minutes"
+          },
+          "used": {
+            "type": "integer",
+            "title": "Used"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/PlanTaskOut"
+            },
+            "type": "array",
+            "title": "Tasks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "minutes",
+          "used",
+          "tasks"
+        ],
+        "title": "PlanDayOut"
+      },
+      "PlanOut": {
+        "properties": {
+          "minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minutes"
+          },
+          "shortest": {
+            "type": "integer",
+            "title": "Shortest"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/PlanDayOut"
+            },
+            "type": "array",
+            "title": "Days"
+          },
+          "left_out": {
+            "items": {
+              "$ref": "#/components/schemas/LeftOutOut"
+            },
+            "type": "array",
+            "title": "Left Out"
+          }
+        },
+        "type": "object",
+        "required": [
+          "minutes",
+          "shortest",
+          "days",
+          "left_out"
+        ],
+        "title": "PlanOut"
+      },
+      "PlanTaskOut": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "review",
+              "check",
+              "test",
+              "study",
+              "read"
+            ],
+            "title": "Kind"
+          },
+          "minutes": {
+            "type": "integer",
+            "title": "Minutes"
+          },
+          "cards": {
+            "type": "integer",
+            "title": "Cards",
+            "default": 0
+          },
+          "questions": {
+            "type": "integer",
+            "title": "Questions",
+            "default": 0
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanTopicOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "misconception_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Misconception Id"
+          },
+          "quiz_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quiz Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "minutes"
+        ],
+        "title": "PlanTaskOut"
+      },
+      "PlanTopicIn": {
+        "properties": {
+          "resource_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Resource Id"
+          },
+          "chapter": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Chapter"
+          },
+          "importance": {
+            "type": "string",
+            "enum": [
+              "skip",
+              "low",
+              "normal",
+              "high"
+            ],
+            "title": "Importance",
+            "default": "normal"
+          },
+          "moved_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moved To"
+          },
+          "done_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done On"
+          }
+        },
+        "type": "object",
+        "required": [
+          "resource_id",
+          "chapter"
+        ],
+        "title": "PlanTopicIn",
+        "description": "Everything the student decided about a topic. It replaces what was stored."
+      },
+      "PlanTopicOut": {
+        "properties": {
+          "resource_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Resource Id"
+          },
+          "resource_title": {
+            "type": "string",
+            "title": "Resource Title"
+          },
+          "subject_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Subject Id"
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "exam_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exam Date"
+          },
+          "chapter": {
+            "type": "string",
+            "title": "Chapter"
+          },
+          "first_page": {
+            "type": "integer",
+            "title": "First Page"
+          },
+          "last_page": {
+            "type": "integer",
+            "title": "Last Page"
+          },
+          "answered": {
+            "type": "integer",
+            "title": "Answered",
+            "default": 0
+          },
+          "correct": {
+            "type": "integer",
+            "title": "Correct",
+            "default": 0
+          },
+          "last_answered_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Answered On"
+          },
+          "importance": {
+            "type": "string",
+            "enum": [
+              "skip",
+              "low",
+              "normal",
+              "high"
+            ],
+            "title": "Importance",
+            "default": "normal"
+          },
+          "moved_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moved To"
+          },
+          "done_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Done On"
+          }
+        },
+        "type": "object",
+        "required": [
+          "resource_id",
+          "resource_title",
+          "subject_id",
+          "subject",
+          "exam_date",
+          "chapter",
+          "first_page",
+          "last_page"
+        ],
+        "title": "PlanTopicOut",
+        "description": "A chapter of a document, or a whole document that has no chapters, and what is known about it."
       },
       "PositionIn": {
         "properties": {
