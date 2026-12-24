@@ -40,7 +40,7 @@ def fill(client, book):
             )
         )
         db.commit()
-    submit(client, add_quiz(client, book), {0: 1})
+    submit(client, add_quiz(client, book, ideas=[{0: "A wrong idea"}]), {0: 1})
     card = client.post("cards", json={"subject_id": book["subject_id"], "front": "Q", "back": "ಉತ್ತರ"}).json()
     client.post("reviews", json={"operation_id": str(uuid.uuid4()), "card_id": card["id"], "rating": 3})
 

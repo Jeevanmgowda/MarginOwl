@@ -312,7 +312,8 @@ def _result(db: Db, attempt: QuizAttempt) -> s.AttemptOut:
         found = find(db, attempt.user_id)
         for r in results:
             if r.choice is not None and (held := found.get(chosen.get((r.id, r.choice), uuid.UUID(int=0)))):
-                r.belief, r.misconception_id = held.row.belief, held.row.id
+                if held.status != "dismissed":
+                    r.belief, r.misconception_id = held.row.belief, held.row.id
     return s.AttemptOut(
         id=attempt.id,
         quiz_id=quiz.id,

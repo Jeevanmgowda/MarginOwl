@@ -9,7 +9,10 @@ from tests.test_tutor import explain, fake_ai
 
 
 def add_quiz(client, book, title="Deadlocks", concepts=("SECRET concept", "SECRET concept"), ideas=()):
-    """One question for each concept, all with option 1 correct. `ideas` has the wrong ideas by option, per question. Written directly, so no AI provider is needed."""
+    """One question for each concept, all with option 1 correct.
+
+    `ideas` has the wrong ideas by option, per question. Written directly, so no AI provider is needed.
+    """
     user_id = uuid.UUID(client.get("me").json()["id"])
     with SessionLocal() as db:
         quiz = Quiz(
