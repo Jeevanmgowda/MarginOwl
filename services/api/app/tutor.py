@@ -229,6 +229,7 @@ def explain(body: ExplainIn, user: User, db: Db) -> StreamingResponse:
     db.commit()
     conversation_id = conversation.id
     system, messages = build_prompt(body, evidence, history)
+    db.close()  # release the connection before the slow AI stream runs
 
     def events() -> Iterator[str]:
         yield sse(

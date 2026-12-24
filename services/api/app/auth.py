@@ -11,7 +11,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.db import get_db
+from app.db import MAX_SESSIONS, get_db
 from app.models import Profile
 
 log = logging.getLogger(__name__)
@@ -123,7 +123,10 @@ def clear_session(response: Response) -> None:
     response.delete_cookie(REFRESH_COOKIE, path=REFRESH_PATH)
 
 
-def current_user(request: Request, db: Annotated[Session, Depends(get_db)]) -> Profile:
+Db = Annotated[Session, Depends(get_db, scope="function", max_concurrency=MAX_SESSIONS)]
+
+
+def current_user(request: Request, db: Db) -> Profile:
     token = request.cookies.get(ACCESS_COOKIE)
     if not token:
         raise HTTPException(401, "Sign in to continue.")
@@ -139,4 +142,3 @@ def current_user(request: Request, db: Annotated[Session, Depends(get_db)]) -> P
 
 
 User = Annotated[Profile, Depends(current_user)]
-Db = Annotated[Session, Depends(get_db)]
