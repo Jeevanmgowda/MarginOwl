@@ -30,4 +30,7 @@ export function greeting(name: string, hour = new Date().getHours()): string {
   return `Good ${hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}, ${name}.`;
 }
 
+export const dateTime = (time: string) =>
+  new Date(time).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+
 export const percent = (share: number) => `${Math.round(share * 100)}%`;

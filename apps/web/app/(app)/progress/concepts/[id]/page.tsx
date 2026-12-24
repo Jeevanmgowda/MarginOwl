@@ -1,14 +1,15 @@
 "use client";
 
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useParams } from "next/navigation";
+import { MakeQuiz } from "@/components/make-quiz";
 import { Markdown } from "@/components/markdown";
-import { Button, ErrorNotice, Margin, Skeleton } from "@/components/ui";
+import { MixupList } from "@/components/mixup-list";
+import { ErrorNotice, Margin, Skeleton } from "@/components/ui";
 import { api, unwrap } from "@/lib/api";
-import { percent, plural } from "@/lib/format";
-import { conceptQuery, configQuery, usageQuery } from "@/lib/queries";
+import { dateTime, percent, plural } from "@/lib/format";
+import { conceptQuery, mixupsQuery } from "@/lib/queries";
 
 const KINDS = {
   first: "First try",
@@ -16,37 +17,16 @@ const KINDS = {
   repeat: "Seen before, not counted",
   skipped: "Left blank, not counted",
 };
-const when = (time: string) => new Date(time).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 export default function ConceptPage() {
   const { id } = useParams<{ id: string }>();
-  const router = useRouter();
   const { data, error, refetch } = useQuery(conceptQuery(id));
-  const { data: config } = useQuery(configQuery);
-  const { data: usage } = useQuery(usageQuery);
-  const [notice, setNotice] = useState("");
-  const practise = useMutation({
-    mutationFn: () =>
-      unwrap(
-        api.POST("/api/v1/quizzes", {
-          body: { resource_id: data!.concept.source_resource_id!, scope: "topic", topic: data!.concept.name, count: 5 },
-        }),
-      ),
-    onMutate: () => setNotice(""),
-    onSuccess: ({ covered, quiz }) => {
-      if (quiz) router.push(`/quizzes/${quiz.id}`);
-      else
-        setNotice(
-          covered
-            ? "No new questions came out of this document. You can still take an earlier quiz again."
-            : "The search found no text for this name. On the Quizzes page you can choose a chapter or page instead.",
-        );
-    },
-  });
+  const { data: mixups } = useQuery(mixupsQuery);
 
   if (error) return <ErrorNotice onRetry={() => void refetch()}>{error.message}</ErrorNotice>;
   if (!data) return <Skeleton label="Loading concept" />;
   const { concept: c, needed, evidence } = data;
+  const related = mixups?.filter((m) => m.concept_id === c.id) ?? [];
   const waiting = new Date(c.delayed_from) > new Date();
 
   return (
@@ -96,37 +76,32 @@ export default function ConceptPage() {
         </p>
         <p className="mt-1 max-w-prose text-sm text-muted">
           {waiting
-            ? `You saw this recently. New questions count as a later check from ${when(c.delayed_from)}.`
+            ? `You saw this recently. New questions count as a later check from ${dateTime(c.delayed_from)}.`
             : "It has been more than a day, so new questions count as a later check now."}
         </p>
-        {c.source_resource_id && config && config.ai !== "none" && (
-          <div className="mt-4 flex flex-wrap items-center gap-3">
-            <Button variant="primary" busy={practise.isPending} onClick={() => practise.mutate()}>
-              {practise.isPending ? "Writing questions" : "Make a quiz on this"}
-            </Button>
-            {usage && (
-              <span className="text-sm text-muted tabular-nums">
-                {practise.isPending
-                  ? "This can take a minute or two."
-                  : `${Math.max(0, usage.ai_quizzes_limit - usage.ai_quizzes_today)} of ${usage.ai_quizzes_limit} left today`}
-              </span>
-            )}
+        {c.source_resource_id && (
+          <div className="mt-4">
+            <MakeQuiz
+              request={() =>
+                unwrap(
+                  api.POST("/api/v1/quizzes", {
+                    body: { resource_id: c.source_resource_id!, scope: "topic", topic: c.name, count: 5 },
+                  }),
+                )
+              }
+              label="Make a quiz on this"
+              notCovered="The search found no text for this name. On the Quizzes page you can choose a chapter or page instead."
+            />
           </div>
         )}
-        {c.source_resource_id && config?.ai === "demo" && (
-          <p className="mt-3 text-sm text-muted">
-            Demo mode: these questions only hide words from your document. No AI model is used.
-          </p>
-        )}
-        {practise.error && (
-          <div className="mt-3">
-            <ErrorNotice>{practise.error.message}</ErrorNotice>
-          </div>
-        )}
-        <p role="status" className="mt-2 text-sm font-medium">
-          {notice}
-        </p>
       </Margin>
+
+      {!!related.length && (
+        <Margin note="Mix-ups">
+          <h2 className="font-semibold">Ideas worth checking</h2>
+          <MixupList mixups={related} />
+        </Margin>
+      )}
 
       <Margin note={plural(evidence.length, "answer")}>
         <h2 className="font-semibold">Where this comes from</h2>
@@ -144,7 +119,7 @@ export default function ConceptPage() {
                 href={`/quizzes/${e.quiz_id}?attempt=${e.attempt_id}`}
                 className="mt-1 inline-block py-1 text-sm text-primary underline underline-offset-4"
               >
-                Result from {when(e.submitted_at)}
+                Result from {dateTime(e.submitted_at)}
               </Link>
             </li>
           ))}

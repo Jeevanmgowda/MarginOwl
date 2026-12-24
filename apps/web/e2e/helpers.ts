@@ -24,3 +24,27 @@ export async function uploadPdf(page: Page) {
   await expect(link).toBeVisible({ timeout: 30_000 });
   return link;
 }
+
+/** Makes a quiz from page 85 and opens it. */
+export async function quizFromDeadlockPage(page: Page) {
+  const [book] = await (await page.request.get("/api/v1/resources")).json();
+  const made = await page.request.post("/api/v1/quizzes", {
+    data: { resource_id: book.id, scope: "page", page_number: 85 },
+  });
+  await page.goto(`/quizzes/${(await made.json()).quiz.id}`);
+}
+
+/** Answers every question. The demo provider hides one word, so the right option is the one missing from the question.
+ * In a first quiz the longest other word holds the wrong idea. In a follow-up it is the only other option. */
+export async function answerQuiz(page: Page, pick: "right" | "mix-up") {
+  await expect(page.getByRole("radiogroup").first()).toBeVisible();
+  for (const group of await page.getByRole("radiogroup").all()) {
+    const question = await group.locator("xpath=..").locator('[id^="q-"]').innerText();
+    const words = await group.getByRole("radio").evaluateAll((all) => all.map((x) => x.getAttribute("aria-label")!));
+    const wrong = words.filter((w) => question.includes(w)).sort((a, b) => b.length - a.length || (a < b ? -1 : 1));
+    const word = pick === "right" ? words.find((w) => !question.includes(w))! : wrong[0]!;
+    await group.getByRole("radio", { name: word, exact: true }).check();
+  }
+  await page.getByRole("button", { name: "Check my answers" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /correct$/ })).toBeVisible();
+}

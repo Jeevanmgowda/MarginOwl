@@ -104,6 +104,26 @@ export const conceptQuery = (id: string) =>
     queryFn: () => unwrap(api.GET("/api/v1/learning/concepts/{concept_id}", { params: { path: { concept_id: id } } })),
   });
 
+export const mixupsQuery = queryOptions({
+  queryKey: ["mixups"],
+  queryFn: () => unwrap(api.GET("/api/v1/learning/misconceptions")),
+});
+
+export const mixupQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["mixups", id],
+    queryFn: () =>
+      unwrap(
+        api.GET("/api/v1/learning/misconceptions/{misconception_id}", { params: { path: { misconception_id: id } } }),
+      ),
+  });
+
+/** Writes a short quiz that checks one mix-up. */
+export const followUp = (id: string) =>
+  unwrap(
+    api.POST("/api/v1/learning/misconceptions/{misconception_id}/quiz", { params: { path: { misconception_id: id } } }),
+  );
+
 export const progressQuery = queryOptions({
   queryKey: ["progress"],
   queryFn: () =>

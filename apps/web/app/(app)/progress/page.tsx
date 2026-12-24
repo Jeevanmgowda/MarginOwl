@@ -2,21 +2,23 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { ConceptList } from "@/components/concept-list";
+import { MixupList } from "@/components/mixup-list";
 import { ErrorNotice, LinkButton, Margin, Skeleton } from "@/components/ui";
 import { plural, shortDate } from "@/lib/format";
-import { masteryQuery, progressQuery } from "@/lib/queries";
+import { masteryQuery, mixupsQuery, progressQuery } from "@/lib/queries";
 
 const ENOUGH_RECALLS = 10;
 
 export default function Progress() {
   const { data, error, refetch } = useQuery(progressQuery);
   const mastery = useQuery(masteryQuery);
-  const failed = error ?? mastery.error;
+  const mixups = useQuery(mixupsQuery);
+  const failed = error ?? mastery.error ?? mixups.error;
   if (failed) {
-    const retry = () => void Promise.all([refetch(), mastery.refetch()]);
+    const retry = () => void Promise.all([refetch(), mastery.refetch(), mixups.refetch()]);
     return <ErrorNotice onRetry={retry}>{failed.message}</ErrorNotice>;
   }
-  if (!data || !mastery.data) return <Skeleton label="Loading progress" />;
+  if (!data || !mastery.data || !mixups.data) return <Skeleton label="Loading progress" />;
   const most = Math.max(1, ...data.reviews_by_day.map((d) => d.reviews));
   const recent = data.reviews_by_day.reduce((sum, d) => sum + d.reviews, 0);
   return (
@@ -30,6 +32,13 @@ export default function Progress() {
         <h2 className="font-semibold">What your quiz answers show</h2>
         <ConceptList mastery={mastery.data} subjects={data.subjects} />
       </Margin>
+
+      {!!mixups.data.length && (
+        <Margin note="Mix-ups">
+          <h2 className="font-semibold">Ideas worth checking</h2>
+          <MixupList mixups={mixups.data} />
+        </Margin>
+      )}
 
       <Margin note="14 days">
         <h2 className="font-semibold">{plural(recent, "review")} in the last two weeks</h2>

@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
-import { createSubject, signIn, uploadPdf } from "./helpers";
+import { answerQuiz, quizFromDeadlockPage, createSubject, signIn, uploadPdf } from "./helpers";
 
 async function ask(page: Page, question: string) {
   await page.getByLabel("Your question").fill(question);
@@ -364,7 +364,7 @@ for (const theme of ["light", "dark"] as const) {
       await audit("results");
       // An estimate with later checks needs a day to pass, so one is written into the replies here.
       const checked = { answered: 9, correct: 6, delayed_answered: 4, delayed_correct: 3, estimate: 0.636, low: 0.45, high: 0.81, delayed_from: "2026-01-02T00:00:00Z" };
-      await page.route(/\/api\/v1\/learning\//, async (route) => {
+      await page.route(/\/api\/v1\/learning\/(mastery|concepts)/, async (route) => {
         const response = await route.fetch();
         const body = await response.json();
         Object.assign(body.concept ?? body.concepts[0], checked);
@@ -380,6 +380,38 @@ for (const theme of ["light", "dark"] as const) {
       await page.goto("/quizzes");
       await expect(page.getByRole("link", { name: /^Last result/ })).toBeVisible();
       await audit("quizzes");
+      expect(errors).toEqual([]);
+    });
+
+    test("mix-ups", async ({ page }, info) => {
+      const { audit, errors } = await auditor(page, info, theme);
+      await signIn(page, "sweep");
+      await createSubject(page, "Operating Systems and Computer Architecture");
+      await uploadPdf(page);
+      await quizFromDeadlockPage(page);
+      await answerQuiz(page, "mix-up");
+      await audit("mixup-result");
+      // Real ideas are longer than the demo's. The later date shows the state in which a check is due.
+      const due = {
+        belief: "A system in an unsafe state is already deadlocked, so every process in it has stopped and must be ended",
+        delayed_from: "2026-01-02T00:00:00Z",
+      };
+      await page.route(/\/api\/v1\/learning\/misconceptions/, async (route) => {
+        const response = await route.fetch();
+        const body = await response.json();
+        Object.assign(body.misconception ?? body[0], due);
+        await route.fulfill({ response, json: body });
+      });
+      await page.goto("/");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Check Chapter 7 Deadlocks again");
+      await audit("mixup-today");
+      await page.goto("/progress");
+      await page.getByRole("heading", { name: "Ideas worth checking" }).scrollIntoViewIfNeeded();
+      await audit("mixup-list");
+      await page.locator('main a[href^="/progress/mixups/"]').click();
+      await page.getByText("Show them.").click();
+      await expect(page.getByRole("article")).toBeVisible();
+      await audit("mixup");
       expect(errors).toEqual([]);
     });
   });

@@ -4,9 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { CardDialog, type CardDraft } from "@/components/card-dialog";
 import { Markdown } from "@/components/markdown";
-import { SourceLink } from "@/components/source-link";
+import { QuestionResult } from "@/components/question-result";
 import { Button, Dialog, ErrorNotice, LinkButton, Skeleton } from "@/components/ui";
 import { api, unwrap } from "@/lib/api";
 import { plural } from "@/lib/format";
@@ -117,9 +116,6 @@ function TakeQuiz({ id }: { id: string }) {
 
 function Results({ id }: { id: string }) {
   const attempt = useQuery(attemptQuery(id));
-  const [draft, setDraft] = useState<CardDraft | null>(null);
-  const [making, setMaking] = useState("");
-  const [saved, setSaved] = useState<string[]>([]);
   const heading = useRef<HTMLHeadingElement>(null);
   const loaded = !!attempt.data;
   useEffect(() => {
@@ -180,69 +176,16 @@ function Results({ id }: { id: string }) {
       <ol className="mt-2 divide-y divide-border">
         {results.map((r, i) => (
           <li key={r.id} className="py-6">
-            <article aria-label={`Question ${i + 1}`} className="border-l-2 border-rule pl-4">
-              <p className="mb-2 text-sm text-muted">
-                <strong className="font-semibold text-text">
-                  {r.correct ? "Correct" : r.choice === null ? "Not answered" : "Wrong"}
-                </strong>
-                {r.concept && ` · ${r.concept}`}
-              </p>
-              <Markdown>{r.prompt}</Markdown>
-              {!r.correct && r.choice !== null && (
-                <div className="mt-3">
-                  <p className="text-sm text-muted">You chose</p>
-                  <Markdown>{r.options[r.choice] ?? ""}</Markdown>
-                </div>
-              )}
-              <div className="mt-3">
-                <p className="text-sm text-muted">Correct answer</p>
-                <Markdown>{r.options[r.correct_option] ?? ""}</Markdown>
-              </div>
-              {r.explanation && (
-                <div className="mt-3">
-                  <p className="text-sm text-muted">Why</p>
-                  <Markdown>{r.explanation}</Markdown>
-                </div>
-              )}
-              <SourceLink
-                resourceId={quiz.source_resource_id}
-                title={quiz.source_title}
-                page={r.source_page}
-                quote={r.source_quote}
-              />
-              {!r.correct && (
-                <div className="mt-4 flex flex-wrap items-center gap-3">
-                  <Button
-                    onClick={() => {
-                      setMaking(r.id);
-                      setDraft({
-                        subject_id: quiz.subject_id,
-                        kind: "multiple_choice",
-                        front: r.prompt,
-                        back: r.options[r.correct_option] ?? "",
-                        choices: r.options.filter((_, n) => n !== r.correct_option),
-                        source: quiz.source_resource_id
-                          ? { resource_id: quiz.source_resource_id, title: quiz.source_title, page: r.source_page, quote: r.source_quote }
-                          : undefined,
-                      });
-                    }}
-                  >
-                    Make a flashcard
-                  </Button>
-                  <span role="status" className="text-sm">
-                    {saved.includes(r.id) && "Flashcard saved. It is due for review now."}
-                  </span>
-                </div>
-              )}
-            </article>
+            <QuestionResult
+              result={r}
+              label={`Question ${i + 1}`}
+              note={r.concept}
+              subjectId={quiz.subject_id}
+              source={{ id: quiz.source_resource_id, title: quiz.source_title }}
+            />
           </li>
         ))}
       </ol>
-      <CardDialog
-        draft={draft}
-        onClose={() => setDraft(null)}
-        onSaved={() => setSaved((ids) => [...ids, making])}
-      />
     </div>
   );
 }

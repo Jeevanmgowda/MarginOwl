@@ -3,10 +3,12 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { MakeQuiz } from "@/components/make-quiz";
+import { isOpen } from "@/components/mixup-list";
 import { SubjectDialog } from "@/components/subject-dialog";
 import { Button, ErrorNotice, LinkButton, Margin, Skeleton } from "@/components/ui";
 import { daysUntil, greeting, inDays, plural, shortDate } from "@/lib/format";
-import { dueQuery, isPending, meQuery, resourcesQuery, subjectsQuery } from "@/lib/queries";
+import { configQuery, dueQuery, followUp, isPending, meQuery, mixupsQuery, resourcesQuery, subjectsQuery, usageQuery } from "@/lib/queries";
 import { useSample } from "@/lib/use-sample";
 import { useRouter } from "next/navigation";
 
@@ -16,6 +18,9 @@ export default function Today() {
   const resources = useQuery(resourcesQuery);
   const due = useQuery(dueQuery);
   const me = useQuery(meQuery);
+  const mixups = useQuery(mixupsQuery);
+  const config = useQuery(configQuery);
+  const usage = useQuery(usageQuery);
   const sample = useSample();
   const [creating, setCreating] = useState(false);
 
@@ -24,12 +29,14 @@ export default function Today() {
     if (isNew) router.replace("/welcome");
   }, [isNew, router]);
 
-  const failed = [subjects, resources, due, me].find((q) => q.error);
+  const needed = [subjects, resources, due, me, mixups, config, usage];
+  const failed = needed.find((q) => q.error);
   if (failed) {
-    const retry = () => [subjects, resources, due, me].forEach((q) => void q.refetch());
+    const retry = () => needed.forEach((q) => void q.refetch());
     return <ErrorNotice onRetry={retry}>{failed.error!.message}</ErrorNotice>;
   }
-  if (!subjects.data || !resources.data || !due.data || !me.data || isNew) return <Skeleton label="Loading your day" />;
+  if (!subjects.data || !resources.data || !due.data || !me.data || !mixups.data || !config.data || !usage.data || isNew)
+    return <Skeleton label="Loading your day" />;
 
   const readable = resources.data.filter((r) => r.status === "ready" || r.status === "partial");
   const opened = readable
@@ -41,6 +48,9 @@ export default function Today() {
     .sort((a, b) => a.exam_date!.localeCompare(b.exam_date!));
   const firstSubject = subjects.data[0];
 
+  const canCheck = config.data.ai !== "none" && usage.data.ai_quizzes_today < usage.data.ai_quizzes_limit;
+  const check = mixups.data.find((m) => isOpen(m) && m.source_resource_id && new Date(m.delayed_from) <= new Date());
+
   // One recommendation, always with its reason. Memory fades on a schedule, so due cards come first.
   let step: { title: string; reason: string; action: React.ReactNode };
   if (due.data.total) {
@@ -51,6 +61,19 @@ export default function Today() {
         <LinkButton href="/review" variant="primary">
           Start review
         </LinkButton>
+      ),
+    };
+  } else if (check && canCheck) {
+    step = {
+      title: `Check ${check.concept} again`,
+      // The wrong idea is not named here, because that would show which answers to avoid.
+      reason: `You may have mixed something up in ${plural(check.chosen, "question")}. A day has passed, so new questions show what stayed with you.`,
+      action: (
+        <MakeQuiz
+          request={() => followUp(check.id)}
+          label="Check with new questions"
+          notCovered="The page behind this has no text to write questions from."
+        />
       ),
     };
   } else if (next) {
