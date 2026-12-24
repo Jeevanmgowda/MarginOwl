@@ -21,12 +21,12 @@ const KINDS = {
 export default function ConceptPage() {
   const { id } = useParams<{ id: string }>();
   const { data, error, refetch } = useQuery(conceptQuery(id));
-  const { data: mixups } = useQuery(mixupsQuery);
+  const mixups = useQuery(mixupsQuery);
 
   if (error) return <ErrorNotice onRetry={() => void refetch()}>{error.message}</ErrorNotice>;
   if (!data) return <Skeleton label="Loading concept" />;
   const { concept: c, needed, evidence } = data;
-  const related = mixups?.filter((m) => m.concept_id === c.id) ?? [];
+  const related = mixups.data?.filter((m) => m.concept_id === c.id) ?? [];
   const waiting = new Date(c.delayed_from) > new Date();
 
   return (
@@ -96,10 +96,16 @@ export default function ConceptPage() {
         )}
       </Margin>
 
-      {!!related.length && (
+      {(mixups.error || related.length > 0) && (
         <Margin note="Mix-ups">
           <h2 className="font-semibold">Ideas worth checking</h2>
-          <MixupList mixups={related} />
+          {mixups.error ? (
+            <div className="mt-2">
+              <ErrorNotice onRetry={() => void mixups.refetch()}>{mixups.error.message}</ErrorNotice>
+            </div>
+          ) : (
+            <MixupList mixups={related} />
+          )}
         </Margin>
       )}
 

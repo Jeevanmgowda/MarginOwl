@@ -10,7 +10,7 @@ import { Button, ErrorNotice } from "./ui";
 /** Makes a quiz and opens it. Shows nothing when the server has no AI provider. */
 export function MakeQuiz({ request, label, notCovered }: { request: () => Promise<QuizMade>; label: string; notCovered: string }) {
   const router = useRouter();
-  const { data: config } = useQuery(configQuery);
+  const config = useQuery(configQuery);
   const { data: usage } = useQuery(usageQuery);
   const [notice, setNotice] = useState("");
   const make = useMutation({
@@ -21,7 +21,10 @@ export function MakeQuiz({ request, label, notCovered }: { request: () => Promis
       else setNotice(covered ? "No new questions came out of this document. You can still take an earlier quiz again." : notCovered);
     },
   });
-  if (!config || config.ai === "none") return null;
+  if (config.error && !config.data) {
+    return <ErrorNotice onRetry={() => void config.refetch()}>{config.error.message}</ErrorNotice>;
+  }
+  if (!config.data || config.data.ai === "none") return null;
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
@@ -36,7 +39,7 @@ export function MakeQuiz({ request, label, notCovered }: { request: () => Promis
           </span>
         )}
       </div>
-      {config.ai === "demo" && (
+      {config.data.ai === "demo" && (
         <p className="mt-3 text-sm text-muted">
           Demo mode: these questions only hide words from your document. No AI model is used.
         </p>
