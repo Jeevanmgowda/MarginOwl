@@ -644,13 +644,19 @@ def submit_review(body: s.ReviewIn, user: User, db: Db) -> s.ReviewOut:
 
 # --- Progress ---
 
+TimeZone = Annotated[str, Query(max_length=64)]
 
-@router.get("/progress", tags=["progress"])
-def progress(user: User, db: Db, tz: Annotated[str, Query(max_length=64)] = "UTC") -> s.ProgressOut:
+
+def time_zone(name: str) -> ZoneInfo:
     try:
-        zone = ZoneInfo(tz)
+        return ZoneInfo(name)
     except (ZoneInfoNotFoundError, ValueError, OSError) as e:
         raise HTTPException(422, "Unknown time zone.") from e
+
+
+@router.get("/progress", tags=["progress"])
+def progress(user: User, db: Db, tz: TimeZone = "UTC") -> s.ProgressOut:
+    zone = time_zone(tz)
     today = datetime.now(zone).date()
     days = [today - timedelta(days=n) for n in range(13, -1, -1)]
     mine = ReviewEvent.user_id == user.id

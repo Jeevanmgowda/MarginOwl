@@ -25,7 +25,7 @@ def test_every_route_needs_a_session():
         if path == "/health" or path.removeprefix("/api/v1") in public:
             continue
         for method in methods:
-            url = re.sub(r"\{\w+_id\}", str(uuid.uuid4()), path).replace("{page}", "1")
+            url = re.sub(r"\{\w+_id\}", str(uuid.uuid4()), path).replace("{page}", "1").replace("{day}", "2027-01-01")
             assert client.request(method, url).status_code == 401, path
             checked += 1
     assert checked > 15
@@ -81,6 +81,7 @@ def test_another_student_gets_404_everywhere(client, other_client, book, setting
         ("GET", f"learning/misconceptions/{misconception}", None),
         ("PUT", f"learning/misconceptions/{misconception}", {"dismissed": True}),
         ("POST", f"learning/misconceptions/{misconception}/quiz", None),
+        ("PUT", "plan/topics", {"resource_id": rid, "chapter": "Chapter 7 Deadlocks"}),
         ("DELETE", f"quizzes/{quiz}", None),
         ("DELETE", f"cards/{cid}", None),
         ("POST", "cards", {**text, "subject_id": sid}),

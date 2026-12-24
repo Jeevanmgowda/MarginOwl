@@ -374,6 +374,28 @@ class QuizAnswer(Base):
     correct: Mapped[bool]
 
 
+class PlanTopic(Base):
+    """What the student decided about a chapter. The plan itself is worked out and never stored."""
+
+    __tablename__ = "plan_topics"
+    __table_args__ = (CheckConstraint("importance in ('skip','low','normal','high')", name="importance"),)
+    resource_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("resources.id", ondelete="CASCADE"), primary_key=True)
+    chapter: Mapped[str] = mapped_column(primary_key=True)
+    user_id: Mapped[uuid.UUID] = owner()
+    importance: Mapped[str]
+    moved_to: Mapped[date | None]
+    done_on: Mapped[date | None]
+
+
+class PlanDay(Base):
+    """A day with other minutes than usual, such as 0 for a day off."""
+
+    __tablename__ = "plan_days"
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"), primary_key=True)
+    day: Mapped[date] = mapped_column(primary_key=True)
+    minutes: Mapped[int]
+
+
 class UsageEvent(Base):
     __tablename__ = "usage_events"
     __table_args__ = (Index("ix_usage_events_user_time", "user_id", "created_at"),)

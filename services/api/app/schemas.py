@@ -499,6 +499,73 @@ class ProgressOut(BaseModel):
     subjects: list[SubjectProgress]
 
 
+TaskKind = Literal["review", "check", "test", "study", "read"]
+Importance = Literal["skip", "low", "normal", "high"]
+
+
+class PlanTopicOut(BaseModel):
+    """A chapter of a document, or a whole document that has no chapters, and what is known about it."""
+
+    resource_id: uuid.UUID
+    resource_title: str
+    subject_id: uuid.UUID
+    subject: str
+    exam_date: date | None
+    chapter: str  # empty when the topic is the whole document
+    first_page: int
+    last_page: int
+    answered: int = 0  # first tries at questions from these pages
+    correct: int = 0
+    last_answered_on: date | None = None
+    importance: Importance = "normal"
+    moved_to: date | None = None
+    done_on: date | None = None  # when the student said they had read it, which is no evidence of knowing it
+
+
+class PlanTaskOut(BaseModel):
+    kind: TaskKind
+    minutes: int  # a rough estimate
+    cards: int = 0  # only for reviews
+    questions: int = 0  # how many to ask for when a new quiz is made
+    topic: PlanTopicOut | None = None  # empty for reviews
+    misconception_id: uuid.UUID | None = None  # only for checks
+    quiz_id: uuid.UUID | None = None  # a quiz on this topic that was made and not taken yet
+
+
+class PlanDayOut(BaseModel):
+    day: date
+    minutes: int
+    used: int  # roughly what was done today, 0 on other days
+    tasks: list[PlanTaskOut]
+
+
+class LeftOutOut(BaseModel):
+    topic: PlanTopicOut
+    reason: Literal["no_room", "quiz_limit", "moved_past_exam", "later", "exam_passed", "skipped"]
+    minutes: int = 0  # what it would still need when it does not fit before the exam
+
+
+class PlanOut(BaseModel):
+    minutes: int | None  # the usual minutes a day. Without them there is no plan
+    shortest: int  # the shortest day that has room for a new topic
+    days: list[PlanDayOut]
+    left_out: list[LeftOutOut]  # every topic that is not in the days shown, with the reason
+
+
+class PlanTopicIn(BaseModel):
+    """Everything the student decided about a topic. It replaces what was stored."""
+
+    resource_id: uuid.UUID
+    chapter: Annotated[str, StringConstraints(max_length=300)]
+    importance: Importance = "normal"
+    moved_to: date | None = None
+    done_on: date | None = None
+
+
+class PlanDayIn(BaseModel):
+    minutes: Annotated[int, Field(ge=0, le=1440)] | None
+
+
 class UsageOut(BaseModel):
     ai_responses_today: int
     ai_responses_limit: int
