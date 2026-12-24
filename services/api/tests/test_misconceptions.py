@@ -1,8 +1,8 @@
-import re
 import uuid
 
 import pytest
 
+from app import ai
 from app.db import SessionLocal
 from app.models import Misconception
 from tests.test_mastery import move_back
@@ -181,8 +181,6 @@ def test_no_follow_up_without_the_document(client, book, settings):
 
 
 def test_an_idea_deleted_during_the_ai_call(client, book, monkeypatch, settings):
-    from app import ai
-
     quiz = answer(client, book, 0)
     [m] = listed(client)
 
@@ -200,17 +198,11 @@ def test_an_idea_deleted_during_the_ai_call(client, book, monkeypatch, settings)
 def test_the_demo_can_run_the_whole_cycle(client, book, settings):
     settings(ai_provider="demo")
     quiz = make(client, book, scope="page", page_number=85)["quiz"]["id"]
-    for expected in ("suspected", "confirmed"):
-        questions = client.get(f"quizzes/{quiz}").json()["questions"]
-        right = {
-            i: next(o for o in q["options"] if not re.search(rf"\b{o}\b", q["prompt"])) for i, q in enumerate(questions)
-        }
-        for n in range(1, 3):  # one of the wrong options holds the idea
-            picks = {i: [o for o in q["options"] if o != right[i]] for i, q in enumerate(questions)}
-            choices = {i: questions[i]["options"].index(p[min(n, len(p)) - 1]) for i, p in picks.items()}
-            if n == 1:
-                results = submit(client, quiz, choices).json()["results"]
-        if expected == "suspected" and not results[0]["belief"]:
-            pytest.skip("the shuffle put the other wrong option first")
-        assert status(client)[0] == expected
+    # The demo hides the longest word first, and gives the wrong idea to the next one.
+    for place, expected in ((1, ("suspected", 1, 0)), (0, ("confirmed", 4, 0))):
+        choices = {}
+        for i, q in enumerate(client.get(f"quizzes/{quiz}").json()["questions"]):
+            choices[i] = q["options"].index(sorted(q["options"], key=lambda w: (-len(w), w))[place])
+        submit(client, quiz, choices)
+        assert status(client) == expected
         quiz = client.post(f"learning/misconceptions/{listed(client)[0]['id']}/quiz").json()["quiz"]["id"]
