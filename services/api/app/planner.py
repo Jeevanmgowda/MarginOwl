@@ -140,10 +140,11 @@ def schedule(
         open_now = [t for t in waiting if t.ready <= day and (not t.out.exam_date or day < t.out.exam_date)]
         # A topic the student moved to this day comes first. The sort keeps the order of equal ones.
         open_now.sort(key=lambda t: (t.out.moved_to != day, -t.score(day)))
-        least = open_now[0].least if open_now else 0
+        runnable = [t for t in open_now if t.minutes(room) and (not t.makes_quiz or quota)]
+        least = runnable[0].least if runnable else 0
         # Cards may take half the day while topics wait, or a large backlog would push out everything else. On a short
         # day they take less, so that one session still fits.
-        most = min(room // 2, room - least) if open_now and room >= least else room
+        most = min(room // 2, room - least) if runnable else room
         for_cards = min(backlog, most * CARDS_PER_MINUTE)
         room -= ceil(for_cards / CARDS_PER_MINUTE)
         tasks = []
@@ -363,6 +364,14 @@ def build(db: Session, user: Profile, zone: tzinfo, now: datetime) -> s.PlanOut:
     changed = {d.day: d.minutes for d in db.scalars(select(PlanDay).where(PlanDay.user_id == user.id))}
     most = max([usual, *(m for d, m in changed.items() if d >= today)])
     topics = _load(db, user.id, most, now, zone)
+    # An untaken quiz only helps if it fits on an eligible day; otherwise a shorter new one can be scheduled instead.
+    for t in topics:
+        if t.quiz_id and t.out.exam_date:
+            end = min(t.out.exam_date, today + timedelta(days=HORIZON))
+            days = (today + timedelta(days=i) for i in range(max(0, (end - today).days)))
+            best = max([0, *(changed.get(d, usual) for d in days if d >= t.ready)])
+            if t.quiz_questions * QUESTION_MINUTES > best:
+                t.quiz_id, t.quiz_questions = None, 0
     cards = Counter(
         # A card due later today cannot be reviewed yet, so it is planned for tomorrow.
         today if due <= now else max(due.astimezone(zone).date(), today + timedelta(days=1))
