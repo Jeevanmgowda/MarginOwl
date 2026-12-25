@@ -3,8 +3,9 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 
 from app.db import SessionLocal
+from app.mastery import concept_key
 from app.models import Quiz, QuizQuestion
-from app.quizzes import _concept_ids, _save_traps, concept_key
+from app.quizzes import _concept_ids, _save_traps
 from tests.test_tutor import explain, fake_ai
 
 

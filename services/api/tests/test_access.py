@@ -10,7 +10,7 @@ from pydantic import ValidationError
 from app import auth, storage
 from app.config import Settings
 from app.main import app
-from tests.conftest import new_subject
+from tests.conftest import new_subject, upload
 from tests.test_extension import connect
 from tests.test_quizzes import add_quiz, submit
 
@@ -33,7 +33,7 @@ def test_every_route_needs_a_session():
     assert checked > 15
 
 
-def test_another_student_gets_404_everywhere(client, other_client, book, settings):
+def test_another_student_gets_404_everywhere(client, other_client, book, textbook_pdf, settings):
     card = client.post("cards", json={"subject_id": book["subject_id"], "front": "Q", "back": "A"}).json()
     theirs = new_subject(other_client)
     rid, sid, cid = book["id"], book["subject_id"], card["id"]
@@ -46,10 +46,14 @@ def test_another_student_gets_404_everywhere(client, other_client, book, setting
     attempt = submit(client, quiz, {0: 0}).json()["id"]
     concept = client.get("learning/mastery").json()["concepts"][0]["id"]
     misconception = client.get("learning/misconceptions").json()[0]["id"]
+    question = client.get(f"quizzes/{quiz}").json()["questions"][0]["id"]
+    my_book = upload(other_client, theirs, textbook_pdf).json()
+    submit(other_client, add_quiz(other_client, my_book), {0: 1})
+    my_concept = other_client.get("learning/mastery").json()["concepts"][0]["id"]
     connect(client)
     connection = client.get("me/extensions").json()[0]["id"]
     text = {"front": "x", "back": "y"}
-    edit = {**text, "kind": "basic", "choices": [], "deck_id": None}
+    edit = {**text, "kind": "basic", "hint": "", "choices": [], "deck_id": None}
     my_card = other_client.post("cards", json={**text, "subject_id": theirs}).json()["id"]
     mark = {"page_number": 85, "start": 0, "quote": "Deadlocks"}
     highlight = client.post(f"resources/{rid}/highlights", json=mark).json()
@@ -81,13 +85,25 @@ def test_another_student_gets_404_everywhere(client, other_client, book, setting
         ("GET", f"quizzes/{quiz}", None),
         ("POST", f"quizzes/{quiz}/attempts", {"operation_id": str(uuid.uuid4()), "answers": []}),
         ("GET", f"attempts/{attempt}", None),
+        ("POST", f"attempts/{attempt}/mark", None),
+        ("POST", f"quizzes/{quiz}/draft", None),
+        ("PUT", f"quizzes/{quiz}/draft", {"operation_id": str(uuid.uuid4()), "answers": []}),
         ("GET", f"learning/concepts/{concept}", None),
+        ("PUT", f"learning/concepts/{concept}", {"name": "Mine now"}),
+        ("PUT", f"learning/concepts/{concept}/needs", {"needs": []}),
+        ("PUT", f"learning/concepts/{my_concept}/needs", {"needs": [concept]}),
+        ("POST", f"learning/concepts/{my_concept}/join", {"into": concept}),
+        ("POST", f"learning/concepts/{concept}/join", {"into": my_concept}),
+        ("POST", f"learning/misconceptions/{misconception}/join", {"into": misconception}),
+        ("POST", f"attempts/{attempt}/questions/{question}/reason", {"text": "I thought so"}),
+        ("PUT", f"attempts/{attempt}/questions/{question}/reason", {"belief": ""}),
         ("GET", f"learning/misconceptions/{misconception}", None),
         ("PUT", f"learning/misconceptions/{misconception}", {"dismissed": True}),
         ("POST", f"learning/misconceptions/{misconception}/quiz", None),
         ("PUT", "plan/topics", {"resource_id": rid, "chapter": "Chapter 7 Deadlocks"}),
         ("DELETE", f"me/extensions/{connection}", None),
         ("DELETE", f"quizzes/{quiz}", None),
+        ("GET", f"cards/{cid}/reviews", None),
         ("DELETE", f"cards/{cid}", None),
         ("POST", "cards", {**text, "subject_id": sid}),
         ("POST", "cards", {**text, "subject_id": theirs, "source_resource_id": rid}),
@@ -98,6 +114,7 @@ def test_another_student_gets_404_everywhere(client, other_client, book, setting
         r = other_client.request(method, path, json=body)
         assert r.status_code == 404, f"{method} {path} gave {r.status_code}"
     assert other_client.delete(f"cards/{my_card}").status_code == 204
+    assert other_client.delete(f"subjects/{theirs}").status_code == 204
     for path in (
         "resources",
         "cards",

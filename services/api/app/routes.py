@@ -4,7 +4,8 @@ import logging
 import re
 import unicodedata
 import uuid
-from datetime import UTC, datetime, timedelta
+from collections import Counter
+from datetime import UTC, date, datetime, timedelta, tzinfo
 from typing import Annotated
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -14,6 +15,7 @@ from fastapi.encoders import jsonable_encoder
 from sqlalchemy import case, delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
 from app import account, ai, scheduling, storage, worker
 from app import schemas as s
@@ -603,7 +605,7 @@ def due_reviews(user: User, db: Db, subject_id: uuid.UUID | None = None, deck_id
         cards=[
             s.DueCardOut(
                 **s.CardOut.model_validate(c).model_dump(),
-                next_intervals=scheduling.preview(c.fsrs_state, now),
+                next_intervals=scheduling.preview(c.fsrs_state, now, user.recall_target),
             )
             for c in cards
         ],
@@ -628,7 +630,8 @@ def submit_review(body: s.ReviewIn, user: User, db: Db) -> s.ReviewOut:
         operation_id=body.operation_id,
         rating=body.rating,
         duration_ms=body.duration_ms,
-        scheduler_version=scheduling.SCHEDULER_VERSION,
+        hint_used=body.hint_used,
+        scheduler_version=scheduling.scheduler_version(user.recall_target),
         reviewed_at=max(now - timedelta(milliseconds=body.age_ms), min(card.created_at, now)),
     )
     # Another device may have sent later reviews first. Those are replayed after this one.
@@ -639,8 +642,9 @@ def submit_review(body: s.ReviewIn, user: User, db: Db) -> s.ReviewOut:
     state = next((e.state_before for e in replayed if e is not event), card.fsrs_state)
     for e in replayed:
         e.state_before = state
-        state, card.due_at = scheduling.review(state, e.rating, e.reviewed_at)
+        state, card.due_at = scheduling.review(state, e.rating, e.reviewed_at, user.recall_target)
         e.state_after = state
+        e.scheduler_version = scheduling.scheduler_version(user.recall_target)
     card.fsrs_state = state
     db.add(event)
     try:
@@ -663,6 +667,35 @@ def time_zone(name: str) -> ZoneInfo:
         raise HTTPException(422, "Unknown time zone.") from e
 
 
+def due_by_day(db: Session, user_id: uuid.UUID, zone: tzinfo, now: datetime) -> Counter[date]:
+    """How many cards come up on each day of the student. What is due already counts for today."""
+    today = now.astimezone(zone).date()
+    return Counter(
+        # A card due later today cannot be reviewed yet, so it counts for tomorrow.
+        today if due <= now else max(due.astimezone(zone).date(), today + timedelta(days=1))
+        for due in db.scalars(select(Card.due_at).where(Card.user_id == user_id))
+    )
+
+
+@router.get("/reviews/forecast", tags=["reviews"])
+def forecast(user: User, db: Db, tz: TimeZone = "UTC") -> s.ForecastOut:
+    zone, now = time_zone(tz), datetime.now(UTC)
+    due = due_by_day(db, user.id, zone, now)
+    today = now.astimezone(zone).date()
+    days = [s.DayCards(day=d, cards=due[d]) for d in (today + timedelta(days=n) for n in range(14))]
+    return s.ForecastOut(days=days, later=due.total() - sum(d.cards for d in days))
+
+
+@router.get("/cards/{card_id}/reviews", tags=["reviews"])
+def past_reviews(card_id: uuid.UUID, user: User, db: Db) -> list[s.PastReviewOut]:
+    owned(db, Card, card_id, user.id)
+    events = select(ReviewEvent).where(ReviewEvent.card_id == card_id).order_by(ReviewEvent.reviewed_at.desc())
+    return [
+        s.PastReviewOut(reviewed_at=e.reviewed_at, rating=e.rating, hint_used=e.hint_used, due_at=e.state_after["due"])
+        for e in db.scalars(events)
+    ]
+
+
 @router.get("/progress", tags=["progress"])
 def progress(user: User, db: Db, tz: TimeZone = "UTC") -> s.ProgressOut:
     zone = time_zone(tz)
@@ -675,9 +708,10 @@ def progress(user: User, db: Db, tz: TimeZone = "UTC") -> s.ProgressOut:
         db.execute(select(day, func.count()).where(mine, ReviewEvent.reviewed_at >= since).group_by(day)).all()
     )
     # State 2 is FSRS "Review": the card came back after a delay, so the rating is evidence of recall.
+    # With a hint it says less, so those are left out.
     attempts, successes = db.execute(
         select(func.count(), func.count().filter(ReviewEvent.rating > 1)).where(
-            mine, ReviewEvent.state_before["state"].as_integer() == 2
+            mine, ReviewEvent.state_before["state"].as_integer() == 2, ~ReviewEvent.hint_used
         )
     ).one()
     reviewed = select(ReviewEvent.id).where(ReviewEvent.card_id == Card.id).exists()

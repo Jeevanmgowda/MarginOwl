@@ -8,8 +8,8 @@ import pytest
 from sqlalchemy import update
 
 from app.db import SessionLocal
-from app.models import Card, Profile
-from app.planner import Topic, build, schedule
+from app.models import Card, Profile, Quiz, QuizAttempt, QuizQuestion
+from app.planner import Pace, Topic, build, measure_pace, schedule
 from app.schemas import PlanTopicOut
 from tests.test_mastery import move_back
 from tests.test_quizzes import add_quiz, make, submit
@@ -40,8 +40,10 @@ def topic(name="A", exam=None, ready=0, kind="test", gap=0.5, **choices):
     return Topic(out, kind=kind, ready=out.moved_to or day(ready), gap=gap)
 
 
-def fill(topics, cards=None, minutes=30, used=0, quizzes=(5, 5)):
-    plan = schedule(topics, Counter(cards or {}), TODAY, lambda d: minutes, used, quizzes)
+def fill(topics, cards=None, minutes=30, used=0, quizzes=(5, 5), pace=Pace()):  # noqa: B008
+    for t in topics:
+        t.pace = pace
+    plan = schedule(topics, Counter(cards or {}), TODAY, lambda d: minutes, used, quizzes, pace)
     for d in plan.days:
         assert sum(t.minutes for t in d.tasks) + d.used <= max(d.minutes, d.used), d
     return plan
@@ -57,10 +59,11 @@ def left(plan):
 
 @pytest.mark.parametrize("minutes", [0, 5, 6, 9, 10, 11, 25, 30, 47, 240])
 @pytest.mark.parametrize("backlog", [0, 1, 7, 1000])
-def test_no_day_goes_over_its_minutes(minutes, backlog):
+@pytest.mark.parametrize("pace", [Pace(), Pace(7, 1), Pace(119, 5), Pace(23, 3)])
+def test_no_day_goes_over_its_minutes(minutes, backlog, pace):
     topics = [topic(f"T{i}", exam=i, kind=["test", "study", "check", "read"][i % 4]) for i in range(1, 25)]
-    fill(topics, {TODAY: backlog, day(3): backlog}, minutes)
-    fill(topics, {TODAY: backlog}, minutes, used=8)
+    fill(topics, {TODAY: backlog, day(3): backlog}, minutes, pace=pace)
+    fill(topics, {TODAY: backlog}, minutes, used=8, pace=pace)
 
 
 def test_cards_leave_half_the_day_and_take_back_what_is_unused():
@@ -91,6 +94,21 @@ def test_the_larger_need_comes_first():
     low, high = topic("Low", importance="low"), topic("High", importance="high")
     assert names(fill([low, high])) == ["High", "Low"]
     assert names(fill([topic("First"), topic("Second")])) == ["First", "Second"]
+
+
+def test_a_weak_topic_comes_before_the_ones_that_build_on_it():
+    base, middle, top, other = topic("Base", gap=0.3), topic("Middle", gap=0.4), topic("Top", gap=0.9), topic("Other")
+    top.after, middle.after = [middle], [base]
+    assert names(fill([top, other, middle, base], minutes=60)) == ["Base", "Middle", "Top", "Other"]
+    # Two chapters can build on each other. Both are still planned.
+    base.after = [top]
+    assert sorted(names(fill([top, other, middle, base], minutes=60))) == ["Base", "Middle", "Other", "Top"]
+
+
+def test_a_topic_moved_to_a_day_still_comes_first():
+    base, top = topic("Base"), topic("Top", moved_to=TODAY)
+    top.after = [base]
+    assert names(fill([base, top], minutes=60)) == ["Top", "Base"]
 
 
 def test_nothing_is_planned_on_or_after_the_exam():
@@ -303,3 +321,70 @@ def test_days_follow_the_students_clock(client, book, plan):
             assert days[0].day == first
             # It is due later today, so it cannot be reviewed yet.
             assert [any(t.kind == "review" for t in d.tasks) for d in days[:2]] == [False, True]
+
+
+def test_minutes_that_repeat_every_week(client, plan):
+    days = [d["day"] for d in plan()["days"]]
+    client.put(f"plan/days/{days[2]}", json={"minutes": 45})
+    client.put(f"plan/days/{days[2]}", json={"minutes": 15, "every_week": True})
+    changed = plan()["days"]
+    assert [(d["minutes"], d["usual"]) for d in changed[1:4]] == [(60, 60), (15, 15), (60, 60)]
+    # One day can still be different from its week.
+    client.put(f"plan/days/{days[2]}", json={"minutes": 90})
+    assert (plan()["days"][2]["minutes"], plan()["days"][2]["usual"]) == (90, 15)
+    client.put(f"plan/days/{days[2]}", json={"minutes": None})
+    assert plan()["days"][2]["minutes"] == 15
+    client.put(f"plan/days/{days[2]}", json={"minutes": None, "every_week": True})
+    assert plan()["days"][2]["minutes"] == 60
+
+
+def test_the_students_own_pace_is_used_once_there_is_enough(client, book, plan):
+    assert plan()["pace"] == {
+        "card_seconds": 30,
+        "question_minutes": 2,
+        "cards_measured": False,
+        "questions_measured": False,
+    }
+    card = client.post("cards", json={"subject_id": book["subject_id"], "front": "Q", "back": "A"}).json()["id"]
+    for seconds in [10] * 20 + [900] * 10:  # a phone call in the middle does not matter
+        body = {"operation_id": str(uuid.uuid4()), "card_id": card, "rating": 3, "duration_ms": seconds * 1000}
+        client.post("reviews", json=body)
+    for _ in range(5):
+        attempt = submit(client, add_quiz(client, book), {0: 1, 1: 1}).json()["id"]
+        with SessionLocal() as db:
+            row = db.get_one(QuizAttempt, uuid.UUID(attempt))
+            row.started_at = row.submitted_at - timedelta(minutes=5)
+            db.commit()
+    pace = plan()["pace"]
+    assert (pace["card_seconds"], pace["question_minutes"]) == (10, 3)
+    assert pace["cards_measured"] and pace["questions_measured"]
+    assert plan()["shortest"] == 9
+    # Written answers take longer, and say nothing about the quizzes that the plan makes.
+    with SessionLocal() as db:
+        db.execute(update(Quiz).values(kind="written"))
+        db.commit()
+    assert not plan()["pace"]["questions_measured"]
+
+
+def test_pace_ignores_quizzes_without_answers(client, book, plan):
+    for _ in range(6):
+        submit(client, add_quiz(client, book), {})
+    with SessionLocal() as db:
+        assert not measure_pace(db, uuid.UUID(client.get("me").json()["id"])).questions_measured
+
+
+def test_concepts_that_come_first_put_their_chapter_first(client, book, plan):
+    quiz = add_quiz(client, book, concepts=["Deadlock"])
+    move_back(submit(client, quiz, {0: 0}), 30)
+    other = add_quiz(client, book, concepts=["Paging"])
+    with SessionLocal() as db:
+        db.execute(update(QuizQuestion).where(QuizQuestion.quiz_id == uuid.UUID(other)).values(source_page=1))
+        db.commit()
+    move_back(submit(client, other, {0: 1}), 30)
+    ids = {c["name"]: c["id"] for c in client.get("learning/mastery").json()["concepts"]}
+    client.put(f"learning/concepts/{ids['Deadlock']}/needs", json={"needs": [ids["Paging"]]})
+    order = list(tasks(plan()))
+    first = anywhere(plan())
+    [paging] = [c for c, t in first.items() if t["topic"]["first_page"] == 1]
+    assert order.index(paging) == order.index(DEADLOCKS) - 1
+    assert first[paging]["topic"]["first_for"] == [DEADLOCKS]

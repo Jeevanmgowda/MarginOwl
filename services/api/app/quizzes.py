@@ -3,11 +3,12 @@
 import random
 import re
 import uuid
-from datetime import UTC, datetime
+from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException
-from pydantic import StringConstraints
+from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 
@@ -15,6 +16,7 @@ from app import ai
 from app import schemas as s
 from app.auth import Db, User
 from app.config import get_settings
+from app.mastery import concept_key
 from app.misconceptions import Found, find, find_one, forget_unused, result_of
 from app.models import (
     Concept,
@@ -23,23 +25,25 @@ from app.models import (
     Quiz,
     QuizAnswer,
     QuizAttempt,
+    QuizDraft,
     QuizQuestion,
     QuizTrap,
     Resource,
     UsageEvent,
 )
 from app.owned import owned
-from app.prompts import FOLLOW_UP, LANGUAGES, QUIZ
+from app.prompts import FOLLOW_UP, LANGUAGES, MARK, QUIZ, WRITTEN_QUIZ
 from app.retrieval import pick_quote
 from app.suggestions import WrittenCard, find_passages, parse_items, same_question
-from app.tutor import passages_block, reserve_ai, used_today
+from app.tutor import passages_block, reserve_ai, save_usage, used_today
 
 router = APIRouter(tags=["quizzes"])
 LISTED_PROMPTS = 60
 LISTED_CONCEPTS = 100
 LISTED_MISTAKES = 30
 FOLLOW_UP_QUESTIONS = 3
-
+STRENGTH = ("none", "weak", "strong")  # of the evidence for a topic
+GRACE = timedelta(seconds=15)  # for the way of the last answers to the server
 
 LABEL = re.compile(r"M\d+")
 
@@ -51,9 +55,24 @@ class WrittenQuestion(WrittenCard):
     mistakes: list[str | None] | None = None  # one for each wrong choice, but a bad list must not cost the question
 
 
-def concept_key(name: str) -> str:
-    """Only case and spacing are ignored. A looser match could count an answer towards a different idea."""
-    return " ".join(name.casefold().split())
+class OpenQuestion(WrittenCard):
+    kind: Literal["basic"] = "basic"
+    concept: Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)] = ""
+    points: Annotated[
+        list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]],
+        Field(min_length=2, max_length=4),
+    ]
+
+
+class Mark(BaseModel):
+    met: bool
+    comment: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] = ""
+
+
+class Marks(BaseModel):
+    question: str
+    points: list[Mark]
+    feedback: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] = ""
 
 
 def _concept_ids(db: Db, user_id: uuid.UUID, subject_id: uuid.UUID, names: list[str]) -> dict[str, uuid.UUID]:
@@ -66,7 +85,10 @@ def _concept_ids(db: Db, user_id: uuid.UUID, subject_id: uuid.UUID, names: list[
         for key in sorted(keyed)
     ]
     db.execute(insert(Concept).values(rows).on_conflict_do_nothing(index_elements=["subject_id", "key"]))
-    found = select(Concept.key, Concept.id).where(Concept.subject_id == subject_id, Concept.key.in_(keyed))
+    # A name may belong to another concept now, after the student renamed or joined it.
+    found = select(Concept.key, func.coalesce(Concept.merged_into_id, Concept.id)).where(
+        Concept.subject_id == subject_id, Concept.key.in_(keyed)
+    )
     return {key: concept_id for key, concept_id in db.execute(found)}
 
 
@@ -105,6 +127,14 @@ def _ideas(item: WrittenQuestion, options: list[str]) -> dict[int, str]:
     return {option: idea for option, idea in ideas.items() if 0 < len(idea) <= 300}
 
 
+def _earlier_names(db: Db, subject_id: uuid.UUID, name: str) -> list[str]:
+    """Other names of the concept with this name, from renaming and joining."""
+    current = select(Concept.id).where(Concept.subject_id == subject_id, Concept.key == concept_key(name))
+    return list(
+        db.scalars(select(Concept.name).where(Concept.merged_into_id.in_(current)).order_by(Concept.created_at))
+    )
+
+
 def _title(body: s.QuizIn, resource: Resource) -> str:
     if body.scope == "topic":
         return body.topic
@@ -119,7 +149,7 @@ def _summaries(db: Db, user_id: uuid.UUID, quiz_id: uuid.UUID | None = None) -> 
         query = query.where(Quiz.id == quiz_id)
     counts = select(QuizQuestion.quiz_id, func.count()).where(QuizQuestion.user_id == user_id)
     questions = {of_quiz: n for of_quiz, n in db.execute(counts.group_by(QuizQuestion.quiz_id))}
-    correct = func.count().filter(QuizAnswer.correct)
+    correct = func.count().filter(QuizAnswer.correct.is_(True))
     attempts: dict[uuid.UUID, list[tuple[uuid.UUID, int]]] = {}
     rows = db.execute(
         select(QuizAttempt.quiz_id, QuizAttempt.id, correct)
@@ -174,7 +204,15 @@ def _write_quiz(body: s.QuizIn, user: Profile, db: Db, target: Found | None = No
         raise HTTPException(409, "Quizzes need an AI provider, and none is configured.")
     earlier = select(QuizQuestion).join(Quiz, Quiz.id == QuizQuestion.quiz_id).where(Quiz.user_id == user.id)
     used = db.scalars(earlier.where(Quiz.source_resource_id == resource.id)).all()
+    title = target.concept.name if target else _title(body, resource)
     evidence = find_passages(db, user.id, resource, body, [q.source_page for q in used])
+    if body.scope == "topic":
+        # The document may only know a renamed concept by one of its earlier names.
+        for name in _earlier_names(db, resource.subject_id, body.topic):
+            other = body.model_copy(update={"topic": name})
+            found = find_passages(db, user.id, resource, other, [])
+            if STRENGTH.index(found.status) > STRENGTH.index(evidence.status):
+                body, evidence = other, found
     if not evidence.passages:
         return s.QuizMadeOut(covered=False, quiz=None)
 
@@ -183,7 +221,8 @@ def _write_quiz(body: s.QuizIn, user: Profile, db: Db, target: Found | None = No
     )
     prompts = [q.prompt for q in db.scalars(recent)]
     listed = "\n".join(" ".join(p.split())[:200].replace("</existing", "< /existing") for p in prompts[:LISTED_PROMPTS])
-    names = select(Concept.name).where(Concept.subject_id == resource.subject_id).order_by(Concept.created_at.desc())
+    names = select(Concept.name).where(Concept.subject_id == resource.subject_id, Concept.merged_into_id.is_(None))
+    names = names.order_by(Concept.created_at.desc())
     concepts = "\n".join(n.replace("</existing", "< /existing") for n in db.scalars(names.limit(LISTED_CONCEPTS)))
     if target:
         known = {"M1": target}
@@ -208,9 +247,11 @@ def _write_quiz(body: s.QuizIn, user: Profile, db: Db, target: Found | None = No
     quiz = Quiz(
         user_id=user.id,
         subject_id=resource.subject_id,
-        title=target.concept.name if target else _title(body, resource),
+        title=title,
         source_resource_id=resource.id,
         source_title=resource.title,
+        kind=body.kind,
+        time_limit=body.time_limit,
     )
 
     usage_id = reserve_ai(db, user.id, "quiz")
@@ -221,16 +262,20 @@ def _write_quiz(body: s.QuizIn, user: Profile, db: Db, target: Found | None = No
     wrong: list[dict[int, str]] = []  # the ideas behind the wrong options of each question
     named: list[str] = []  # the concept of each question, empty when the reply gave none
     try:
-        reply = "".join(ai.stream_answer(QUIZ, messages, usage))
+        written = body.kind == "written"
+        reply = "".join(ai.stream_answer(WRITTEN_QUIZ if written else QUIZ, messages, usage))
         passages = {p.label: p for p in evidence.passages}
         seen = {same_question(p) for p in prompts}
-        for item in parse_items(reply, WrittenQuestion):
+        items: Iterator[WrittenQuestion | OpenQuestion] = parse_items(
+            reply, OpenQuestion if written else WrittenQuestion
+        )
+        for item in items:
             passage, question = passages.get(item.source), same_question(item.front)
             if passage is None or question in seen or len(questions) == body.count:
                 continue
-            options = [item.back, *item.choices]
+            options = [] if written else [item.back, *item.choices]
             random.shuffle(options)
-            ideas = _ideas(item, options)
+            ideas = _ideas(item, options) if isinstance(item, WrittenQuestion) else {}
             if target:
                 ideas = {option: idea for option, idea in ideas.items() if idea == "M1"}
                 if len(ideas) != 1:
@@ -246,9 +291,11 @@ def _write_quiz(body: s.QuizIn, user: Profile, db: Db, target: Found | None = No
                     position=len(questions),
                     prompt=item.front,
                     options=options,
-                    correct_option=options.index(item.back),
+                    correct_option=options.index(item.back) if options else None,
+                    answer=item.back if written else "",
+                    rubric=item.points if isinstance(item, OpenQuestion) else [],
                     concept=item.concept or passage.heading,
-                    explanation=item.explanation,
+                    explanation="" if isinstance(item, OpenQuestion) else item.explanation,
                     source_page=passage.page_number,
                     source_quote=pick_quote(passage.content, words),
                 )
@@ -274,8 +321,11 @@ def _write_quiz(body: s.QuizIn, user: Profile, db: Db, target: Found | None = No
     db.add(quiz)
     db.flush()
     ids = _concept_ids(db, user.id, resource.subject_id, named)
+    current = {c.id: c for c in db.scalars(select(Concept).where(Concept.id.in_(ids.values())))}
     for q, name in zip(questions, named, strict=True):
         q.quiz_id, q.concept_id = quiz.id, ids.get(concept_key(name))
+        if q.concept_id and current[q.concept_id].key != concept_key(name):
+            q.concept = current[q.concept_id].name
     db.add_all(questions)
     db.flush()
     _save_traps(db, questions, wrong, known)
@@ -285,9 +335,68 @@ def _write_quiz(body: s.QuizIn, user: Profile, db: Db, target: Found | None = No
 
 @router.get("/quizzes/{quiz_id}")
 def get_quiz(quiz_id: uuid.UUID, user: User, db: Db) -> s.QuizQuestionsOut:
-    owned(db, Quiz, quiz_id, user.id)
-    questions = [s.QuestionOut.model_validate(q) for q in _questions(db, quiz_id)]
-    return s.QuizQuestionsOut(**_summaries(db, user.id, quiz_id)[0].model_dump(), questions=questions)
+    quiz = owned(db, Quiz, quiz_id, user.id)
+    started = db.get(QuizDraft, quiz_id) is not None
+    questions = [] if quiz.time_limit and not started else _shown(db, quiz_id)
+    summary = _summaries(db, user.id, quiz_id)[0]
+    return s.QuizQuestionsOut(**summary.model_dump(), started=started, questions=questions)
+
+
+def _shown(db: Db, quiz_id: uuid.UUID) -> list[s.QuestionOut]:
+    return [s.QuestionOut.model_validate(q) for q in _questions(db, quiz_id)]
+
+
+def _deadline(quiz: Quiz, draft: QuizDraft) -> datetime | None:
+    return draft.started_at + timedelta(minutes=quiz.time_limit) if quiz.time_limit else None
+
+
+@router.post("/quizzes/{quiz_id}/draft")
+def open_draft(quiz_id: uuid.UUID, user: User, db: Db) -> s.DraftOut:
+    """Start an attempt, or go on with the one that is open. The time limit counts from the first call."""
+    quiz = owned(db, Quiz, quiz_id, user.id, lock=True)
+    now = datetime.now(UTC)
+    draft = db.get(QuizDraft, quiz_id)
+    if draft is None:
+        draft = QuizDraft(quiz_id=quiz_id, user_id=user.id, operation_id=uuid.uuid4(), started_at=now, answers=[])
+        db.add(draft)
+        db.commit()
+    end = _deadline(quiz, draft)
+    return s.DraftOut(
+        operation_id=draft.operation_id,
+        answers=[s.AnswerIn.model_validate(a) for a in draft.answers],
+        seconds_left=max(0, round((end - now).total_seconds())) if end else None,
+        questions=_shown(db, quiz_id),
+    )
+
+
+@router.put("/quizzes/{quiz_id}/draft", status_code=204)
+def save_draft(quiz_id: uuid.UUID, body: s.DraftIn, user: User, db: Db) -> None:
+    quiz = owned(db, Quiz, quiz_id, user.id, lock=True)
+    draft = db.get(QuizDraft, quiz_id)
+    # A save that was on its way while the attempt was submitted must not bring it back.
+    if draft is None or draft.operation_id != body.operation_id:
+        raise HTTPException(409, "This attempt is already finished.")
+    end = _deadline(quiz, draft)
+    if end and datetime.now(UTC) > end + GRACE:
+        raise HTTPException(409, "The time for this quiz is up.")
+    _check_answers(_questions(db, quiz_id), body.answers)
+    draft.answers = [a.model_dump(mode="json") for a in body.answers]
+    db.commit()
+
+
+def _check_answers(questions: list[QuizQuestion], answers: list[s.AnswerIn]) -> dict[uuid.UUID, s.AnswerIn]:
+    by_id = {q.id: q for q in questions}
+    given = {a.question_id: a for a in answers}
+    for question_id, a in given.items():
+        q = by_id.get(question_id)
+        fits = q is not None and (
+            a.text is None and (a.choice is None or a.choice < len(q.options)) if q.options else a.choice is None
+        )
+        if not fits:
+            raise HTTPException(422, "Those answers do not match this quiz.")
+    if len(given) < len(answers):
+        raise HTTPException(422, "Those answers do not match this quiz.")
+    return given
 
 
 @router.delete("/quizzes/{quiz_id}", status_code=204)
@@ -298,14 +407,21 @@ def delete_quiz(quiz_id: uuid.UUID, user: User, db: Db) -> None:
     db.commit()
 
 
-def _result(db: Db, attempt: QuizAttempt) -> s.AttemptOut:
+def attempt_result(db: Db, attempt: QuizAttempt) -> s.AttemptOut:
     quiz = db.get_one(Quiz, attempt.quiz_id)
     answers = {a.question_id: a for a in db.scalars(select(QuizAnswer).where(QuizAnswer.attempt_id == attempt.id))}
     before = select(QuizAttempt.id).where(
         QuizAttempt.quiz_id == quiz.id, QuizAttempt.submitted_at < attempt.submitted_at
     )
     questions = _questions(db, quiz.id)
-    results = [result_of(q, answers[q.id].choice, answers[q.id].correct) for q in questions]
+    results = []
+    for q in questions:
+        a = answers[q.id]
+        r = result_of(q, a.choice, a.correct)
+        r.text, r.feedback = a.text, a.feedback
+        for point, mark in zip(r.points, a.points or [], strict=False):
+            point.met, point.comment = mark["met"], mark["comment"]
+        results.append(r)
     traps = select(QuizTrap.question_id, QuizTrap.option, QuizTrap.misconception_id)
     chosen = {(q, o): m for q, o, m in db.execute(traps.where(QuizTrap.question_id.in_([q.id for q in questions])))}
     if chosen:
@@ -321,48 +437,108 @@ def _result(db: Db, attempt: QuizAttempt) -> s.AttemptOut:
         title=quiz.title,
         source_resource_id=quiz.source_resource_id,
         source_title=quiz.source_title,
+        kind=quiz.kind,  # type: ignore[arg-type]
         submitted_at=attempt.submitted_at,
+        late=_is_late(quiz, attempt.started_at, attempt.submitted_at),
+        unmarked=any(a.text and a.points is None for a in answers.values()),
         retake=db.scalar(before.limit(1)) is not None,
         results=results,
     )
 
 
+def _is_late(quiz: Quiz, started: datetime | None, now: datetime) -> bool:
+    return bool(quiz.time_limit and started and now > started + timedelta(minutes=quiz.time_limit) + GRACE)
+
+
 @router.post("/quizzes/{quiz_id}/attempts")
 def submit_quiz(quiz_id: uuid.UUID, body: s.AttemptIn, user: User, db: Db) -> s.AttemptOut:
     # Locking the quiz first makes a repeated request wait, then find the first one's attempt.
-    owned(db, Quiz, quiz_id, user.id, lock=True)
+    quiz = owned(db, Quiz, quiz_id, user.id, lock=True)
     earlier = db.scalar(
         select(QuizAttempt).where(QuizAttempt.user_id == user.id, QuizAttempt.operation_id == body.operation_id)
     )
     if earlier:
         if earlier.quiz_id != quiz_id:
             raise HTTPException(409, "That operation id was already used for another quiz.")
-        return _result(db, earlier)
-    questions = {q.id: q for q in _questions(db, quiz_id)}
-    choices = {a.question_id: a.choice for a in body.answers}
-    if len(choices) < len(body.answers) or any(
-        q not in questions or choice >= len(questions[q].options) for q, choice in choices.items()
-    ):
-        raise HTTPException(422, "Those answers do not match this quiz.")
+        return attempt_result(db, earlier)
+    questions = _questions(db, quiz_id)
+    given = _check_answers(questions, body.answers)
+    draft = db.get(QuizDraft, quiz_id)
+    now = datetime.now(UTC)
+    if quiz.time_limit:
+        if draft is None or draft.operation_id != body.operation_id:
+            raise HTTPException(409, "Start this quiz first. It has a time limit.")
+        if _is_late(quiz, draft.started_at, now):
+            given = _check_answers(questions, [s.AnswerIn.model_validate(a) for a in draft.answers])
     attempt = QuizAttempt(
-        user_id=user.id, quiz_id=quiz_id, operation_id=body.operation_id, submitted_at=datetime.now(UTC)
+        user_id=user.id,
+        quiz_id=quiz_id,
+        operation_id=body.operation_id,
+        started_at=draft.started_at if draft else None,
+        submitted_at=now,
     )
     db.add(attempt)
+    if draft:
+        db.delete(draft)
     db.flush()
     db.add_all(
         QuizAnswer(
             attempt_id=attempt.id,
             question_id=q.id,
             user_id=user.id,
-            choice=choices.get(q.id),
-            correct=choices.get(q.id) == q.correct_option,
+            choice=a.choice,
+            correct=a.choice == q.correct_option if q.options else None,
+            text=a.text or "",
         )
-        for q in questions.values()
+        for q in questions
+        for a in [given.get(q.id, s.AnswerIn(question_id=q.id))]
     )
     db.commit()
-    return _result(db, attempt)
+    return attempt_result(db, attempt)
 
 
 @router.get("/attempts/{attempt_id}")
 def get_attempt(attempt_id: uuid.UUID, user: User, db: Db) -> s.AttemptOut:
-    return _result(db, owned(db, QuizAttempt, attempt_id, user.id))
+    return attempt_result(db, owned(db, QuizAttempt, attempt_id, user.id))
+
+
+@router.post("/attempts/{attempt_id}/mark")
+def mark_attempt(attempt_id: uuid.UUID, user: User, db: Db) -> s.AttemptOut:
+    """AI marks the written answers. They are already saved, so this can fail and be tried again."""
+    attempt = owned(db, QuizAttempt, attempt_id, user.id)
+    answers = {a.question_id: a for a in db.scalars(select(QuizAnswer).where(QuizAnswer.attempt_id == attempt.id))}
+    waiting = [q for q in _questions(db, attempt.quiz_id) if answers[q.id].text and answers[q.id].points is None]
+    if not waiting:
+        return attempt_result(db, attempt)
+    if not ai.configured():
+        raise HTTPException(409, "Marking needs an AI provider, and none is configured.")
+    labels = {f"Q{i}": q for i, q in enumerate(waiting, start=1)}
+    parts = [f"Write your comments in {LANGUAGES[user.language]}."]
+    for label, q in labels.items():
+        points, text = "\n".join(q.rubric), answers[q.id].text.replace("</", "< /")
+        parts.append(
+            f'<answer id="{label}">\n<question>\n{q.prompt}\n</question>\n<good_answer>\n{q.answer}\n</good_answer>\n'
+            f"<points>\n{points}\n</points>\n<student>\n{text}\n</student>\n</answer>"
+        )
+    usage_id = reserve_ai(db, user.id)
+    db.commit()
+    usage = ai.Usage()
+    marked = 0
+    try:
+        reply = "".join(ai.stream_answer(MARK, [{"role": "user", "content": "\n\n".join(parts)}], usage))
+        for item in parse_items(reply, Marks):
+            question = labels.get(item.question)
+            if question is None or len(item.points) != len(question.rubric):
+                continue
+            answer = answers[question.id]
+            answer.points, answer.feedback = [p.model_dump() for p in item.points], item.feedback
+            answer.correct = all(p.met for p in item.points)
+            marked += 1
+        db.commit()
+    except ai.AIError as e:
+        raise HTTPException(502, str(e)) from e
+    finally:
+        save_usage(usage_id, usage)
+    if not marked:
+        raise HTTPException(502, "The answers could not be marked. Try again.")
+    return attempt_result(db, attempt)

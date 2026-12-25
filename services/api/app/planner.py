@@ -6,12 +6,13 @@ Only the student's own choices are stored. No AI is involved, and the same data 
 import uuid
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta, tzinfo
 from math import ceil
+from statistics import median
 
 from fastapi import APIRouter, HTTPException
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -22,9 +23,10 @@ from app.config import get_settings
 from app.mastery import COUNTED, DELAY, NEEDED, Answer, weigh
 from app.misconceptions import ORDER, find
 from app.models import (
-    Card,
+    ConceptNeed,
     PlanDay,
     PlanTopic,
+    PlanWeekday,
     Profile,
     Quiz,
     QuizAnswer,
@@ -37,19 +39,18 @@ from app.models import (
     Subject,
 )
 from app.owned import owned
-from app.routes import TimeZone, time_zone
+from app.routes import TimeZone, due_by_day, time_zone
 from app.tutor import used_today
 
 router = APIRouter(prefix="/plan", tags=["plan"])
 
 SHOWN_DAYS = 7
 HORIZON = 60  # days looked ahead to see whether everything fits before an exam
-# shortcut: the same rough times for everybody, measure each student's own once enough sessions are stored
-CARDS_PER_MINUTE = 2
-QUESTION_MINUTES = 2
 QUESTIONS = 5
-SHORTEST = 3 * QUESTION_MINUTES  # the length of a follow-up on a mix-up, and the least that any session gets
-STUDY_MINUTES = 25  # reading, and with AI the quiz after it. Shorter when the day has less room
+FEWEST = 3  # the questions of a follow-up on a mix-up, and the least that any session gets
+# shortcut: reading time is the same guess for everybody, because the reader does not measure it
+READING_MINUTES = 15
+ENOUGH_REVIEWS, ENOUGH_QUIZZES = 30, 5  # before the student's own pace is used
 KNOWN = 0.75  # from this estimate on, a topic with a later check rests
 REST = timedelta(days=14)
 READ_AGAIN = timedelta(days=7)
@@ -57,7 +58,58 @@ URGENT_DAYS = 30
 IMPORTANCE = {"low": 0.0, "normal": 0.5, "high": 1.0}
 
 
-@dataclass
+@dataclass(frozen=True)
+class Pace:
+    """Whole numbers, so that rounding never makes a day longer than it is."""
+
+    card_seconds: int = 30
+    question_minutes: int = 2
+    cards_measured: bool = False
+    questions_measured: bool = False
+
+    @property
+    def shortest(self) -> int:
+        return FEWEST * self.question_minutes
+
+    @property
+    def study(self) -> int:
+        """Reading, and with AI the quiz after it. Shorter when the day has less room."""
+        return READING_MINUTES + QUESTIONS * self.question_minutes
+
+    def cards_in(self, minutes: int) -> int:
+        return minutes * 60 // self.card_seconds
+
+    def minutes_for(self, cards: int) -> int:
+        return ceil(cards * self.card_seconds / 60)
+
+
+def measure_pace(db: Session, user_id: uuid.UUID) -> Pace:
+    """The middle value of the latest reviews and quizzes. A break in between hardly changes it."""
+    reviews = select(ReviewEvent.duration_ms).where(
+        ReviewEvent.user_id == user_id, ReviewEvent.duration_ms.is_not(None)
+    )
+    cards = [ms / 1000 for ms in db.scalars(reviews.order_by(ReviewEvent.reviewed_at.desc()).limit(200)) if ms]
+    given = func.count().filter(or_(QuizAnswer.choice.is_not(None), QuizAnswer.text != ""))
+    attempts = (
+        select(QuizAttempt.started_at, QuizAttempt.submitted_at, given)
+        .join(QuizAnswer, QuizAnswer.attempt_id == QuizAttempt.id)
+        .join(Quiz, Quiz.id == QuizAttempt.quiz_id)
+        # Writing takes longer, and the plan only makes multiple-choice quizzes.
+        .where(QuizAttempt.user_id == user_id, QuizAttempt.started_at.is_not(None), Quiz.kind != "written")
+        .group_by(QuizAttempt.id)
+        .order_by(QuizAttempt.submitted_at.desc())
+        .limit(20)
+    )
+    quizzes = [(end - start).total_seconds() / 60 / n for start, end, n in db.execute(attempts) if n and start]
+    pace = Pace()
+    if len(cards) >= ENOUGH_REVIEWS:
+        pace = replace(pace, card_seconds=min(120, max(5, ceil(median(cards)))), cards_measured=True)
+    if len(quizzes) >= ENOUGH_QUIZZES:
+        pace = replace(pace, question_minutes=min(5, max(1, ceil(median(quizzes)))), questions_measured=True)
+    return pace
+
+
+@dataclass(eq=False)  # two topics can point at each other in `after`
 class Topic:
     out: s.PlanTopicOut
     kind: s.TaskKind = "test"
@@ -69,10 +121,13 @@ class Topic:
     quiz_questions: int = 0
     limited: bool = False  # the quiz limit, and not the time, kept it out of the last day tried
     answers: list[Answer] = field(default_factory=list)
+    concepts: set[uuid.UUID] = field(default_factory=set)
+    after: list["Topic"] = field(default_factory=list)  # weak topics that this one builds on
+    pace: Pace = Pace()
 
     @property
     def least(self) -> int:
-        return max(SHORTEST, self.quiz_questions * QUESTION_MINUTES)
+        return max(self.pace.shortest, self.quiz_questions * self.pace.question_minutes)
 
     @property
     def makes_quiz(self) -> bool:
@@ -85,8 +140,8 @@ class Topic:
         if self.kind == "check" or (self.kind == "test" and self.quiz_id):
             return self.least
         if self.kind == "test":
-            return min(QUESTIONS, room // QUESTION_MINUTES) * QUESTION_MINUTES
-        return max(self.least, min(STUDY_MINUTES, room))
+            return min(QUESTIONS, room // self.pace.question_minutes) * self.pace.question_minutes
+        return max(self.least, min(self.pace.study, room))
 
     def score(self, day: date) -> float:
         exam, last = self.out.exam_date, self.out.last_answered_on
@@ -109,6 +164,8 @@ def schedule(
     minutes: Callable[[date], int],
     used: int,
     quizzes: tuple[int, int],
+    pace: Pace = Pace(),  # noqa: B008, it cannot be changed
+    usual: Callable[[date], int] | None = None,
 ) -> Schedule:
     """Fill each day without going over its minutes. `quizzes` is how many can be made today and on other days."""
     plan = Schedule()
@@ -139,14 +196,15 @@ def schedule(
 
         open_now = [t for t in waiting if t.ready <= day and (not t.out.exam_date or day < t.out.exam_date)]
         # A topic the student moved to this day comes first. The sort keeps the order of equal ones.
-        open_now.sort(key=lambda t: (t.out.moved_to != day, -t.score(day)))
+        rank = _ranks(open_now, day)
+        open_now.sort(key=lambda t: (t.out.moved_to != day, -rank[id(t)]))
         runnable = [t for t in open_now if t.minutes(room) and (not t.makes_quiz or quota)]
         least = runnable[0].least if runnable else 0
         # Cards may take half the day while topics wait, or a large backlog would push out everything else. On a short
         # day they take less, so that one session still fits.
         most = min(room // 2, room - least) if runnable else room
-        for_cards = min(backlog, most * CARDS_PER_MINUTE)
-        room -= ceil(for_cards / CARDS_PER_MINUTE)
+        for_cards = min(backlog, pace.cards_in(most))
+        room -= pace.minutes_for(for_cards)
         tasks = []
         for t in open_now:
             length = t.minutes(room)
@@ -160,32 +218,54 @@ def schedule(
                 s.PlanTaskOut(
                     kind=t.kind,
                     minutes=length,
-                    questions=min(QUESTIONS, length // QUESTION_MINUTES),
+                    questions=min(QUESTIONS, length // pace.question_minutes),
                     topic=t.out,
                     misconception_id=t.misconception_id,
                     quiz_id=t.quiz_id,
                 )
             )
-        more = min(backlog - for_cards, room * CARDS_PER_MINUTE)
+        more = min(backlog - for_cards, pace.cards_in(room))
         if for_cards + more:
             backlog -= for_cards + more
-            length = ceil((for_cards + more) / CARDS_PER_MINUTE)
+            length = pace.minutes_for(for_cards + more)
             tasks.insert(0, s.PlanTaskOut(kind="review", minutes=length, cards=for_cards + more))
         if n < SHOWN_DAYS:
-            plan.days.append(s.PlanDayOut(day=day, minutes=total, used=spent, tasks=tasks))
+            plan.days.append(
+                s.PlanDayOut(day=day, minutes=total, usual=(usual or minutes)(day), used=spent, tasks=tasks)
+            )
         else:
             plan.left_out += [s.LeftOutOut(topic=task.topic, reason="later") for task in tasks if task.topic]
 
     end = today + timedelta(days=ahead)
     for t in waiting:
         if t.out.exam_date and t.out.exam_date <= end:
-            need = max(t.least, t.minutes(STUDY_MINUTES))
+            need = max(t.least, t.minutes(pace.study))
             plan.left_out.append(
                 s.LeftOutOut(topic=t.out, reason="quiz_limit" if t.limited else "no_room", minutes=need)
             )
         else:
             plan.left_out.append(s.LeftOutOut(topic=t.out, reason="later"))
     return plan
+
+
+def _ranks(topics: list[Topic], day: date) -> dict[int, float]:
+    """Scores, with each weak topic just above the ones that build on it.
+
+    It only changes the order and never holds a topic back, because two chapters can each build on the other.
+    """
+    rank = {id(t): t.score(day) for t in topics}
+    for _ in range(len(topics)):  # long enough for any chain, and stops on cycles or once stable
+        changed = False
+        for t in topics:
+            for first in t.after:
+                if id(first) in rank and first.out.moved_to != day:
+                    wanted = rank[id(t)] + 0.001
+                    if wanted > rank[id(first)]:
+                        rank[id(first)] = wanted
+                        changed = True
+        if not changed:
+            break
+    return rank
 
 
 def _chapters(db: Session, user_id: uuid.UUID) -> dict[uuid.UUID, list[s.PlanTopicOut]]:
@@ -221,9 +301,9 @@ def _estimate(answered: int, correct: int) -> float:
     return (1 + correct) / (2 + answered)  # as in mastery.py
 
 
-def _load(db: Session, user_id: uuid.UUID, usual: int, now: datetime, zone: tzinfo) -> list[Topic]:
+def _load(db: Session, user_id: uuid.UUID, usual: int, pace: Pace, now: datetime, zone: tzinfo) -> list[Topic]:
     today = now.astimezone(zone).date()
-    by_resource = {r: [Topic(t) for t in topics] for r, topics in _chapters(db, user_id).items()}
+    by_resource = {r: [Topic(t, pace=pace) for t in topics] for r, topics in _chapters(db, user_id).items()}
     topics = [t for found in by_resource.values() for t in found]
 
     def topic_at(resource_id: uuid.UUID | None, page: int) -> Topic | None:
@@ -236,12 +316,14 @@ def _load(db: Session, user_id: uuid.UUID, usual: int, now: datetime, zone: tzin
         .join(QuizAttempt, QuizAttempt.id == QuizAnswer.attempt_id)
         .join(QuizQuestion, QuizQuestion.id == QuizAnswer.question_id)
         .join(Quiz, Quiz.id == QuizAttempt.quiz_id)
-        .where(QuizAnswer.user_id == user_id)
+        .where(QuizAnswer.user_id == user_id, Quiz.kind == "multiple_choice")
         .order_by(QuizAttempt.submitted_at, QuizAttempt.id, QuizQuestion.position)
     )
     for answer, attempt, question, resource_id in db.execute(answers):
         pages[question.id] = question.source_page
         if topic := topic_at(resource_id, question.source_page):
+            if question.concept_id:
+                topic.concepts.add(question.concept_id)
             topic.answers.append(
                 Answer(
                     quiz_id=attempt.quiz_id,
@@ -250,7 +332,7 @@ def _load(db: Session, user_id: uuid.UUID, usual: int, now: datetime, zone: tzin
                     question_id=question.id,
                     prompt=question.prompt,
                     choice=answer.choice,
-                    correct=answer.correct,
+                    correct=bool(answer.correct),
                     resource_id=resource_id,
                 )
             )
@@ -265,9 +347,13 @@ def _load(db: Session, user_id: uuid.UUID, usual: int, now: datetime, zone: tzin
             func.count(),
         )
         .join(QuizQuestion, QuizQuestion.quiz_id == Quiz.id)
-        .where(Quiz.user_id == user_id, ~select(QuizAttempt.id).where(QuizAttempt.quiz_id == Quiz.id).exists())
+        .where(
+            Quiz.user_id == user_id,
+            Quiz.kind == "multiple_choice",
+            ~select(QuizAttempt.id).where(QuizAttempt.quiz_id == Quiz.id).exists(),
+        )
         .group_by(Quiz.id)
-        .having(func.count() * QUESTION_MINUTES <= usual)  # a longer one would never fit
+        .having(func.count() * pace.question_minutes <= usual)  # a longer one would never fit
         .order_by(Quiz.created_at)
     )
     sizes: dict[uuid.UUID, int] = {}
@@ -299,6 +385,16 @@ def _load(db: Session, user_id: uuid.UUID, usual: int, now: datetime, zone: tzin
             if t.out.done_on:
                 again = date.max if date.max - t.out.done_on < READ_AGAIN else t.out.done_on + READ_AGAIN
                 t.ready = max(t.ready, again)
+
+    needs = select(ConceptNeed.concept_id, ConceptNeed.needs_id).where(ConceptNeed.user_id == user_id)
+    for concept_id, needs_id in db.execute(needs):
+        weak = [t for t in topics if needs_id in t.concepts and 1 - t.gap < KNOWN]
+        for t in topics:
+            if concept_id in t.concepts:
+                t.after += [first for first in weak if first is not t and first not in t.after]
+    for t in topics:
+        for first in t.after:
+            first.out.first_for.append(t.out.chapter or t.out.resource_title)
 
     if writes:
         held = [f for f in find(db, user_id).values() if f.status not in ("verified", "dismissed")]
@@ -332,70 +428,84 @@ def _load(db: Session, user_id: uuid.UUID, usual: int, now: datetime, zone: tzin
     return topics
 
 
-def _used_minutes(db: Session, user_id: uuid.UUID, since: datetime, topics: list[Topic], minutes: int) -> int:
+def _used_minutes(
+    db: Session, user_id: uuid.UUID, since: datetime, topics: list[Topic], minutes: int, pace: Pace
+) -> int:
     """A rough count of what was done today, with the same times the plan uses."""
     reviews = select(func.count()).where(ReviewEvent.user_id == user_id, ReviewEvent.reviewed_at >= since)
     answers = (
         select(func.count())
         .select_from(QuizAnswer)
         .join(QuizAttempt, QuizAttempt.id == QuizAnswer.attempt_id)
-        .where(QuizAnswer.user_id == user_id, QuizAnswer.choice.is_not(None), QuizAttempt.submitted_at >= since)
+        .where(
+            QuizAnswer.user_id == user_id,
+            or_(QuizAnswer.choice.is_not(None), QuizAnswer.text != ""),
+            QuizAttempt.submitted_at >= since,
+        )
     )
     reading = 0
     for t in topics:
         if t.out.done_on == since.date():
-            reading += min(STUDY_MINUTES, minutes)
+            reading += min(pace.study, minutes)
         elif t.answers and t.answers[-1].submitted_at >= since:
             before = weigh(a for a in t.answers if a.submitted_at < since)
             answered, correct = before.count(*COUNTED), before.count(*COUNTED, correct=True)
             if (
                 answered >= NEEDED and _estimate(answered, correct) < KNOWN
             ):  # it was planned with reading before the quiz
-                reading += STUDY_MINUTES - QUESTIONS * QUESTION_MINUTES
-    cards = ceil((db.scalar(reviews) or 0) / CARDS_PER_MINUTE)
-    return cards + (db.scalar(answers) or 0) * QUESTION_MINUTES + reading
+                reading += READING_MINUTES
+    cards = pace.minutes_for(db.scalar(reviews) or 0)
+    return cards + (db.scalar(answers) or 0) * pace.question_minutes + reading
 
 
 def build(db: Session, user: Profile, zone: tzinfo, now: datetime) -> s.PlanOut:
     today = now.astimezone(zone).date()
-    usual = user.daily_minutes
-    if usual is None:
-        return s.PlanOut(minutes=None, shortest=SHORTEST, days=[], left_out=[])
+    normal = user.daily_minutes
+    pace = measure_pace(db, user.id)
+    shown = s.PaceOut(**asdict(pace))
+    if normal is None:
+        return s.PlanOut(minutes=None, shortest=pace.shortest, pace=shown, days=[], left_out=[])
+    weekly = {w.weekday: w.minutes for w in db.scalars(select(PlanWeekday).where(PlanWeekday.user_id == user.id))}
     changed = {d.day: d.minutes for d in db.scalars(select(PlanDay).where(PlanDay.user_id == user.id))}
-    most = max([usual, *(m for d, m in changed.items() if d >= today)])
-    topics = _load(db, user.id, most, now, zone)
+
+    def usual(day: date) -> int:
+        return weekly.get(day.weekday(), normal)
+
+    def minutes(day: date) -> int:
+        return changed.get(day, usual(day))
+
+    most = max(minutes(today + timedelta(days=n)) for n in range(HORIZON))
+    topics = _load(db, user.id, most, pace, now, zone)
     since = datetime.combine(today, datetime.min.time(), zone)
-    used = _used_minutes(db, user.id, since, topics, changed.get(today, usual))
+    used = _used_minutes(db, user.id, since, topics, minutes(today), pace)
     # An untaken quiz only helps if it fits on an eligible day; otherwise a shorter new one can be scheduled instead.
     writes = ai.configured()
     for t in topics:
         if t.quiz_id and t.out.exam_date:
             end = min(t.out.exam_date, today + timedelta(days=HORIZON))
             days = (today + timedelta(days=i) for i in range(max(0, (end - today).days)))
-            room = (max(0, changed.get(d, usual) - (used if d == today else 0)) for d in days if d >= t.ready)
+            room = (max(0, minutes(d) - (used if d == today else 0)) for d in days if d >= t.ready)
             best = max([0, *room])
-            if t.quiz_questions * QUESTION_MINUTES > best:
+            if t.quiz_questions * pace.question_minutes > best:
                 t.quiz_id, t.quiz_questions = None, 0
                 if not writes:
                     t.kind = "read"
                     if t.out.done_on and not t.out.moved_to:
                         again = date.max if date.max - t.out.done_on < READ_AGAIN else t.out.done_on + READ_AGAIN
                         t.ready = max(t.ready, again)
-    cards = Counter(
-        # A card due later today cannot be reviewed yet, so it is planned for tomorrow.
-        today if due <= now else max(due.astimezone(zone).date(), today + timedelta(days=1))
-        for due in db.scalars(select(Card.due_at).where(Card.user_id == user.id))
-    )
+    cards = due_by_day(db, user.id, zone, now)
     limit = get_settings().daily_ai_quizzes
     plan = schedule(
         topics,
         cards,
         today,
-        lambda day: changed.get(day, usual),
+        minutes,
         used,
         (max(0, limit - used_today(db, user.id)[2]), limit),
+        pace,
+        usual,
     )
-    return s.PlanOut(minutes=usual, shortest=SHORTEST, days=plan.days, left_out=plan.left_out)
+    return s.PlanOut(minutes=normal, shortest=pace.shortest, pace=shown, days=plan.days, left_out=plan.left_out)
 
 
 @router.get("")
@@ -419,10 +529,14 @@ def change_topic(body: s.PlanTopicIn, user: User, db: Db) -> None:
 
 @router.put("/days/{day}", status_code=204)
 def change_day(day: date, body: s.PlanDayIn, user: User, db: Db) -> None:
-    """Another number of minutes for one day, such as 0 for a day off. Empty means the usual minutes."""
-    if body.minutes is None:
+    """Other minutes for one day, such as 0 for a day off, or for its weekday in every week. Empty means as usual."""
+    # A change for every week replaces the one for this day, or it would not show here.
+    if body.minutes is None or body.every_week:
         db.execute(delete(PlanDay).where(PlanDay.user_id == user.id, PlanDay.day == day))
-    else:
-        row = insert(PlanDay).values(user_id=user.id, day=day, minutes=body.minutes)
-        db.execute(row.on_conflict_do_update(index_elements=["user_id", "day"], set_={"minutes": body.minutes}))
+    table, key = (PlanWeekday, {"weekday": day.weekday()}) if body.every_week else (PlanDay, {"day": day})
+    if body.minutes is not None:
+        row = insert(table).values(user_id=user.id, minutes=body.minutes, **key)
+        db.execute(row.on_conflict_do_update(index_elements=["user_id", *key], set_={"minutes": body.minutes}))
+    elif body.every_week:
+        db.execute(delete(PlanWeekday).where(PlanWeekday.user_id == user.id, PlanWeekday.weekday == day.weekday()))
     db.commit()

@@ -44,10 +44,10 @@ def test_decks_group_cards_and_deleting_one_keeps_them(client):
     due = client.get("reviews/due", params={"deck_id": deck}).json()
     assert (due["total"], due["cards"][0]["id"]) == (1, card["id"])
 
-    edit = {"kind": "basic", "front": "New", "back": "A", "choices": [], "deck_id": deck}
+    edit = {"kind": "basic", "front": "New", "back": "A", "hint": "", "choices": [], "deck_id": deck}
     assert client.put(f"cards/{card['id']}", json=edit).json()["deck_id"] == deck
     # Leaving out a field must fail, not quietly move the card or change its type.
-    for name in ("kind", "choices", "deck_id"):
+    for name in ("kind", "hint", "choices", "deck_id"):
         partial = {k: v for k, v in edit.items() if k != name}
         assert client.put(f"cards/{card['id']}", json=partial).status_code == 422
     assert client.delete(f"decks/{deck}").status_code == 204

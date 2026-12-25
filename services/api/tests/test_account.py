@@ -40,9 +40,15 @@ def fill(client, book):
             )
         )
         db.commit()
-    submit(client, add_quiz(client, book, ideas=[{0: "A wrong idea"}]), {0: 1})
+    quiz = add_quiz(client, book, ideas=[{0: "A wrong idea"}])
+    submit(client, quiz, {0: 1})
+    client.post(f"quizzes/{quiz}/draft")
+    submit(client, add_quiz(client, book, concepts=["Paging", "Frames"]), {0: 1})
+    ids = {c["name"]: c["id"] for c in client.get("learning/mastery").json()["concepts"]}
+    client.put(f"learning/concepts/{ids['Paging']}/needs", json={"needs": [ids["Frames"]]})
     client.put("plan/topics", json={"resource_id": rid, "chapter": "Chapter 7 Deadlocks", "importance": "high"})
     client.put("plan/days/2027-01-01", json={"minutes": 0})
+    client.put("plan/days/2027-01-02", json={"minutes": 0, "every_week": True})
     card = client.post("cards", json={"subject_id": book["subject_id"], "front": "Q", "back": "ಉತ್ತರ"}).json()
     client.post("reviews", json={"operation_id": str(uuid.uuid4()), "card_id": card["id"], "rating": 3})
 

@@ -3,7 +3,19 @@ import logging
 from fastapi import FastAPI
 from sqlalchemy import text
 
-from app import extension, mastery, misconceptions, planner, quizzes, routes, suggestions, tutor
+from app import (
+    card_import,
+    concepts,
+    extension,
+    mastery,
+    misconceptions,
+    planner,
+    quizzes,
+    reasoning,
+    routes,
+    suggestions,
+    tutor,
+)
 from app.auth import Db
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -20,10 +32,13 @@ app = FastAPI(
 )
 app.include_router(routes.router, prefix="/api/v1")
 app.include_router(tutor.router, prefix="/api/v1")
+app.include_router(card_import.router, prefix="/api/v1")
 app.include_router(suggestions.router, prefix="/api/v1")
 app.include_router(quizzes.router, prefix="/api/v1")
 app.include_router(mastery.router, prefix="/api/v1")
+app.include_router(concepts.router, prefix="/api/v1")
 app.include_router(misconceptions.router, prefix="/api/v1")
+app.include_router(reasoning.router, prefix="/api/v1")
 app.include_router(planner.router, prefix="/api/v1")
 app.include_router(extension.router, prefix="/api/v1")
 

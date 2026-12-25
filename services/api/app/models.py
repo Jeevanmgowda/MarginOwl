@@ -63,6 +63,7 @@ class Profile(Base):
     study_year: Mapped[str] = mapped_column(server_default="")
     study_time: Mapped[str] = mapped_column(server_default="")
     daily_minutes: Mapped[int | None]
+    recall_target: Mapped[float] = mapped_column(server_default="0.9")  # how likely a due card should still be known
     onboarded_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = created()
 
@@ -229,6 +230,7 @@ class CardContent:
     kind: Mapped[str] = mapped_column(server_default="basic")
     front: Mapped[str]
     back: Mapped[str]
+    hint: Mapped[str] = mapped_column(server_default="")
     choices: Mapped[list[str]] = mapped_column(server_default="[]")  # only the wrong ones, the right one is `back`
     source_resource_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("resources.id", ondelete="SET NULL"), index=True
@@ -278,6 +280,7 @@ class ReviewEvent(Base):
     operation_id: Mapped[uuid.UUID]
     rating: Mapped[int]
     duration_ms: Mapped[int | None]
+    hint_used: Mapped[bool] = mapped_column(server_default="false")
     state_before: Mapped[dict[str, Any]]
     state_after: Mapped[dict[str, Any]]
     scheduler_version: Mapped[str]
@@ -294,11 +297,25 @@ class Concept(Base):
     subject_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("subjects.id", ondelete="CASCADE"))
     name: Mapped[str]
     key: Mapped[str]  # the name without differences in case and spacing
+    # Set on an old name, or on a concept that was joined with another. Questions only point to the other one.
+    merged_into_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("concepts.id", ondelete="CASCADE"), index=True)
     created_at: Mapped[datetime] = created()
+
+
+class ConceptNeed(Base):
+    """The student said that `needs_id` has to be understood before `concept_id`. There are never loops."""
+
+    __tablename__ = "concept_needs"
+    concept_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("concepts.id", ondelete="CASCADE"), primary_key=True)
+    needs_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("concepts.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    user_id: Mapped[uuid.UUID] = owner()
 
 
 class Quiz(Base):
     __tablename__ = "quizzes"
+    __table_args__ = (CheckConstraint("kind in ('multiple_choice','written')", name="kind"),)
     id: Mapped[uuid.UUID] = pk()
     user_id: Mapped[uuid.UUID] = owner()
     subject_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("subjects.id", ondelete="CASCADE"), index=True)
@@ -307,11 +324,13 @@ class Quiz(Base):
         ForeignKey("resources.id", ondelete="SET NULL"), index=True
     )
     source_title: Mapped[str]
+    kind: Mapped[str] = mapped_column(server_default="multiple_choice")
+    time_limit: Mapped[int | None]  # in minutes
     created_at: Mapped[datetime] = created()
 
 
 class QuizQuestion(Base):
-    """One question with one correct option. The options keep the order they were shuffled into."""
+    """Multiple choice has options in the order they were shuffled into. A written one has an answer and a rubric."""
 
     __tablename__ = "quiz_questions"
     __table_args__ = (UniqueConstraint("quiz_id", "position"),)
@@ -321,7 +340,9 @@ class QuizQuestion(Base):
     position: Mapped[int]
     prompt: Mapped[str]
     options: Mapped[list[str]]
-    correct_option: Mapped[int]
+    correct_option: Mapped[int | None]
+    answer: Mapped[str] = mapped_column(server_default="")
+    rubric: Mapped[list[str]] = mapped_column(server_default="[]")  # what a good answer has to say
     concept: Mapped[str]  # as written with the question, or the section heading when no concept was named
     concept_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("concepts.id", ondelete="SET NULL"), index=True)
     explanation: Mapped[str]
@@ -356,7 +377,7 @@ class QuizTrap(Base):
 
 
 class QuizAttempt(Base):
-    """Append-only, like review events. It is written once, already graded."""
+    """Append-only, like review events. Choices are graded at once, and AI adds its marks to written answers later."""
 
     __tablename__ = "quiz_attempts"
     __table_args__ = (UniqueConstraint("user_id", "operation_id"),)
@@ -364,7 +385,19 @@ class QuizAttempt(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"))
     quiz_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("quizzes.id", ondelete="CASCADE"), index=True)
     operation_id: Mapped[uuid.UUID]
+    started_at: Mapped[datetime | None]
     submitted_at: Mapped[datetime]
+
+
+class QuizDraft(Base):
+    """An attempt that is not finished. It is deleted when the attempt is submitted."""
+
+    __tablename__ = "quiz_drafts"
+    quiz_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("quizzes.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[uuid.UUID] = owner()
+    operation_id: Mapped[uuid.UUID]
+    started_at: Mapped[datetime]
+    answers: Mapped[list[Any]] = mapped_column(JSONB, server_default="[]")
 
 
 class QuizAnswer(Base):
@@ -375,7 +408,10 @@ class QuizAnswer(Base):
     )
     user_id: Mapped[uuid.UUID] = owner()
     choice: Mapped[int | None]  # empty when the student left it out
-    correct: Mapped[bool]
+    correct: Mapped[bool | None]  # empty for a written answer until it is marked
+    text: Mapped[str] = mapped_column(server_default="")
+    points: Mapped[list[Any] | None] = mapped_column(JSONB(none_as_null=True))  # AI's mark for each rubric entry
+    feedback: Mapped[str] = mapped_column(server_default="")
 
 
 class PlanTopic(Base):
@@ -397,6 +433,16 @@ class PlanDay(Base):
     __tablename__ = "plan_days"
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"), primary_key=True)
     day: Mapped[date] = mapped_column(primary_key=True)
+    minutes: Mapped[int]
+
+
+class PlanWeekday(Base):
+    """Minutes that repeat every week, for lectures or a job. A changed day in `PlanDay` wins."""
+
+    __tablename__ = "plan_weekdays"
+    __table_args__ = (CheckConstraint("weekday between 0 and 6", name="weekday"),)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"), primary_key=True)
+    weekday: Mapped[int] = mapped_column(primary_key=True)  # Monday is 0
     minutes: Mapped[int]
 
 

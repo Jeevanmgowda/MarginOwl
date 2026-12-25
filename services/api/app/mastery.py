@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app import schemas as s
 from app.auth import Db, User
-from app.models import Concept, Quiz, QuizAnswer, QuizAttempt, QuizQuestion
+from app.models import Concept, ConceptNeed, Quiz, QuizAnswer, QuizAttempt, QuizQuestion
 from app.owned import owned
 
 router = APIRouter(prefix="/learning", tags=["learning"])
@@ -117,6 +117,11 @@ def _summary(concept: Concept, evidence: Evidence) -> s.ConceptOut:
     )
 
 
+def concept_key(name: str) -> str:
+    """Only case and spacing are ignored. A looser match could count an answer towards a different idea."""
+    return " ".join(name.casefold().split())
+
+
 def answers_by_concept(
     db: Session, user_id: uuid.UUID, concept_id: uuid.UUID | None = None
 ) -> dict[uuid.UUID, tuple[Concept, list[Answer]]]:
@@ -127,7 +132,8 @@ def answers_by_concept(
         .join(QuizAnswer, QuizAnswer.question_id == QuizQuestion.id)
         .join(QuizAttempt, QuizAttempt.id == QuizAnswer.attempt_id)
         .join(Quiz, Quiz.id == QuizAttempt.quiz_id)
-        .where(Concept.user_id == user_id, QuizAnswer.user_id == user_id)
+        # AI marks written answers. That is an opinion, so it never counts towards an estimate.
+        .where(Concept.user_id == user_id, QuizAnswer.user_id == user_id, Quiz.kind == "multiple_choice")
         .order_by(QuizAttempt.submitted_at, QuizAttempt.id, QuizQuestion.position)
     )
     if concept_id:
@@ -142,7 +148,7 @@ def answers_by_concept(
                 question_id=answer.question_id,
                 prompt=prompt,
                 choice=answer.choice,
-                correct=answer.correct,
+                correct=bool(answer.correct),
                 resource_id=resource_id,
             )
         )
@@ -165,10 +171,22 @@ def get_mastery(user: User, db: Db) -> s.MasteryOut:
 @router.get("/concepts/{concept_id}")
 def get_concept(concept_id: uuid.UUID, user: User, db: Db) -> s.ConceptDetailOut:
     owned(db, Concept, concept_id, user.id)
-    found = _evidence(db, user.id, concept_id)
+    return concept_detail(db, user.id, concept_id)
+
+
+def concept_detail(db: Session, user_id: uuid.UUID, concept_id: uuid.UUID) -> s.ConceptDetailOut:
+    found = _evidence(db, user_id, concept_id)
     if not found:
         raise HTTPException(404, "Concept not found")
     concept, evidence = found[0]
+    links = select(ConceptNeed.concept_id, ConceptNeed.needs_id)
+    links = links.where((ConceptNeed.concept_id == concept_id) | (ConceptNeed.needs_id == concept_id))
+    rows = db.execute(links).all()
     return s.ConceptDetailOut(
-        model=MODEL, needed=NEEDED, concept=_summary(concept, evidence), evidence=evidence.items[::-1]
+        model=MODEL,
+        needed=NEEDED,
+        concept=_summary(concept, evidence),
+        evidence=evidence.items[::-1],
+        needs=[b for a, b in rows if a == concept_id],
+        needed_by=[a for a, b in rows if b == concept_id],
     )

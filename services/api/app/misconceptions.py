@@ -7,7 +7,7 @@ from itertools import groupby
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException
-from sqlalchemy import delete, exists, select
+from sqlalchemy import delete, exists, select, update
 from sqlalchemy.orm import Session
 
 from app import schemas as s
@@ -122,7 +122,16 @@ def forget_unused(db: Session, user_id: uuid.UUID) -> None:
     db.execute(delete(Misconception).where(Misconception.user_id == user_id, ~held))
 
 
-def result_of(q: QuizQuestion, choice: int | None, correct: bool) -> s.ResultOut:
+def join(db: Session, row: Misconception, into: Misconception) -> None:
+    """Two wordings of the same idea become one. It only stays dismissed when both were."""
+    moved = update(QuizTrap).where(QuizTrap.misconception_id == row.id)
+    db.execute(moved.values(misconception_id=into.id))
+    into.dismissed_at = into.dismissed_at if row.dismissed_at else None
+    db.delete(row)
+    db.flush()
+
+
+def result_of(q: QuizQuestion, choice: int | None, correct: bool | None) -> s.ResultOut:
     return s.ResultOut(
         id=q.id,
         prompt=q.prompt,
@@ -130,6 +139,8 @@ def result_of(q: QuizQuestion, choice: int | None, correct: bool) -> s.ResultOut
         choice=choice,
         correct=correct,
         correct_option=q.correct_option,
+        answer=q.answer,
+        points=[s.PointOut(text=p, met=None) for p in q.rubric],
         concept=q.concept,
         concept_id=q.concept_id,
         explanation=q.explanation,
@@ -185,6 +196,16 @@ def get_misconception(misconception_id: uuid.UUID, user: User, db: Db) -> s.Misc
             )
         )
     return s.MisconceptionDetailOut(misconception=summary(found), evidence=evidence)
+
+
+@router.post("/{misconception_id}/join")
+def join_misconceptions(misconception_id: uuid.UUID, body: s.JoinIn, user: User, db: Db) -> s.MisconceptionOut:
+    found, into = find_one(db, user.id, misconception_id), find_one(db, user.id, body.into)
+    if found.row.id == into.row.id or found.concept.id != into.concept.id:
+        raise HTTPException(422, "Choose another mix-up about the same concept.")
+    join(db, found.row, into.row)
+    db.commit()
+    return summary(find_one(db, user.id, into.row.id))
 
 
 @router.put("/{misconception_id}")

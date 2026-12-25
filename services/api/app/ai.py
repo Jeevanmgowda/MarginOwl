@@ -12,7 +12,7 @@ import openai
 
 from app.config import get_settings
 from app.models import EMBEDDING_DIMENSIONS
-from app.prompts import CARDS, FOLLOW_UP, QUIZ
+from app.prompts import CARDS, FOLLOW_UP, MARK, QUIZ, REASON, WRITTEN_QUIZ
 
 log = logging.getLogger(__name__)
 
@@ -59,6 +59,12 @@ def stream_answer(system: str, messages: list[Any], usage: Usage) -> Iterator[st
         elif system == QUIZ:
             follow_up = FOLLOW_UP in messages[-1]["content"]
             yield from _demo_follow_up(messages) if follow_up else _demo_cards(messages, ("multiple_choice",))
+        elif system == WRITTEN_QUIZ:
+            yield from _demo_written(messages)
+        elif system == MARK:
+            yield from _demo_mark(messages)
+        elif system == REASON:
+            yield from _demo_reason(messages)
         else:
             yield from _demo(messages)
     else:
@@ -173,6 +179,40 @@ def _demo_follow_up(messages: list[Any]) -> Iterator[str]:
                 )
 
 
+def _long_words(text: str) -> list[str]:
+    return sorted(set(re.findall(r"[^\W\d_]{4,}", text)), key=lambda w: (-len(w), w))
+
+
+def _demo_written(messages: list[Any]) -> Iterator[str]:
+    """Asks for the first sentence of each passage. Its longest words are the points to mention."""
+    for label, page, section, text in DEMO_PASSAGE.findall(messages[-1]["content"]):
+        sentence = re.split(r"(?<=[.!?])\s", " ".join(text.split()))[0]
+        words = _long_words(sentence)[:2]
+        if len(words) == 2:
+            item = {"source": label, "concept": section, "front": f"What does page {page} say first?", "back": sentence}
+            yield json.dumps(item | {"points": [f"Mentions {word}" for word in words]}) + "\n"
+
+
+def _demo_mark(messages: list[Any]) -> Iterator[str]:
+    """A point is met when the answer has its last word."""
+    answers = r'<answer id="(Q\d+)">.*?<points>\n(.*?)\n</points>\n<student>\n(.*?)\n</student>'
+    for label, points, text in re.findall(answers, messages[-1]["content"], re.S):
+        marks = []
+        for point in points.splitlines():
+            word = point.split()[-1]
+            met = word.casefold() in text.casefold()
+            marks.append({"met": met, "comment": f"“{word}” is {'there' if met else 'missing'}."})
+        yield json.dumps({"question": label, "points": marks, "feedback": "Demo marks. No AI model was used."}) + "\n"
+
+
+def _demo_reason(messages: list[Any]) -> Iterator[str]:
+    """The student's first sentence is taken as the idea. The word "slip" makes it a slip."""
+    said = re.findall(r"<student>\n(.*?)\n</student>", messages[-1]["content"], re.S)[-1]
+    slip = "slip" in said.casefold()
+    sentence = re.split(r"(?<=[.!?])\s", " ".join(said.split()))[0]
+    yield json.dumps({"slip": slip, "belief": "" if slip else sentence[:300]})
+
+
 def _demo_cards(messages: list[Any], kinds: tuple[str, ...]) -> Iterator[str]:
     """Turns one sentence of each passage into a card or a quiz question."""
     passages = DEMO_PASSAGE.findall(messages[-1]["content"])
@@ -183,7 +223,7 @@ def _demo_cards(messages: list[Any], kinds: tuple[str, ...]) -> Iterator[str]:
             continue
         kind = kinds[i % len(kinds)]
         card: dict[str, Any] = {"source": label, "kind": kind, "back": words[0]}
-        card |= {"concept": section, "explanation": sentence}
+        card |= {"concept": section, "explanation": sentence, "hint": f"It has {len(words[0])} letters"}
         if kind == "cloze":
             card |= {"front": sentence.replace(words[0], f"[[{words[0]}]]", 1), "back": ""}
         elif kind == "multiple_choice":

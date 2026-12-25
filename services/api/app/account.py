@@ -9,6 +9,7 @@ from app.models import (
     Bookmark,
     Card,
     Concept,
+    ConceptNeed,
     Conversation,
     Deck,
     Highlight,
@@ -17,10 +18,12 @@ from app.models import (
     Misconception,
     PlanDay,
     PlanTopic,
+    PlanWeekday,
     Profile,
     Quiz,
     QuizAnswer,
     QuizAttempt,
+    QuizDraft,
     QuizQuestion,
     QuizTrap,
     Resource,
@@ -40,8 +43,8 @@ def export(db: Session, user: Profile) -> dict[str, Any]:
     owned_tables = (
         *(Subject, Resource, Highlight, Bookmark, Conversation),
         *(Deck, Card, Suggestion, ReviewEvent, UsageEvent),
-        *(Concept, Quiz, QuizQuestion, QuizAttempt, QuizAnswer),
-        *(Misconception, QuizTrap, PlanTopic, PlanDay),
+        *(Concept, ConceptNeed, Quiz, QuizQuestion, QuizAttempt, QuizAnswer, QuizDraft),
+        *(Misconception, QuizTrap, PlanTopic, PlanDay, PlanWeekday),
     )
     queries: dict[str, Select[Any]] = {"profiles": select(Profile).where(Profile.id == user.id)}
     for model in owned_tables:

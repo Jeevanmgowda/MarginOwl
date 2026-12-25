@@ -65,6 +65,7 @@ class ProfileIn(Out):
     study_year: OptionalText = ""
     study_time: Literal["", "morning", "afternoon", "evening", "night"] = ""
     daily_minutes: Annotated[int, Field(ge=5, le=1440)] | None = None
+    recall_target: Annotated[float, Field(ge=0.7, le=0.97)] = 0.9
 
 
 class MeOut(ProfileIn):
@@ -225,6 +226,7 @@ class CardContent(BaseModel):
     kind: CardKind = "basic"
     front: ShortText
     back: Annotated[str, StringConstraints(strip_whitespace=True, max_length=8000)] = ""
+    hint: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] = ""
     choices: Annotated[list[Annotated[str, _limit(500)]], Field(max_length=5)] = []
 
     @model_validator(mode="after")
@@ -275,6 +277,7 @@ class CardIn(CardContent):
 class CardEdit(CardContent):
     # Required, so an edit that leaves one out cannot reset it.
     kind: CardKind
+    hint: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
     choices: Annotated[list[Annotated[str, _limit(500)]], Field(max_length=5)]
     deck_id: uuid.UUID | None
 
@@ -286,6 +289,7 @@ class SuggestionOut(Out):
     kind: CardKind
     front: str
     back: str
+    hint: str
     choices: list[str]
     source_resource_id: uuid.UUID | None
     source_title: str
@@ -335,6 +339,11 @@ class DueOut(BaseModel):
     cards: list[DueCardOut]
 
 
+class DayCards(BaseModel):
+    day: date
+    cards: int
+
+
 class ReviewIn(BaseModel):
     operation_id: uuid.UUID
     card_id: uuid.UUID
@@ -342,6 +351,31 @@ class ReviewIn(BaseModel):
     duration_ms: Annotated[int, Field(ge=0, le=86_400_000)] | None = None
     # How long ago it happened, for a review made offline. An age is right even when the clock of the device is not.
     age_ms: Annotated[int, Field(ge=0, le=10**13)] = 0
+    hint_used: bool = False
+
+
+class PastReviewOut(BaseModel):
+    reviewed_at: datetime
+    rating: int
+    hint_used: bool
+    due_at: datetime  # when it was planned to come back
+
+
+class ForecastOut(BaseModel):
+    days: list[DayCards]  # from today on
+    later: int
+
+
+class SkippedRow(BaseModel):
+    row: int  # the line in the file
+    reason: str
+
+
+class ImportOut(BaseModel):
+    saved: bool
+    count: int  # cards added, or that would be
+    first: list[CardContent]
+    skipped: list[SkippedRow]
 
 
 class ReviewOut(BaseModel):
@@ -351,8 +385,19 @@ class ReviewOut(BaseModel):
     duplicate: bool
 
 
+QuizKind = Literal["multiple_choice", "written"]
+
+
 class QuizIn(PartIn):
     count: Annotated[int, Field(ge=1, le=15)] = 10
+    kind: QuizKind = "multiple_choice"
+    time_limit: Annotated[int, Field(ge=1, le=180)] | None = None  # in minutes
+
+    @model_validator(mode="after")
+    def check_count(self) -> Self:
+        if self.kind == "written" and self.count > 5:
+            raise ValueError("A quiz with written answers has at most 5 questions.")
+        return self
 
 
 class QuizOut(Out):
@@ -361,6 +406,8 @@ class QuizOut(Out):
     title: str
     source_resource_id: uuid.UUID | None
     source_title: str
+    kind: QuizKind
+    time_limit: int | None
     question_count: int = 0
     attempts: int = 0
     last_attempt_id: uuid.UUID | None = None
@@ -381,12 +428,26 @@ class QuestionOut(Out):
 
 
 class QuizQuestionsOut(QuizOut):
-    questions: list[QuestionOut]
+    started: bool  # there is an attempt to go on with
+    questions: list[QuestionOut]  # empty for a timed quiz that has not been started
 
 
 class AnswerIn(BaseModel):
     question_id: uuid.UUID
-    choice: Annotated[int, Field(ge=0)]
+    choice: Annotated[int, Field(ge=0)] | None = None
+    text: Annotated[str, StringConstraints(strip_whitespace=True, max_length=4000)] | None = None
+
+
+class DraftIn(BaseModel):
+    operation_id: uuid.UUID
+    answers: Annotated[list[AnswerIn], Field(max_length=100)]
+
+
+class DraftOut(BaseModel):
+    operation_id: uuid.UUID
+    answers: list[AnswerIn]
+    seconds_left: int | None  # empty without a time limit
+    questions: list[QuestionOut]
 
 
 class AttemptIn(BaseModel):
@@ -394,10 +455,20 @@ class AttemptIn(BaseModel):
     answers: Annotated[list[AnswerIn], Field(max_length=100)]  # a question left out counts as unanswered
 
 
+class PointOut(BaseModel):
+    text: str
+    met: bool | None  # empty until AI has marked the answer
+    comment: str = ""
+
+
 class ResultOut(QuestionOut):
     choice: int | None
-    correct: bool
-    correct_option: int
+    correct: bool | None  # empty for a written answer that is not marked
+    correct_option: int | None
+    text: str = ""  # what the student wrote
+    answer: str = ""  # a good written answer
+    points: list[PointOut] = []
+    feedback: str = ""  # written by AI, about a written answer
     concept: str
     concept_id: uuid.UUID | None
     explanation: str
@@ -414,7 +485,10 @@ class AttemptOut(BaseModel):
     title: str
     source_resource_id: uuid.UUID | None
     source_title: str
+    kind: QuizKind
     submitted_at: datetime
+    late: bool  # time ran out, so only what was saved before counts
+    unmarked: bool  # written answers that AI has not marked yet
     retake: bool  # the student had already seen the answers
     results: list[ResultOut]
 
@@ -461,6 +535,8 @@ class ConceptDetailOut(BaseModel):
     needed: int
     concept: ConceptOut
     evidence: list[EvidenceOut]
+    needs: list[uuid.UUID]  # concepts the student put first
+    needed_by: list[uuid.UUID]
 
 
 MisconceptionStatus = Literal["suspected", "confirmed", "practicing", "verified", "dismissed"]
@@ -495,6 +571,31 @@ class SightingOut(BaseModel):
 class MisconceptionDetailOut(BaseModel):
     misconception: MisconceptionOut
     evidence: list[SightingOut]
+
+
+class JoinIn(BaseModel):
+    into: uuid.UUID
+
+
+class ConceptIn(BaseModel):
+    name: Annotated[str, _limit(120)]
+
+
+class NeedsIn(BaseModel):
+    needs: Annotated[list[uuid.UUID], Field(max_length=20)]
+
+
+class ReasonIn(BaseModel):
+    text: Annotated[str, _limit(1000)]
+
+
+class ReasonOut(BaseModel):
+    slip: bool
+    belief: str  # empty when it was a slip
+
+
+class ReasonConfirmIn(BaseModel):
+    belief: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)]  # empty when it was a slip
 
 
 class DismissIn(BaseModel):
@@ -543,6 +644,7 @@ class PlanTopicOut(BaseModel):
     importance: Importance = "normal"
     moved_to: date | None = None
     done_on: date | None = None  # when the student said they had read it, which is no evidence of knowing it
+    first_for: list[str] = []  # topics that build on this one, which is not known well enough yet
 
 
 class PlanTaskOut(BaseModel):
@@ -558,6 +660,7 @@ class PlanTaskOut(BaseModel):
 class PlanDayOut(BaseModel):
     day: date
     minutes: int
+    usual: int  # without a change to this one day
     used: int  # roughly what was done today, 0 on other days
     tasks: list[PlanTaskOut]
 
@@ -568,9 +671,19 @@ class LeftOutOut(BaseModel):
     minutes: int = 0  # what it would still need when it does not fit before the exam
 
 
+class PaceOut(BaseModel):
+    """How long things take this student, or a rough guess until enough was measured."""
+
+    card_seconds: int
+    question_minutes: int
+    cards_measured: bool
+    questions_measured: bool
+
+
 class PlanOut(BaseModel):
     minutes: int | None  # the usual minutes a day. Without them there is no plan
     shortest: int  # the shortest day that has room for a new topic
+    pace: PaceOut
     days: list[PlanDayOut]
     left_out: list[LeftOutOut]  # every topic that is not in the days shown, with the reason
 
@@ -587,6 +700,7 @@ class PlanTopicIn(BaseModel):
 
 class PlanDayIn(BaseModel):
     minutes: Annotated[int, Field(ge=0, le=1440)] | None
+    every_week: bool = False  # the same weekday in every week, and not only this day
 
 
 ExtensionId = Annotated[str, Field(pattern=r"^[a-p]{32}$")]
