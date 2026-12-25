@@ -16,7 +16,7 @@ PostgreSQL 16 with pgvector. Models are in `services/api/app/models.py`. Migrati
 | `decks` | Named groups of cards inside a subject |
 | `cards` | Type, front, back, wrong choices, deck, source, FSRS state, due time. Multiple choice keeps its right answer in `back` |
 | `card_suggestions` | Cards written by AI that wait for approval. Adding one creates a card and deletes the suggestion |
-| `review_events` | Append-only reviews with the state before and after |
+| `review_events` | Append-only reviews. Ratings and times never change. The states before and after are worked out again when an earlier review arrives late from an offline device |
 | `quizzes` | Title, subject and source of each quiz |
 | `quiz_questions` | Question, options in their shown order, the right one, concept, explanation, page and quote |
 | `quiz_attempts` | Append-only. One row per finished attempt. A repeated request finds the first one by its operation id |

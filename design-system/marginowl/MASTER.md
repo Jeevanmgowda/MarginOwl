@@ -39,4 +39,5 @@ On phones the margin label moves above its content. This is the one signature el
 - Teal means "from your material": citations, the margin rule, evidence. Indigo means "act".
 - Status is always written in words. Colour only supports it.
 - An empty state says what to do next. An error says what happened and how to recover.
+- Offline is said in one quiet bar at the top, with what still works. Never leave a page loading without an end.
 - Dialogs trap focus, close with Escape and return focus to their opener.

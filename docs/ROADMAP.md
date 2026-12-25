@@ -30,7 +30,13 @@ Quiz features still to build: written answers graded against a rubric, a time li
 
 ## Phase 3: Mobile and external study
 
-Installable app, offline reviews and sync, Chrome extension.
+Built: an installable app, and offline flashcard reviews that are sent when the connection returns. Reviews go through `POST /reviews` with their age, so the `/sync/reviews` route of the specification is not needed.
+
+Next:
+
+1. Chrome extension: explain selected text and save it as a flashcard
+
+Offline features still to build: reading documents, bookmarks, the study plan, and reviewing a card more than once before the next connection.
 
 ## Phase 4: Advanced academic features
 

@@ -15,6 +15,13 @@ corepack pnpm dev
 
 Open http://localhost:3000 and sign in with any email. The first start takes longer while Python packages install. Data is kept in `~/.marginowl`.
 
+To try reviewing flashcards offline, run the finished app instead of the development one, open it once and then disconnect:
+
+```sh
+corepack pnpm build
+corepack pnpm start
+```
+
 Without an AI provider, Owl shows the passages that match a question but does not write explanations. To turn explanations on, copy `.env.example` to `.env` and set:
 
 ```sh
