@@ -249,6 +249,7 @@ async function auditor(page: Page, info: TestInfo, colorScheme: "light" | "dark"
 
 for (const theme of ["light", "dark"] as const) {
   test.describe(`accessible and fitting from 320 to 1920 pixels, ${theme}`, () => {
+    test.describe.configure({ timeout: 240_000 }); // many screens at nine widths each
     test("sign-in, subject and reader", async ({ page }, info) => {
       const { audit, errors } = await auditor(page, info, theme);
       await page.goto("/signin");

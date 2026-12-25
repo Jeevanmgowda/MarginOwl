@@ -154,7 +154,8 @@ test("a review the server cannot save does not hold up the others", async ({ pag
   await expect(page.getByText("1 card left")).toBeVisible();
   await review(page);
   await expect.poll(() => reviews(page)).toBe(1);
-  expect(await stored(page, "outbox")).toBe(1);
+  // The server counts it before its reply lets this device remove it.
+  await expect.poll(() => stored(page, "outbox")).toBe(1);
   await page.unrouteAll({ behavior: "ignoreErrors" });
   await page.reload();
   await expect.poll(() => reviews(page)).toBe(2);

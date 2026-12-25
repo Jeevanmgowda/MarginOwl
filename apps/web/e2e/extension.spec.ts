@@ -10,6 +10,9 @@ import { createSubject, PDF, signIn } from "./helpers";
 const FOLDER = path.join(__dirname, "../../extension/dist/chrome-mv3");
 const PASSAGE = "Four conditions must hold at the same time for a deadlock.";
 
+// Each test starts and closes its own browser, which can take a minute on a busy machine.
+base.describe.configure({ timeout: 240_000 });
+
 /** A browser with the extension installed, the way "Load unpacked" does it. */
 const test = base.extend<{ context: BrowserContext; panelUrl: string }>({
   context: async ({ channel, baseURL }, provide) => {
