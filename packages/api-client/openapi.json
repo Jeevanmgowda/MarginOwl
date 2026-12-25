@@ -4903,6 +4903,13 @@
               }
             ],
             "title": "Duration Ms"
+          },
+          "age_ms": {
+            "type": "integer",
+            "maximum": 10000000000000.0,
+            "minimum": 0.0,
+            "title": "Age Ms",
+            "default": 0
           }
         },
         "type": "object",
