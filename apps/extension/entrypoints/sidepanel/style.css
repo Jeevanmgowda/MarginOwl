@@ -1,0 +1,17 @@
+@import "../../../web/app/globals.css";
+@source "../../../web/components/ui.tsx";
+@source "../../../web/components/markdown.tsx";
+
+/* The website loads these fonts. The panel uses what is on the computer, so it opens at once. */
+:root {
+  --font-geist: "Geist";
+  --font-geist-mono: "Geist Mono";
+  --font-source-serif: "Source Serif 4";
+  --font-kannada: "Noto Sans Kannada";
+  --font-devanagari: "Noto Sans Devanagari";
+}
+
+/* Extension pages start with a smaller text size than web pages. */
+body {
+  font-size: 1rem;
+}
