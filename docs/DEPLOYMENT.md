@@ -19,5 +19,6 @@ uv run dramatiq app.worker --processes 1 --threads 2
 5. Build the web app with `MARGINOWL_API_URL` set to the API's address. It is fixed at build time.
 6. Check that the web host does not buffer server-sent events, or answers will arrive all at once. Its request size limit must allow 25 MB uploads. It must also wait at least 200 seconds for a reply, because suggested cards arrive all at once.
 7. Check the connection limit of the database. Each API process can open up to 30 connections, and the worker opens some of its own. If the host allows fewer, lower `MAX_SESSIONS` in `services/api/app/db.py`, but not below 5.
+8. Build the extension with `WXT_MARGINOWL_URL` set to the web address. If the Chrome Web Store gives it another id, add that id to `MARGINOWL_EXTENSION_IDS`.
 
 `/health` reports whether the API is up. Work through the list in [SECURITY.md](SECURITY.md) before inviting students.

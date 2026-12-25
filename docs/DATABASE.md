@@ -14,7 +14,7 @@ PostgreSQL 16 with pgvector. Models are in `services/api/app/models.py`. Migrati
 | `conversations`, `messages` | Questions and answers, with the evidence label |
 | `message_citations` | A copy of the evidence, so sources stay visible after a document is deleted |
 | `decks` | Named groups of cards inside a subject |
-| `cards` | Type, front, back, wrong choices, deck, source, FSRS state, due time. Multiple choice keeps its right answer in `back` |
+| `cards` | Type, front, back, wrong choices, deck, source (a document page or a web address), FSRS state, due time. Multiple choice keeps its right answer in `back` |
 | `card_suggestions` | Cards written by AI that wait for approval. Adding one creates a card and deletes the suggestion |
 | `review_events` | Append-only reviews. Ratings and times never change. The states before and after are worked out again when an earlier review arrives late from an offline device |
 | `quizzes` | Title, subject and source of each quiz |
@@ -26,6 +26,7 @@ PostgreSQL 16 with pgvector. Models are in `services/api/app/models.py`. Migrati
 | `quiz_traps` | Which wrong option of a question holds which wrong idea |
 | `plan_topics` | What the student decided about a chapter: importance, a day it was moved to, and when it was read. The plan is worked out and not stored |
 | `plan_days` | Days with other minutes than usual |
+| `extension_sessions` | Connected browsers. A one-time code, then a token, both only as hashes, with an end date |
 | `usage_events` | Tokens for each AI answer, batch of suggested cards or quiz, for limits |
 
 - Everything belongs to a student and is deleted with them.

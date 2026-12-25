@@ -1,6 +1,8 @@
 # Security
 
 - **Sessions.** Tokens are in HTTP-only, SameSite=Lax cookies, and Secure outside development. JavaScript cannot read them.
+- **Browser extension.** It has its own token instead of the website's session. The student agrees on the website, and a one-time code with PKCE becomes the token, which lasts 90 days and can be ended in Settings or in the panel. It opens only the list of subjects, adding cards and explaining a selection. A test calls every other route with it. Only known extension ids can ask.
+- **What the extension reads.** The text selected when the student clicks it or its menu, with the title and address of that page. It has no access to other sites and runs no code on pages by itself. The title and text go to the AI, the address does not.
 - **Development sign-in** needs no password. The API refuses to start with it when `MARGINOWL_ENV` is not `development`, and `pnpm dev` accepts connections from this computer only.
 - **Password reset.** The reply is the same whether or not the email has an account. The link is used only when the form is sent, because mail scanners open links. It gives a separate short-lived cookie that can change the password and nothing else.
 - **Account deletion** needs the email typed in full. It removes the database rows, the files and the Supabase user.

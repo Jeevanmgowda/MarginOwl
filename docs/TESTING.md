@@ -4,7 +4,7 @@
 |---|---|---|
 | API | `uv run pytest` in `services/api` | Extraction, search, answers, citations, scheduling, access, auth, marks, decks, card types, suggested cards, quizzes and their grading, concept evidence and estimates, misconceptions, the study plan, many requests at once, account export and deletion, provider adapters, and the [evaluation set](../services/api/evals/README.md). Real PostgreSQL, simulated outside services |
 | Web logic | `corepack pnpm test` | Highlighting, fill-in-the-blank cards, stream parsing, dates |
-| Browser | `corepack pnpm e2e` | The whole journey on desktop and phone sizes with the real API, queue and worker; marks and search; decks, card types and suggestions; quizzes; concepts; mix-ups; the study plan; offline reviews and the installable app; onboarding; export and deletion; failures and retries; accessibility and layout |
+| Browser | `corepack pnpm e2e` | The whole journey on desktop and phone sizes with the real API, queue and worker; marks and search; decks, card types and suggestions; quizzes; concepts; mix-ups; the study plan; offline reviews and the installable app; the extension, installed in a real browser; onboarding; export and deletion; failures and retries; accessibility and layout |
 
 Browser tests need `corepack pnpm build` first and use the demo AI provider. They use Edge on Windows. Elsewhere, run `corepack pnpm --filter @marginowl/web exec playwright install chromium`. The layout tests check nine widths from 320 to 1920 pixels in both themes, run axe at three of them, and save screenshots in `apps/web/test-results`.
 
@@ -21,6 +21,7 @@ On Windows, ending `pnpm e2e` (or closing the `pnpm dev` window instead of press
 - Whether the wrong ideas a real model writes match what students think.
 - Whether the session times and weights of the study plan suit real students.
 - Installing on real phones, and how long phones keep the saved cards.
+- The extension's real right-click menu, toolbar button and shortcut. They belong to the browser, so tests start what they do instead of clicking them.
 - Answer quality. The evaluation set measures search only, on short generated documents.
 - Password reset with a real email. The browser test simulates the sign-in service.
 - Real AI providers, Supabase, Redis, screen readers, Safari, Firefox and physical phones.

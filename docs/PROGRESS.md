@@ -10,25 +10,26 @@ Phase 1 now also has onboarding with a sample subject, highlights, bookmarks, se
 
 Phase 2 has started: decks, nine card types, AI card suggestions that wait for approval, multiple-choice quizzes that the server grades, concept estimates on Progress that show every answer behind them, mix-ups (wrong ideas that quiz answers fit, with follow-up questions that confirm them or clear them up), and a study plan.
 
-Phase 3 has started: the app can be installed, and saved flashcards can be reviewed without a connection.
+Phase 3 has started: the app can be installed, and saved flashcards can be reviewed without a connection. A browser extension explains selected text and saves it as a flashcard.
 
 ## Checks run on Windows 11, all passing
 
-- API: 208 tests, ruff, mypy. Search results are in [evals/README.md](../services/api/evals/README.md)
+- API: 223 tests, ruff, mypy. Search results are in [evals/README.md](../services/api/evals/README.md)
 - Web: 13 unit tests, ESLint, type check, production build
-- Browser: 40 tests in Edge with the demo AI provider. They include the whole journey at 1280 and 375 pixels wide, marks and search, selecting with a real mouse, suggesting, approving and reviewing cards by deck, making, taking and retaking a quiz, concept evidence and estimates, a mix-up from first mistake to follow-up and dismissal, the study plan with its changes, reviewing with the connection cut and sending it later, a second device, switching accounts, onboarding, export, deletion, password reset screens with a simulated sign-in service, and accessibility and layout checks in both themes
+- Browser: 44 tests in Edge with the demo AI provider. They include the whole journey at 1280 and 375 pixels wide, marks and search, selecting with a real mouse, suggesting, approving and reviewing cards by deck, making, taking and retaking a quiz, concept evidence and estimates, a mix-up from first mistake to follow-up and dismissal, the study plan with its changes, reviewing with the connection cut and sending it later, a second device, switching accounts, the extension from connecting to a saved card, onboarding, export, deletion, password reset screens with a simulated sign-in service, and accessibility and layout checks in both themes
 - `pnpm dev` with no AI provider, before Phase 2: welcome, sample subject, question, source, search inside the document
 - Migration 0003 down and up on a test database that held 41 cards and 23 reviews. All were kept
 - Migration 0004 down and up on the test database. All 61 cards, 33 reviews and 78 usage records were kept, and the models match the migrations
 - Many requests at once no longer block each other. Requests waiting for a database connection took every thread, so the requests that held the connections could not finish, and pages stalled for 30 seconds or failed. 105 requests at once failed before. 210 now finish in under 6 seconds.
 - Browser tests ran out of time on this machine several times before that fix. All 27 have passed twice since, with the normal settings. The cause is not proven: files that never touch the database were slow too, and the processor once ran far below its normal speed
+- Migration 0008 up, down and up on the test database. All 276 cards, 148 quizzes and 724 answers were kept
 - Migration 0007 up, down and up on the test database. All 130 cards, 61 quizzes, 365 answers and 194 concepts were kept
 - Migration 0006 up, down and up on the test database. All 110 cards, 28 quizzes, 220 answers and 133 concepts were kept
 - Migration 0005 up, down and up on the test database. All 97 cards, 9 quizzes and 69 answers were kept, and older questions were linked to their concepts
 - Requests after about 5 idle seconds no longer fail. The API closed quiet connections just as the web server reused them. The failure was reproduced, and is gone with the longer keep-alive
 - A reply that takes 40 seconds gets through the web app. Before, the web server gave up after 30
 
-CI on GitHub (Linux) passed for commit `784d81d`. The offline reviews came after it and have passed only on Windows. The sample PDF freshness test compares extracted page text because compressed PDF bytes vary across platforms.
+CI on GitHub (Linux) last passed for commit `784d81d`. For `988b83a`, which added offline reviews, one browser test failed: a browser that refuses storage could not sign in. That is fixed, but the fix and the extension have passed only on Windows. The sample PDF freshness test compares extracted page text because compressed PDF bytes vary across platforms.
 
 ## Not checked
 
@@ -39,6 +40,7 @@ CI on GitHub (Linux) passed for commit `784d81d`. The offline reviews came after
 - Whether the times and weights of the study plan suit real students. They are fixed numbers from the specification or rough guesses
 - PDFs whose first chapter heading is found late. The study plan leaves out the pages before it, as title and contents
 - Installing on a real phone, offline use on iPhones, and how long phones keep saved cards
+- The extension's real right-click menu, toolbar button and shortcut, and selections in the PDF viewer of the browser. Tests start what they do instead
 - Real textbooks. The tests use a simple generated PDF and one two-column PDF printed by a browser. Images, unusual fonts, equations and scans have not been tried.
 - Supabase sign-in, storage, session renewal, password reset and account deletion against a real project
 - The evaluation questions. An AI wrote them and no person has reviewed them.
@@ -55,7 +57,7 @@ CI on GitHub (Linux) passed for commit `784d81d`. The offline reviews came after
 1. Set `MARGINOWL_AI_PROVIDER` and a key, then try three real lecture PDFs with topics whose pages you know.
 2. Put those questions in a folder and measure search on them, as described in [evals/README.md](../services/api/evals/README.md). Then decide whether to turn on embeddings or tune `services/api/app/retrieval.py`.
 3. Consider moving the folder out of OneDrive. Syncing build output slows the machine and the tests.
-4. Continue Phase 3 in [ROADMAP.md](ROADMAP.md) with the Chrome extension. Offline storage is in `apps/web/lib/offline.ts` and the service worker in `apps/web/public/sw.js`.
+4. Continue Phase 3 in [ROADMAP.md](ROADMAP.md) with sending a PDF from the browser to MarginOwl. The extension is in `apps/extension`, and its sign-in in `services/api/app/extension.py`. Offline storage is in `apps/web/lib/offline.ts` and the service worker in `apps/web/public/sw.js`.
 
 Known fault: Edge ignores some mouse drags that start on PDF text, about 1 start point in 10 on the test page. Dragging again from a slightly different point works. The cause is how PDF.js stretches text to fit, not MarginOwl code.
 
