@@ -1,12 +1,14 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
+import { History, Pencil, Plus, Sparkles, Trash2, Upload } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { CardDialog, type CardDraft } from "@/components/card-dialog";
+import { CardHistory } from "@/components/card-history";
 import { DeckList } from "@/components/deck-list";
+import { ImportDialog } from "@/components/import-dialog";
 import { Button, ConfirmDelete, ErrorNotice, IconButton, LinkButton, Skeleton } from "@/components/ui";
 import { WebSource } from "@/components/web-source";
 import { api, unwrap, type Card } from "@/lib/api";
@@ -27,6 +29,8 @@ function Cards() {
   const [draft, setDraft] = useState<CardDraft | null>(null);
   const [editing, setEditing] = useState<Card | null>(null);
   const [deleting, setDeleting] = useState<Card | null>(null);
+  const [history, setHistory] = useState<Card | null>(null);
+  const [importing, setImporting] = useState(false);
   const remove = useMutation({
     mutationFn: () => unwrap(api.DELETE("/api/v1/cards/{card_id}", { params: { path: { card_id: deleting!.id } } })),
     onSuccess: () => setDeleting(null),
@@ -52,6 +56,9 @@ function Cards() {
               {suggestions?.length ? `Check ${plural(suggestions.length, "suggestion")}` : "Suggest flashcards"}
             </LinkButton>
           )}
+          <Button disabled={!subjects?.length} onClick={() => setImporting(true)}>
+            <Upload aria-hidden className="size-4" /> Import
+          </Button>
           <Button disabled={!subjects?.length} onClick={() => setDraft({ subject_id: deck?.subject_id ?? (subjectId || undefined), deck_id: deck?.id, front: "", back: "" })}>
             <Plus aria-hidden className="size-4" /> New flashcard
           </Button>
@@ -135,6 +142,9 @@ function Cards() {
                     )}
                   </p>
                 </div>
+                <IconButton label={`Review history: ${plainFront(c)}`} onClick={() => setHistory(c)}>
+                  <History aria-hidden className="size-4" />
+                </IconButton>
                 <IconButton label={`Edit: ${plainFront(c)}`} onClick={() => setEditing(c)}>
                   <Pencil aria-hidden className="size-4" />
                 </IconButton>
@@ -147,6 +157,8 @@ function Cards() {
         </>
       )}
       <CardDialog draft={draft} onClose={() => setDraft(null)} />
+      {history && <CardHistory card={history} onClose={() => setHistory(null)} />}
+      {importing && <ImportDialog subjects={subjects!} subjectId={deck?.subject_id ?? (subjectId || undefined)} onClose={() => setImporting(false)} />}
       <CardDialog card={editing} onClose={() => setEditing(null)} />
       <ConfirmDelete
         open={!!deleting}

@@ -29,11 +29,16 @@ export const shortDate = (date: string) =>
 export const weekday = (date: string) =>
   new Date(`${date}T00:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 
+export const weekdayName = (date: string) => new Date(`${date}T00:00:00`).toLocaleDateString(undefined, { weekday: "long" });
+
 export function greeting(name: string, hour = new Date().getHours()): string {
   return `Good ${hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"}, ${name}.`;
 }
 
 export const dateTime = (time: string) =>
   new Date(time).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+/** Minutes and seconds, such as 9:05. */
+export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
 export const percent = (share: number) => `${Math.round(share * 100)}%`;

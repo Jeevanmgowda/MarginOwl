@@ -3,11 +3,11 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { MakeQuiz } from "@/components/make-quiz";
+import { ConceptNames, ConceptNeeds, useOthers } from "@/components/concept-tools";
+import { ConceptQuiz } from "@/components/make-quiz";
 import { Markdown } from "@/components/markdown";
 import { MixupList } from "@/components/mixup-list";
 import { ErrorNotice, Margin, Skeleton } from "@/components/ui";
-import { api, unwrap } from "@/lib/api";
 import { dateTime, percent, plural } from "@/lib/format";
 import { conceptQuery, mixupsQuery } from "@/lib/queries";
 
@@ -22,10 +22,11 @@ export default function ConceptPage() {
   const { id } = useParams<{ id: string }>();
   const { data, error, refetch } = useQuery(conceptQuery(id));
   const mixups = useQuery(mixupsQuery);
+  const others = useOthers(data?.concept);
 
   if (error) return <ErrorNotice onRetry={() => void refetch()}>{error.message}</ErrorNotice>;
   if (!data) return <Skeleton label="Loading concept" />;
-  const { concept: c, needed, evidence } = data;
+  const { concept: c, needed, evidence, needs, needed_by } = data;
   const related = mixups.data?.filter((m) => m.concept_id === c.id) ?? [];
   const waiting = new Date(c.delayed_from) > new Date();
 
@@ -36,6 +37,7 @@ export default function ConceptPage() {
           Progress
         </Link>
         <h1 className="font-serif text-3xl font-semibold break-words">{c.name}</h1>
+        <ConceptNames concept={c} others={others} />
       </div>
 
       <Margin note="Estimate">
@@ -81,19 +83,13 @@ export default function ConceptPage() {
         </p>
         {c.source_resource_id && (
           <div className="mt-4">
-            <MakeQuiz
-              request={() =>
-                unwrap(
-                  api.POST("/api/v1/quizzes", {
-                    body: { resource_id: c.source_resource_id!, scope: "topic", topic: c.name, count: 5 },
-                  }),
-                )
-              }
-              label="Make a quiz on this"
-              notCovered="The search found no text for this name. On the Quizzes page you can choose a chapter or page instead."
-            />
+            <ConceptQuiz concept={c} label="Make a quiz on this" />
           </div>
         )}
+      </Margin>
+
+      <Margin note="First">
+        <ConceptNeeds concept={c} needs={needs} neededBy={needed_by} others={others} />
       </Margin>
 
       {(mixups.error || related.length > 0) && (

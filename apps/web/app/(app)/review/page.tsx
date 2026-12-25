@@ -13,13 +13,7 @@ import { fillBlanks, hideBlanks, shuffle } from "@/lib/cards";
 import { interval, plural } from "@/lib/format";
 import { dueCards, rate } from "@/lib/offline";
 import { deckDueQuery, dueQuery } from "@/lib/queries";
-
-const RATINGS = [
-  { value: 1, label: "Again" },
-  { value: 2, label: "Hard" },
-  { value: 3, label: "Good" },
-  { value: 4, label: "Easy" },
-] as const;
+import { RATINGS } from "@/lib/ratings";
 
 type Session = { cards: (DueCard & { options: string[] })[]; remaining: number; nextDueAt: string | null; loadedAt: number; offline?: boolean };
 
@@ -40,6 +34,7 @@ function Review() {
   const [reviewed, setReviewed] = useState(0);
   const [shown, setShown] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
+  const [hinted, setHinted] = useState(false);
   // One id per time a card is shown. Retrying a failed save reuses it, so a review can never count twice.
   const operation = useRef({ id: "", startedAt: 0 });
   const answer = useRef<HTMLDivElement>(null);
@@ -62,6 +57,7 @@ function Review() {
       setIndex(0);
       setShown(false);
       setPicked(null);
+      setHinted(false);
       operation.current = { id: crypto.randomUUID(), startedAt: Date.now() };
     },
   });
@@ -77,12 +73,14 @@ function Review() {
         card_id: card!.id,
         rating,
         duration_ms: Math.min(Date.now() - operation.current.startedAt, 86_400_000),
+        hint_used: hinted,
       }),
     onSuccess: () => {
       operation.current = { id: crypto.randomUUID(), startedAt: Date.now() };
       setReviewed((n) => n + 1);
       setShown(false);
       setPicked(null);
+      setHinted(false);
       if (index + 1 < session!.cards.length) setIndex(index + 1);
       else loadCards(); // the next batch, or the end of the session
     },
@@ -160,6 +158,15 @@ function Review() {
                 <Markdown>{option}</Markdown>
               </button>
             ))}
+          </div>
+        )}
+        {card.hint && !shown && (
+          <div className="mt-5" role="status">
+            {hinted ? (
+              <p className="border-l-2 border-rule pl-3 break-words">{card.hint}</p>
+            ) : (
+              <Button onClick={() => setHinted(true)}>Show hint</Button>
+            )}
           </div>
         )}
         {shown && (

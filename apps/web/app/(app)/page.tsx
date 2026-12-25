@@ -3,13 +3,13 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { MakeQuiz } from "@/components/make-quiz";
+import { ConceptQuiz, MakeQuiz } from "@/components/make-quiz";
 import { TaskAction, taskReason, taskTitle, useDone } from "@/components/plan-task";
 import { isOpen } from "@/components/mixup-list";
 import { SubjectDialog } from "@/components/subject-dialog";
 import { Button, ErrorNotice, LinkButton, Margin, Skeleton } from "@/components/ui";
 import { daysUntil, greeting, inDays, plural, shortDate } from "@/lib/format";
-import { configQuery, dueQuery, followUp, isPending, meQuery, mixupsQuery, planQuery, resourcesQuery, subjectsQuery, usageQuery } from "@/lib/queries";
+import { configQuery, dueQuery, followUp, isPending, masteryQuery, meQuery, mixupsQuery, planQuery, resourcesQuery, subjectsQuery, usageQuery } from "@/lib/queries";
 import { useSample } from "@/lib/use-sample";
 import { useRouter } from "next/navigation";
 
@@ -20,6 +20,7 @@ export default function Today() {
   const due = useQuery(dueQuery);
   const me = useQuery(meQuery);
   const mixups = useQuery(mixupsQuery);
+  const mastery = useQuery(masteryQuery);
   const config = useQuery(configQuery);
   const usage = useQuery(usageQuery);
   const plan = useQuery(planQuery);
@@ -33,13 +34,13 @@ export default function Today() {
     if (isNew) router.replace("/welcome");
   }, [isNew, router]);
 
-  const needed = [subjects, resources, due, me, mixups, config, usage];
+  const needed = [subjects, resources, due, me, mixups, mastery, config, usage];
   const failed = needed.find((q) => q.error);
   if (failed) {
     const retry = () => needed.forEach((q) => void q.refetch());
     return <ErrorNotice onRetry={retry}>{failed.error!.message}</ErrorNotice>;
   }
-  if (!subjects.data || !resources.data || !due.data || !me.data || !mixups.data || !config.data || !usage.data || isNew)
+  if (!subjects.data || !resources.data || !due.data || !me.data || !mixups.data || !mastery.data || !config.data || !usage.data || isNew)
     return <Skeleton label="Loading your day" />;
 
   const readable = resources.data.filter((r) => r.status === "ready" || r.status === "partial");
@@ -54,6 +55,11 @@ export default function Today() {
 
   const canCheck = config.data.ai !== "none" && usage.data.ai_quizzes_today < usage.data.ai_quizzes_limit;
   const check = mixups.data.find((m) => isOpen(m) && m.source_resource_id && new Date(m.delayed_from) <= new Date());
+
+  // Answered once and never checked again. The list starts with the lowest estimate.
+  const fading = mastery.data.concepts.find(
+    (c) => c.source_resource_id && c.answered > 0 && !c.delayed_answered && new Date(c.delayed_from) <= new Date(),
+  );
 
   // One recommendation, always with its reason. Memory fades on a schedule, so due cards come first.
   let step: { title: string; reason: string; action: React.ReactNode };
@@ -101,6 +107,12 @@ export default function Today() {
           notCovered="The page behind this has no text to write questions from."
         />
       ),
+    };
+  } else if (fading && canCheck && !today) {
+    step = {
+      title: `Check ${fading.name} again`,
+      reason: `You had ${fading.correct} of ${plural(fading.answered, "answer")} right. A day has passed, so new questions show what stayed with you.`,
+      action: <ConceptQuiz concept={fading} label="Make a short quiz" />,
     };
   } else if (next) {
     step = {

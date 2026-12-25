@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { Result } from "@/lib/api";
 import { CardDialog, type CardDraft } from "./card-dialog";
 import { Markdown } from "./markdown";
+import { Reason } from "./reason";
 import { SourceLink } from "./source-link";
 import { Button } from "./ui";
 
@@ -15,12 +16,14 @@ export function QuestionResult({
   note,
   subjectId,
   source,
+  attemptId,
 }: {
   result: Result;
   label: string;
   note?: string;
   subjectId: string;
   source: { id: string | null; title: string };
+  attemptId?: string; // left out for a retake, which counts for nothing
 }) {
   const [draft, setDraft] = useState<CardDraft | null>(null);
   const [saved, setSaved] = useState(false);
@@ -41,7 +44,7 @@ export function QuestionResult({
       )}
       <div className="mt-3">
         <p className="text-sm text-muted">Correct answer</p>
-        <Markdown>{r.options[r.correct_option] ?? ""}</Markdown>
+        <Markdown>{r.options[r.correct_option ?? -1] ?? ""}</Markdown>
       </div>
       {r.explanation && (
         <div className="mt-3">
@@ -62,6 +65,7 @@ export function QuestionResult({
           </Link>
         </div>
       )}
+      {attemptId && !r.correct && r.choice !== null && r.concept_id && <Reason attemptId={attemptId} questionId={r.id} hasIdea={!!r.misconception_id} />}
       {!r.correct && (
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <Button
@@ -70,7 +74,7 @@ export function QuestionResult({
                 subject_id: subjectId,
                 kind: "multiple_choice",
                 front: r.prompt,
-                back: r.options[r.correct_option] ?? "",
+                back: r.options[r.correct_option ?? -1] ?? "",
                 choices: r.options.filter((_, n) => n !== r.correct_option),
                 source: source.id
                   ? { resource_id: source.id, title: source.title, page: r.source_page, quote: r.source_quote }

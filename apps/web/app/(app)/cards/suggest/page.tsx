@@ -66,6 +66,7 @@ function Suggest() {
             kind: s.kind,
             front: s.front,
             back: s.back,
+            hint: s.hint,
             choices: s.choices,
             source_quote: "",
           },
@@ -184,6 +185,7 @@ function Suggest() {
                   ))}
                 </div>
               )}
+              {s.hint && <p className="mt-3 text-sm break-words text-muted">Hint: {s.hint}</p>}
               {s.source_page && (
                 <SourceLink
                   resourceId={s.source_resource_id}

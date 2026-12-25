@@ -3,7 +3,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import type { QuizMade } from "@/lib/api";
+import { api, unwrap, type Concept, type QuizMade } from "@/lib/api";
 import { configQuery, usageQuery } from "@/lib/queries";
 import { Button, ErrorNotice } from "./ui";
 
@@ -56,3 +56,18 @@ export function MakeQuiz({ request, label, notCovered }: { request: () => Promis
   );
 }
 
+
+/** A quiz about one concept, written from the document its last question came from. */
+export const ConceptQuiz = ({ concept, label }: { concept: Concept; label: string }) => (
+  <MakeQuiz
+    request={() =>
+      unwrap(
+        api.POST("/api/v1/quizzes", {
+          body: { resource_id: concept.source_resource_id!, scope: "topic", topic: concept.name, count: 5, kind: "multiple_choice" },
+        }),
+      )
+    }
+    label={label}
+    notCovered="The search found no text for this name. On the Quizzes page you can choose a chapter or page instead."
+  />
+);

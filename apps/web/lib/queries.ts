@@ -137,6 +137,17 @@ export const planQuery = queryOptions({
   queryFn: () => unwrap(api.GET("/api/v1/plan", inMyZone())),
 });
 
+export const forecastQuery = queryOptions({
+  queryKey: ["forecast"],
+  queryFn: () => unwrap(api.GET("/api/v1/reviews/forecast", inMyZone())),
+});
+
+export const pastReviewsQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["past-reviews", id],
+    queryFn: () => unwrap(api.GET("/api/v1/cards/{card_id}/reviews", { params: { path: { card_id: id } } })),
+  });
+
 export const progressQuery = queryOptions({
   queryKey: ["progress"],
   queryFn: () => unwrap(api.GET("/api/v1/progress", inMyZone())),

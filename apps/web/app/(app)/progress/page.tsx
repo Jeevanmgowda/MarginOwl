@@ -1,11 +1,12 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { Bars } from "@/components/bars";
 import { ConceptList } from "@/components/concept-list";
 import { MixupList } from "@/components/mixup-list";
 import { ErrorNotice, LinkButton, Margin, Skeleton } from "@/components/ui";
-import { plural, shortDate } from "@/lib/format";
-import { masteryQuery, mixupsQuery, progressQuery } from "@/lib/queries";
+import { plural } from "@/lib/format";
+import { forecastQuery, masteryQuery, mixupsQuery, progressQuery } from "@/lib/queries";
 
 const ENOUGH_RECALLS = 10;
 
@@ -13,13 +14,14 @@ export default function Progress() {
   const { data, error, refetch } = useQuery(progressQuery);
   const mastery = useQuery(masteryQuery);
   const mixups = useQuery(mixupsQuery);
-  const failed = error ?? mastery.error ?? mixups.error;
+  const forecast = useQuery(forecastQuery);
+  const failed = error ?? mastery.error ?? mixups.error ?? forecast.error;
   if (failed) {
-    const retry = () => void Promise.all([refetch(), mastery.refetch(), mixups.refetch()]);
+    const retry = () => void Promise.all([refetch(), mastery.refetch(), mixups.refetch(), forecast.refetch()]);
     return <ErrorNotice onRetry={retry}>{failed.message}</ErrorNotice>;
   }
-  if (!data || !mastery.data || !mixups.data) return <Skeleton label="Loading progress" />;
-  const most = Math.max(1, ...data.reviews_by_day.map((d) => d.reviews));
+  if (!data || !mastery.data || !mixups.data || !forecast.data) return <Skeleton label="Loading progress" />;
+  const planned = forecast.data.days.reduce((sum, d) => sum + d.cards, 0);
   const recent = data.reviews_by_day.reduce((sum, d) => sum + d.reviews, 0);
   return (
     <div className="space-y-10">
@@ -43,28 +45,7 @@ export default function Progress() {
       <Margin note="14 days">
         <h2 className="font-semibold">{plural(recent, "review")} in the last two weeks</h2>
         {recent ? (
-          <ol className="mt-4 flex h-32 items-end gap-1">
-            {data.reviews_by_day.map((d) => (
-              <li key={d.day} className="flex h-full flex-1 flex-col justify-end text-center" title={`${shortDate(d.day)}: ${d.reviews}`}>
-                <span className="sr-only">
-                  {shortDate(d.day)}: {plural(d.reviews, "review")}
-                </span>
-                {d.reviews > 0 && (
-                  <span aria-hidden className="text-xs text-muted tabular-nums">
-                    {d.reviews}
-                  </span>
-                )}
-                <span
-                  aria-hidden
-                  className={`block rounded-t-sm ${d.reviews ? "bg-primary" : "bg-border"}`}
-                  style={{ height: d.reviews ? `${(d.reviews / most) * 70}%` : "2px" }}
-                />
-                <span aria-hidden className="mt-1 text-xs text-muted tabular-nums">
-                  {Number(d.day.slice(8))}
-                </span>
-              </li>
-            ))}
-          </ol>
+          <Bars days={data.reviews_by_day.map((d) => ({ day: d.day, count: d.reviews }))} describe={(n) => plural(n, "review")} />
         ) : (
           <div className="mt-2">
             <p className="mb-4 text-muted">Your first review will show up here.</p>
@@ -72,6 +53,17 @@ export default function Progress() {
           </div>
         )}
       </Margin>
+
+      {planned + forecast.data.later > 0 && (
+        <Margin note="Coming up">
+          <h2 className="font-semibold">{plural(planned, "flashcard")} due in the next two weeks</h2>
+          <Bars days={forecast.data.days.map((d) => ({ day: d.day, count: d.cards }))} describe={(n) => plural(n, "flashcard")} />
+          <p className="mt-2 max-w-prose text-sm text-muted">
+            The first day includes everything that is due already. Cards you review come back too, so the real numbers will be higher.
+            {forecast.data.later > 0 && ` ${plural(forecast.data.later, "more flashcard")} later.`}
+          </p>
+        </Margin>
+      )}
 
       <Margin note="Recall">
         <h2 className="font-semibold">Remembered after a delay</h2>
@@ -81,7 +73,7 @@ export default function Progress() {
               {Math.round((data.recall_successes / data.recall_attempts) * 100)}%
             </span>{" "}
             <span className="text-muted">
-              of {data.recall_attempts} delayed reviews. This measures your flashcards, not mastery of a topic.
+              of {data.recall_attempts} delayed reviews without a hint. This measures your flashcards, not mastery of a topic.
             </span>
           </p>
         ) : (

@@ -7,7 +7,7 @@ import { TaskAction, taskReason, taskTitle, topicName, useChangeTopic, useDone }
 import { useSaveProfile } from "@/components/profile-form";
 import { Button, Dialog, ErrorNotice, Field, LinkButton, Margin, Skeleton } from "@/components/ui";
 import { api, unwrap, type Me, type Plan, type PlanDay, type PlanTopic } from "@/lib/api";
-import { plural, weekday } from "@/lib/format";
+import { plural, weekday, weekdayName } from "@/lib/format";
 import { meQuery, planQuery } from "@/lib/queries";
 
 const linkClass = "inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4";
@@ -42,30 +42,43 @@ function DailyMinutes({ me, onSaved }: { me: Me; onSaved?: () => void }) {
   );
 }
 
-function DayDialog({ day, usual, onClose }: { day: PlanDay; usual: number; onClose: () => void }) {
+function DayDialog({ day, normal, onClose }: { day: PlanDay; normal: number; onClose: () => void }) {
   const save = useMutation({
-    mutationFn: (minutes: number | null) =>
-      unwrap(api.PUT("/api/v1/plan/days/{day}", { params: { path: { day: day.day } }, body: { minutes } })),
+    mutationFn: ({ minutes, every_week }: { minutes: number | null; every_week: boolean }) =>
+      unwrap(api.PUT("/api/v1/plan/days/{day}", { params: { path: { day: day.day } }, body: { minutes, every_week } })),
     onSuccess: onClose,
   });
   return (
-    <Dialog open onClose={onClose} title={`Time on ${weekday(day.day)}`} description="Enter 0 for a day off. Other days stay the same.">
+    <Dialog open onClose={onClose} title={`Time on ${weekday(day.day)}`} description="Enter 0 for a day off.">
       <form
         className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
-          save.mutate(Number(new FormData(e.currentTarget).get("minutes")));
+          const form = new FormData(e.currentTarget);
+          save.mutate({ minutes: Number(form.get("minutes")), every_week: form.get("repeat") === "week" });
         }}
       >
         <Field label="Minutes">
           <input name="minutes" type="number" inputMode="numeric" min={0} max={1440} required defaultValue={day.minutes} className="control" />
         </Field>
+        <Field label="Use this for">
+          <select name="repeat" className="control">
+            <option value="day">Only {weekday(day.day)}</option>
+            <option value="week">Every {weekdayName(day.day)}</option>
+          </select>
+        </Field>
         {save.error && <ErrorNotice>{save.error.message}</ErrorNotice>}
         <div className="flex flex-wrap justify-end gap-2">
-          {day.minutes !== usual && (
-            <Button busy={save.isPending} onClick={() => save.mutate(null)}>
-              Use my usual {usual}
+          {day.minutes !== day.usual ? (
+            <Button busy={save.isPending} onClick={() => save.mutate({ minutes: null, every_week: false })}>
+              Use the usual {day.usual}
             </Button>
+          ) : (
+            day.usual !== normal && (
+              <Button busy={save.isPending} onClick={() => save.mutate({ minutes: null, every_week: true })}>
+                Use {normal} every {weekdayName(day.day)}
+              </Button>
+            )
           )}
           <Button type="submit" variant="primary" busy={save.isPending}>
             Save
@@ -150,7 +163,7 @@ export default function PlanPage() {
   const error = plan.error ?? me.error;
   if (error) return <ErrorNotice onRetry={() => void Promise.all([plan.refetch(), me.refetch()])}>{error.message}</ErrorNotice>;
   if (!plan.data || !me.data) return <Skeleton label="Loading your plan" />;
-  const { minutes, days, left_out, shortest } = plan.data;
+  const { minutes, days, left_out, shortest, pace } = plan.data;
 
   if (minutes === null || !today) {
     return (
@@ -208,7 +221,15 @@ export default function PlanPage() {
       <div>
         <h1 className="font-serif text-3xl font-semibold">Study plan</h1>
         <p className="mt-2 max-w-prose text-muted">
-          Worked out from your exams, quiz answers and due flashcards. It changes as you study. Times are rough estimates.
+          Worked out from your exams, quiz answers and due flashcards. It changes as you study.{" "}
+          {pace.cards_measured || pace.questions_measured
+            ? `Times use your own pace: ${[
+                pace.cards_measured && `${pace.card_seconds} seconds for a flashcard`,
+                pace.questions_measured && `${plural(pace.question_minutes, "minute")} for a question`,
+              ]
+                .filter(Boolean)
+                .join(" and ")}.`
+            : "Times are rough estimates until you have done more reviews and quizzes."}
         </p>
         <p className="mt-1 flex flex-wrap items-center gap-x-3">
           <span className="tabular-nums">{minutes} minutes on a normal day</span>
@@ -286,7 +307,7 @@ export default function PlanPage() {
       <Dialog open={usual} onClose={() => setUsual(false)} title="Time on a normal day">
         <DailyMinutes me={me.data} onSaved={() => setUsual(false)} />
       </Dialog>
-      {day && <DayDialog day={day} usual={minutes} onClose={() => setDay(null)} />}
+      {day && <DayDialog day={day} normal={minutes} onClose={() => setDay(null)} />}
       {topic && <TopicDialog topic={topic} today={today} onClose={() => setTopic(null)} />}
     </div>
   );

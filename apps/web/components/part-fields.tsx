@@ -73,7 +73,7 @@ export function PartFields({ part, counts }: { part: ReturnType<typeof usePart>;
         </Field>
       )}
       <Field label="How many at most">
-        <select name="count" defaultValue="10" className="control">
+        <select name="count" defaultValue={counts.includes(10) ? 10 : counts[1]} className="control">
           {counts.map((n) => (
             <option key={n}>{n}</option>
           ))}

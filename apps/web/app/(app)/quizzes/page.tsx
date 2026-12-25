@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Suspense, useState } from "react";
 import { PartFields, usePart } from "@/components/part-fields";
-import { Button, ConfirmDelete, ErrorNotice, IconButton, LinkButton, Skeleton } from "@/components/ui";
+import { Button, ConfirmDelete, ErrorNotice, Field, IconButton, LinkButton, Skeleton } from "@/components/ui";
 import { api, unwrap, type Quiz } from "@/lib/api";
 import { plural } from "@/lib/format";
 import { configQuery, quizzesQuery, subjectsQuery, usageQuery } from "@/lib/queries";
@@ -19,9 +19,15 @@ function Quizzes() {
   const { data: subjects } = useQuery(subjectsQuery);
   const quizzes = useQuery(quizzesQuery);
   const [notice, setNotice] = useState("");
+  const [kind, setKind] = useState<Quiz["kind"]>("multiple_choice");
   const [deleting, setDeleting] = useState<Quiz | null>(null);
   const make = useMutation({
-    mutationFn: (form: FormData) => unwrap(api.POST("/api/v1/quizzes", { body: part.body(form) })),
+    mutationFn: (form: FormData) =>
+      unwrap(
+        api.POST("/api/v1/quizzes", {
+          body: { ...part.body(form), kind, time_limit: Number(form.get("time_limit")) || null },
+        }),
+      ),
     onMutate: () => setNotice(""),
     onSuccess: ({ covered, quiz }) => {
       if (quiz) router.push(`/quizzes/${quiz.id}`);
@@ -49,7 +55,7 @@ function Quizzes() {
     <>
       <h1 className="font-serif text-3xl font-semibold">Quizzes</h1>
       <p className="mt-2 mb-6 max-w-prose text-muted">
-        Owl writes multiple-choice questions from your document. You see the answers, with their sources, after you finish.
+        Owl writes questions from your document. You see the answers, with their sources, after you finish.
       </p>
       {config.ai === "none" && (
         <p className="rounded-md bg-sunken p-3 text-sm">AI is not set up on this server, so Owl cannot write quizzes.</p>
@@ -73,7 +79,23 @@ function Quizzes() {
             make.mutate(new FormData(e.currentTarget));
           }}
         >
-          <PartFields part={part} counts={[5, 10, 15]} />
+          <PartFields part={part} counts={kind === "written" ? [2, 3, 5] : [5, 10, 15]} />
+          <Field label="Kind of answers" hint={kind === "written" ? "AI marks these. The marks do not change your estimates." : undefined}>
+            <select value={kind} onChange={(e) => setKind(e.target.value as Quiz["kind"])} className="control">
+              <option value="multiple_choice">Multiple choice</option>
+              <option value="written">Written</option>
+            </select>
+          </Field>
+          <Field label="Time limit">
+            <select name="time_limit" defaultValue="" className="control">
+              <option value="">None</option>
+              {[5, 10, 15, 20, 30, 45, 60].map((n) => (
+                <option key={n} value={n}>
+                  {n} minutes
+                </option>
+              ))}
+            </select>
+          </Field>
           <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
             <Button type="submit" variant="primary" busy={make.isPending}>
               {make.isPending ? "Writing questions" : "Make quiz"}
@@ -108,13 +130,15 @@ function Quizzes() {
                 <p className="text-sm break-words text-muted tabular-nums">
                   {subjects?.find((s) => s.id === q.subject_id)?.name}
                   {q.title !== q.source_title && ` · ${q.source_title}`} · {plural(q.question_count, "question")}
+                  {q.kind === "written" && " · written"}
+                  {q.time_limit && ` · ${plural(q.time_limit, "minute")}`}
                 </p>
                 {q.last_attempt_id && (
                   <Link
                     href={`/quizzes/${q.id}?attempt=${q.last_attempt_id}`}
                     className="inline-flex min-h-11 items-center text-sm text-primary tabular-nums underline underline-offset-4"
                   >
-                    Last result: {q.last_correct} of {q.question_count} correct
+                    {q.kind === "written" ? "Last answers and marks" : `Last result: ${q.last_correct} of ${q.question_count} correct`}
                   </Link>
                 )}
               </div>

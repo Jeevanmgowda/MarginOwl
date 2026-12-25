@@ -13,6 +13,7 @@ export type CardDraft = {
   kind?: Card["kind"];
   front: string;
   back: string;
+  hint?: string;
   choices?: string[];
   source?: { resource_id: string; title: string; page: number; quote: string };
   /** Saving approves this suggestion. The server keeps its source. */
@@ -40,7 +41,7 @@ function CardForm({ draft, card, onClose, onSaved }: Props) {
   const subjectId = chosenSubject ?? subjects?.[0]?.id ?? "";
   const choices = decks?.filter((d) => d.subject_id === subjectId) ?? [];
   const save = useMutation({
-    mutationFn: (body: { kind: Card["kind"]; front: string; back: string; choices: string[]; deck_id: string | null }) =>
+    mutationFn: (body: { kind: Card["kind"]; front: string; back: string; hint: string; choices: string[]; deck_id: string | null }) =>
       card
         ? unwrap(api.PUT("/api/v1/cards/{card_id}", { params: { path: { card_id: card.id } }, body }))
         : unwrap(
@@ -73,6 +74,7 @@ function CardForm({ draft, card, onClose, onSaved }: Props) {
           kind,
           front: String(form.get("front")),
           back: String(form.get("back")),
+          hint: String(form.get("hint")),
           choices: multiple ? wrong.map((c) => c.trim()).filter(Boolean) : [],
           deck_id: String(form.get("deck_id") ?? "") || null,
         });
@@ -131,6 +133,9 @@ function CardForm({ draft, card, onClose, onSaved }: Props) {
           <textarea name="choices" required rows={3} defaultValue={initial?.choices?.join("\n")} className="control" />
         </Field>
       )}
+      <Field label="Hint (optional)" hint="You can show it during a review. Those reviews are not counted as remembered.">
+        <input name="hint" maxLength={500} defaultValue={initial?.hint} className="control" />
+      </Field>
       {draft?.source && (
         <p className="border-l-2 border-rule pl-3 text-sm text-muted">
           Source: {draft.source.title}, page {draft.source.page}

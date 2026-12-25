@@ -48,6 +48,19 @@ test("a plan fits the day, follows quiz answers and accepts changes", async ({ p
   await expect(page.getByRole("heading", { name: "Today: Day off" })).toBeVisible();
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: "Today is a day off" })).toBeVisible();
+
+  // The same weekday next week is 7 days on, which the plan also shows.
+  await page.goto("/plan");
+  await page.getByRole("button", { name: /^Change time on/ }).first().click();
+  await page.getByLabel("Minutes").fill("45");
+  await page.getByLabel("Use this for").selectOption("week");
+  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("heading", { name: /^Today: About \d+ of 45 minutes planned$/ })).toBeVisible();
+  const { days } = await (await page.request.get("/api/v1/plan?tz=UTC")).json();
+  expect(days.filter((d: { usual: number }) => d.usual === 45)).toHaveLength(days.length > 7 ? 2 : 1);
+  await page.getByRole("button", { name: /^Change time on/ }).first().click();
+  await page.getByRole("button", { name: /^Use 20 every/ }).click();
+  await expect(page.getByRole("heading", { name: /^Today: About \d+ of 20 minutes planned$/ })).toBeVisible();
 });
 
 test("without AI a chapter is read, marked as done, and can be brought back", async ({ page }) => {

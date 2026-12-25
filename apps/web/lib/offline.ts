@@ -2,7 +2,7 @@ import Dexie, { type EntityTable } from "dexie";
 import { api, ApiError, onSessionEnded, unwrap, type Card, type DueCard } from "./api";
 
 /** A review that the server has not confirmed. Without any text of the card, because it can outlive a sign-out. */
-type Pending = { operation_id: string; user_id: string; card_id: string; rating: number; duration_ms: number; reviewed_at: number };
+type Pending = { operation_id: string; user_id: string; card_id: string; rating: number; duration_ms: number; reviewed_at: number; hint_used?: boolean };
 export type Review = Omit<Pending, "user_id" | "reviewed_at">;
 
 type Meta = { key: "user" | "revision" | "cleanup"; id?: string; value?: number };
@@ -74,10 +74,10 @@ const bumpRevision = async () => {
   await db.owner.put({ key: "revision", value: (await revision()) + 1 });
 };
 
-async function send({ operation_id, card_id, rating, duration_ms, reviewed_at }: Omit<Pending, "user_id">) {
+async function send({ operation_id, card_id, rating, duration_ms, reviewed_at, hint_used = false }: Omit<Pending, "user_id">) {
   const age_ms = Math.min(10 ** 13, Math.max(0, Date.now() - reviewed_at));
   const { due_at } = await soon(
-    unwrap(api.POST("/api/v1/reviews", { body: { operation_id, card_id, rating, duration_ms, age_ms } })),
+    unwrap(api.POST("/api/v1/reviews", { body: { operation_id, card_id, rating, duration_ms, age_ms, hint_used } })),
   );
   return due_at;
 }

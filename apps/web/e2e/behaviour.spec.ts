@@ -337,6 +337,18 @@ for (const theme of ["light", "dark"] as const) {
       await dialog.getByRole("button", { name: "Save flashcard" }).click();
       await expect(page.getByRole("link", { name: /^Review 1 from/ })).toBeVisible();
       await audit("decks");
+      await page.getByRole("button", { name: "Import" }).click();
+      const csv = "Which necessary condition for a deadlock is the easiest to prevent in practice?,Circular wait\nNo answer,\n";
+      await page.getByLabel("File").setInputFiles({ name: "cards.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+      await audit("import");
+      await page.getByRole("button", { name: "Check file" }).click();
+      await page.getByText("1 row left out").click();
+      await audit("import-preview");
+      await page.getByRole("button", { name: "Add 1 flashcard" }).click();
+      await page.getByRole("button", { name: "Done" }).click();
+      await page.getByRole("button", { name: /^Review history/ }).first().click();
+      await expect(page.getByText("You have not reviewed this flashcard yet.")).toBeVisible();
+      await audit("history");
       await page.goto("/cards/suggest");
       await page.getByRole("button", { name: "Suggest flashcards" }).click();
       await expect(page.getByText(/new suggestions to check/)).toBeVisible();
@@ -353,7 +365,8 @@ for (const theme of ["light", "dark"] as const) {
       await createSubject(page, "Operating Systems and Computer Architecture");
       await uploadPdf(page);
       // The demo provider writes no maths, so one question gets some on its way to the screen.
-      await page.route(/\/api\/v1\/quizzes\/[\w-]+$/, async (route) => {
+      await page.route(/\/api\/v1\/quizzes\/[\w-]+\/draft$/, async (route) => {
+        if (route.request().method() !== "POST") return route.continue();
         const response = await route.fetch();
         const body = await response.json();
         body.questions[0].options[0] = "$EAT = h(t + m) + (1 - h)(t + 2m) + \\frac{a + b + c}{d}$";
@@ -385,9 +398,33 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page.getByRole("heading", { name: "Where this comes from" })).toBeVisible();
       await expect(page.getByText("3 of 4 answers right.")).toBeVisible();
       await audit("concept");
+      await page.getByRole("button", { name: "Rename" }).click();
+      await audit("concept-rename");
+      await page.keyboard.press("Escape");
       await page.goto("/quizzes");
       await expect(page.getByRole("link", { name: /^Last result/ })).toBeVisible();
       await audit("quizzes");
+      expect(errors).toEqual([]);
+    });
+
+    test("timed and written quizzes", async ({ page }, info) => {
+      const { audit, errors } = await auditor(page, info, theme);
+      await signIn(page, "sweep");
+      await createSubject(page, "Operating Systems and Computer Architecture");
+      await uploadPdf(page);
+      const [book] = await (await page.request.get("/api/v1/resources")).json();
+      const made = await page.request.post("/api/v1/quizzes", {
+        data: { resource_id: book.id, scope: "page", page_number: 85, kind: "written", count: 2, time_limit: 10 },
+      });
+      await page.goto(`/quizzes/${(await made.json()).quiz.id}`);
+      await audit("quiz-start");
+      await page.getByRole("button", { name: "Start" }).click();
+      await page.getByRole("textbox").fill("It is about processes.");
+      await audit("quiz-written");
+      await page.getByRole("button", { name: "Finish" }).click();
+      await expect(page.getByRole("heading", { level: 1, name: "1 of 2 points" })).toBeVisible();
+      await page.getByText("Show a good answer").click();
+      await audit("results-written");
       expect(errors).toEqual([]);
     });
 
@@ -428,6 +465,13 @@ for (const theme of ["light", "dark"] as const) {
       await quizFromDeadlockPage(page);
       await answerQuiz(page, "mix-up");
       await audit("mixup-result");
+      await page.getByRole("button", { name: "I was thinking something else" }).first().click();
+      await page.getByLabel("Why did you choose this answer?").fill("A process that waits is always in a deadlock.");
+      await audit("reason-form");
+      await page.getByRole("button", { name: "Find the idea" }).click();
+      await expect(page.getByRole("button", { name: "Yes, that is it" })).toBeVisible();
+      await page.getByRole("button", { name: "Yes, that is it" }).scrollIntoViewIfNeeded();
+      await audit("reason-found");
       // Real ideas are longer than the demo's. The later date shows the state in which a check is due.
       const due = {
         belief: "A system in an unsafe state is already deadlocked, so every process in it has stopped and must be ended",

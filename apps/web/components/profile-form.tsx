@@ -3,6 +3,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap, type Me, type Profile } from "@/lib/api";
 import { LANGUAGES, MODES } from "@/lib/choices";
+import { percent } from "@/lib/format";
 import { meQuery } from "@/lib/queries";
 import { Button, ErrorNotice, Field } from "./ui";
 
@@ -36,7 +37,7 @@ export function ProfileForm({ me, action, onSaved }: { me: Me; action: string; o
       onSubmit={(e) => {
         e.preventDefault();
         const form = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>;
-        save.mutate({ ...form, daily_minutes: Number(form.daily_minutes) || null } as Profile);
+        save.mutate({ ...form, daily_minutes: Number(form.daily_minutes) || null, recall_target: Number(form.recall_target) } as Profile);
       }}
     >
       <Field label="Name (optional)">
@@ -59,7 +60,7 @@ export function ProfileForm({ me, action, onSaved }: { me: Me; action: string; o
         <summary className="flex min-h-11 items-center px-3 text-sm font-medium">Study details (optional)</summary>
         <div className="grid gap-4 p-3 pt-1 sm:grid-cols-2">
           <p className="text-sm text-muted sm:col-span-2">
-            Your study plan uses the minutes. The rest is only kept for later.
+            Your study plan uses the minutes, and reviews use the share to remember. The rest is only kept for later.
           </p>
           <Field label="University">
             <input name="university" maxLength={120} defaultValue={me.university} className="control" />
@@ -80,6 +81,15 @@ export function ProfileForm({ me, action, onSaved }: { me: Me; action: string; o
               defaultValue={me.daily_minutes ?? ""}
               className="control"
             />
+          </Field>
+          <Field label="Flashcards to remember" hint="A higher share means more reviews. It applies from the next review of each card.">
+            <select name="recall_target" defaultValue={me.recall_target} className="control">
+              {[...new Set([0.8, 0.85, 0.9, 0.95, me.recall_target])].sort().map((share) => (
+                <option key={share} value={share}>
+                  {percent(share)} when they come back
+                </option>
+              ))}
+            </select>
           </Field>
           <Field label="Best time to study">
             <select name="study_time" defaultValue={me.study_time} className="control">

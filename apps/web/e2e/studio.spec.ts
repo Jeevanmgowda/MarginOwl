@@ -76,3 +76,44 @@ test("suggested cards wait for approval, keep their source and can be reviewed b
   await expect(page.getByRole("link", { name: /^Exam/ })).toBeHidden();
   await expect(page.getByText("2 flashcards")).toBeVisible();
 });
+
+test("cards are imported after a preview, reviewed with a hint, and keep their history", async ({ page }) => {
+  await signIn(page, "studio");
+  await createSubject(page, "Operating Systems");
+  await page.goto("/cards");
+  await page.getByRole("button", { name: "Import" }).click();
+  const csv = "Question;Answer;Hint\nWhat is paging?;Frames, and pages;Think of memory\nNo answer;;\n";
+  await page.getByLabel("File").setInputFiles({ name: "cards.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await page.getByRole("button", { name: "Check file" }).click();
+  await expect(page.getByText("1 flashcard can be added.")).toBeVisible();
+  await page.getByText("1 row left out").click();
+  await expect(page.getByText("Row 3: Write an answer.")).toBeVisible();
+  await page.getByRole("button", { name: "Add 1 flashcard" }).click();
+  await expect(page.getByText("1 flashcard added.")).toBeVisible();
+  await page.getByRole("button", { name: "Done" }).click();
+
+  await page.goto("/review");
+  await expect(page.getByText("Think of memory")).toHaveCount(0);
+  await page.getByRole("button", { name: "Show hint" }).click();
+  await expect(page.getByText("Think of memory")).toBeVisible();
+  await page.getByRole("button", { name: "Show answer" }).click();
+  await page.getByRole("button", { name: /^Easy/ }).click();
+  await expect(page.getByRole("heading", { name: "1 review done" })).toBeVisible();
+
+  await page.goto("/cards");
+  await page.getByRole("button", { name: "Review history: What is paging?" }).click();
+  await expect(page.getByRole("dialog").getByText("Easy with a hint")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.goto("/progress");
+  await expect(page.getByRole("heading", { name: /flashcards? due in the next two weeks$/ })).toBeVisible();
+
+  // The target changes with the rest of the profile, and stays.
+  await page.goto("/settings");
+  await page.getByText("Study details (optional)").click();
+  await page.getByLabel("Flashcards to remember").selectOption("0.95");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+  await page.reload();
+  await page.getByText("Study details (optional)").click();
+  await expect(page.getByLabel("Flashcards to remember")).toHaveValue("0.95");
+});

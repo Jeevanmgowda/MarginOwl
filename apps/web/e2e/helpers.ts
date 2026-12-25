@@ -25,11 +25,11 @@ export async function uploadPdf(page: Page) {
   return link;
 }
 
-/** Makes a quiz from page 85 and opens it. */
-export async function quizFromDeadlockPage(page: Page) {
+/** Makes a quiz from one page and opens it. Page 85 is about deadlocks, and page 2 belongs to the first chapter. */
+export async function quizFromDeadlockPage(page: Page, page_number = 85) {
   const [book] = await (await page.request.get("/api/v1/resources")).json();
   const made = await page.request.post("/api/v1/quizzes", {
-    data: { resource_id: book.id, scope: "page", page_number: 85 },
+    data: { resource_id: book.id, scope: "page", page_number },
   });
   await page.goto(`/quizzes/${(await made.json()).quiz.id}`);
 }

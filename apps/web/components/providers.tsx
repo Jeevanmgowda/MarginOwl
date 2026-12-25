@@ -23,12 +23,14 @@ export function Providers({ children }: { children: React.ReactNode }) {
       // Counts appear on several screens, so any change refreshes them all. Documents and conversations manage
       // their own cache.
       mutationCache: new MutationCache({
-        onSuccess: (_data, _variables, _result, mutation) =>
+        onSuccess: (_data, _variables, _result, mutation) => {
+          if (mutation.meta?.quiet) return;
           void queryClient.invalidateQueries({
             // "sync" saves all cards for offline use. A review does that itself, for its one card.
             predicate: ({ queryKey: [key] }) =>
               !["file", "conversation", "config", "me"].includes(String(key)) && !(key === "sync" && mutation.meta?.review),
-          }),
+          });
+        },
       }),
     });
     return queryClient;

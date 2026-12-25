@@ -33,6 +33,7 @@ export function taskReason({ kind, topic: t, quiz_id }: PlanTask, day: string) {
     why,
     quiz_id && "You already have a quiz for it.",
     t.exam_date && `Exam ${inDays(daysUntil(t.exam_date)).toLowerCase()}.`,
+    !!t.first_for.length && `${t.first_for.slice(0, 2).join(" and ")} ${t.first_for.length === 1 ? "builds" : "build"} on this.`,
     t.importance === "high" && "You marked it as important.",
     t.moved_to === day && "You moved it to this day.",
     t.moved_to && t.moved_to !== day && `It did not fit on ${weekday(t.moved_to)}, the day you chose.`,
@@ -132,6 +133,7 @@ export function TaskAction({ task, done }: { task: PlanTask; done: ReturnType<ty
               page_number: topic.first_page,
               topic: "",
               count: questions,
+              kind: "multiple_choice",
             },
           }),
         )
