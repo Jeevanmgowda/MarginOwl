@@ -30,11 +30,11 @@ Quiz features still to build: written answers graded against a rubric, a time li
 
 ## Phase 3: Mobile and external study
 
-Built: a Chrome extension that explains selected text and saves flashcards, an installable app, and offline flashcard reviews that are sent when the connection returns. Reviews go through `POST /reviews` with their age, so the `/sync/reviews` route of the specification is not needed.
+Built: a Chrome extension that explains selected text, saves flashcards and sends PDFs, an installable app, and offline flashcard reviews that are sent when the connection returns. Reviews go through `POST /reviews` with their age, so the `/sync/reviews` route of the specification is not needed.
 
 Next:
 
-1. Extension: send a PDF from the browser to MarginOwl, search your own documents for a selection, and save a passage without making a card
+1. Extension: search your own documents for a selection, save a passage without making a card, and send a PDF by right-clicking its link
 
 Offline features still to build: reading documents, bookmarks, the study plan, and reviewing a card more than once before the next connection.
 

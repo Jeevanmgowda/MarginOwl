@@ -24,7 +24,7 @@ MarginOwl helps university students prepare for exams from their own material. T
 18. See which wrong ideas their answers fit, called mix-ups. Each one can be checked with new questions, or dismissed while it is not cleared up, and Today suggests a check once a day has passed.
 19. Get a study plan for the next seven days from exam dates, minutes a day, quiz answers, mix-ups and due flashcards. Today recommends its first task.
 20. Install MarginOwl like an app and review saved flashcards without a connection. The reviews are sent once it is back.
-21. With the browser extension, select text on any web page, have it explained, and save it as a flashcard that links back to the page.
+21. With the browser extension, select text on any web page, have it explained, and save it as a flashcard that links back to the page. Or open a PDF and send it to a subject, also from a course site that needs a login.
 18. Change their preferences, reset their password (Supabase sign-in only), download their data, and delete their account.
 
 ## Rules behind it

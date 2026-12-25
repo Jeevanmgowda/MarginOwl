@@ -21,7 +21,7 @@ On Windows, ending `pnpm e2e` (or closing the `pnpm dev` window instead of press
 - Whether the wrong ideas a real model writes match what students think.
 - Whether the session times and weights of the study plan suit real students.
 - Installing on real phones, and how long phones keep the saved cards.
-- The extension's real right-click menu, toolbar button and shortcut. They belong to the browser, so tests start what they do instead of clicking them.
+- The extension's real right-click menu, shortcut and side panel. They belong to the browser, so tests start what the menu does and open the panel as a page. The toolbar button is really pressed.
 - Answer quality. The evaluation set measures search only, on short generated documents.
 - Password reset with a real email. The browser test simulates the sign-in service.
 - Real AI providers, Supabase, Redis, screen readers, Safari, Firefox and physical phones.
