@@ -1,5 +1,7 @@
 node_modules
 .next
+.wxt
+apps/extension/dist
 .turbo
 next-env.d.ts
 apps/web/public/pdfjs

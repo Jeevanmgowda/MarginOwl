@@ -2,6 +2,11 @@
   "$schema": "https://turborepo.com/schema.json",
   "tasks": {
     "build": { "outputs": [".next/**", "!.next/cache/**", "!.next/dev/**"], "env": ["MARGINOWL_API_URL"] },
+    "@marginowl/extension#build": {
+      "outputs": ["dist/**"],
+      "env": ["WXT_MARGINOWL_URL"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/web/**/*.{ts,tsx,css}", "$TURBO_ROOT$/packages/**"]
+    },
     "lint": {},
     "typecheck": {},
     "test": {}
