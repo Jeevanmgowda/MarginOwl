@@ -254,6 +254,7 @@ class Card(CardContent, Base):
     __table_args__ = (Index("ix_cards_due", "user_id", "due_at"), kind_check())
     id: Mapped[uuid.UUID] = pk()
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"))
+    source_url: Mapped[str] = mapped_column(server_default="")  # a web page, saved by the extension
     fsrs_state: Mapped[dict[str, Any]]
     due_at: Mapped[datetime]
     created_at: Mapped[datetime] = created()
@@ -397,6 +398,20 @@ class PlanDay(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"), primary_key=True)
     day: Mapped[date] = mapped_column(primary_key=True)
     minutes: Mapped[int]
+
+
+class ExtensionSession(Base):
+    """One connected browser. It starts as a code that works once, and becomes a token. Only their hashes are stored."""
+
+    __tablename__ = "extension_sessions"
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = owner()
+    code_hash: Mapped[str | None] = mapped_column(unique=True)
+    challenge: Mapped[str]
+    token_hash: Mapped[str | None] = mapped_column(unique=True)
+    expires_at: Mapped[datetime]
+    last_used_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = created()
 
 
 class UsageEvent(Base):

@@ -11,6 +11,7 @@ from app import auth, storage
 from app.config import Settings
 from app.main import app
 from tests.conftest import new_subject
+from tests.test_extension import connect
 from tests.test_quizzes import add_quiz, submit
 
 SECRET = "s" * 40
@@ -18,6 +19,7 @@ SECRET = "s" * 40
 
 def test_every_route_needs_a_session():
     public = {"/config", "/auth/dev", "/auth/session", "/auth/signup", "/auth/refresh", "/auth/signout"}
+    public |= {"/extension/token"}
     public |= {"/auth/recover", "/auth/recover/verify", "/auth/password"}  # each needs its own proof
     client = TestClient(app)
     checked = 0
@@ -44,6 +46,8 @@ def test_another_student_gets_404_everywhere(client, other_client, book, setting
     attempt = submit(client, quiz, {0: 0}).json()["id"]
     concept = client.get("learning/mastery").json()["concepts"][0]["id"]
     misconception = client.get("learning/misconceptions").json()[0]["id"]
+    connect(client)
+    connection = client.get("me/extensions").json()[0]["id"]
     text = {"front": "x", "back": "y"}
     edit = {**text, "kind": "basic", "choices": [], "deck_id": None}
     my_card = other_client.post("cards", json={**text, "subject_id": theirs}).json()["id"]
@@ -82,6 +86,7 @@ def test_another_student_gets_404_everywhere(client, other_client, book, setting
         ("PUT", f"learning/misconceptions/{misconception}", {"dismissed": True}),
         ("POST", f"learning/misconceptions/{misconception}/quiz", None),
         ("PUT", "plan/topics", {"resource_id": rid, "chapter": "Chapter 7 Deadlocks"}),
+        ("DELETE", f"me/extensions/{connection}", None),
         ("DELETE", f"quizzes/{quiz}", None),
         ("DELETE", f"cards/{cid}", None),
         ("POST", "cards", {**text, "subject_id": sid}),

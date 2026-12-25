@@ -5,7 +5,7 @@ import logging
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 
 import anthropic
 import openai
@@ -34,6 +34,11 @@ class Usage:
 
 def configured() -> bool:
     return get_settings().ai_provider != "none"
+
+
+def mode() -> Literal["none", "demo", "live"]:
+    provider = get_settings().ai_provider
+    return provider if provider in ("none", "demo") else "live"
 
 
 def model_name() -> str:

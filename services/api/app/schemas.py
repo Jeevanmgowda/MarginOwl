@@ -2,6 +2,7 @@ import re
 import uuid
 from datetime import date, datetime
 from typing import Annotated, Literal, Self
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, model_validator
 
@@ -250,6 +251,25 @@ class CardIn(CardContent):
     source_resource_id: uuid.UUID | None = None
     source_page: Annotated[int, Field(ge=1)] | None = None
     source_quote: Annotated[str, Field(max_length=1000)] = ""
+    source_url: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)] | None = None
+    # Only for a web page. The title of a document comes from the document.
+    source_title: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] | None = None
+
+    @model_validator(mode="after")
+    def check_source(self) -> Self:
+        if self.source_url:
+            # It becomes a link, so nothing but a web address may get through.
+            try:
+                url = urlsplit(self.source_url)
+            except ValueError:
+                raise ValueError("The address of the page is not valid.") from None
+            if url.scheme not in ("http", "https") or not url.hostname:
+                raise ValueError("The address of the page must start with http:// or https://.")
+            if self.source_resource_id or self.suggestion_id:
+                raise ValueError("A card has one source, a document or a web page.")
+            # The part after ":~:" only makes a browser mark some text.
+            self.source_url = url._replace(fragment=url.fragment.split(":~:", 1)[0]).geturl()
+        return self
 
 
 class CardEdit(CardContent):
@@ -301,6 +321,7 @@ class SuggestOut(BaseModel):
 
 
 class CardOut(SuggestionOut):
+    source_url: str
     due_at: datetime
 
 
@@ -566,6 +587,45 @@ class PlanTopicIn(BaseModel):
 
 class PlanDayIn(BaseModel):
     minutes: Annotated[int, Field(ge=0, le=1440)] | None
+
+
+ExtensionId = Annotated[str, Field(pattern=r"^[a-p]{32}$")]
+
+
+class AllowExtensionIn(BaseModel):
+    extension_id: ExtensionId
+    challenge: Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{43}$")]  # the SHA-256 of a secret only the extension has
+    expected_user_id: uuid.UUID | None = None
+
+
+class AllowExtensionOut(BaseModel):
+    redirect: str
+    code: str
+
+
+class ExtensionCodeIn(BaseModel):
+    code: Annotated[str, Field(max_length=200)]
+    verifier: Annotated[str, Field(min_length=43, max_length=128)]
+
+
+class ExtensionTokenOut(BaseModel):
+    token: str
+
+
+class ExtensionAccountOut(BaseModel):
+    email: str
+    ai: Literal["none", "demo", "live"]
+
+
+class ExtensionOut(Out):
+    id: uuid.UUID
+    created_at: datetime
+    last_used_at: datetime | None
+
+
+class SelectionIn(BaseModel):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+    title: Annotated[str, Field(max_length=300)] = ""
 
 
 class UsageOut(BaseModel):

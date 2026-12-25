@@ -31,6 +31,7 @@ from app.auth import (
     supabase_auth,
 )
 from app.config import get_settings
+from app.extension import AnyUser
 from app.models import (
     Bookmark,
     Card,
@@ -61,7 +62,7 @@ def app_config() -> s.AppConfigOut:
     c = get_settings()
     return s.AppConfigOut(
         auth_mode=c.auth_mode,
-        ai="none" if c.ai_provider == "none" else "demo" if c.ai_provider == "demo" else "live",
+        ai=ai.mode(),
         ai_model=ai.model_name() if ai.configured() else "",
         semantic_search=bool(c.embedding_model and c.embedding_api_key),
         max_upload_bytes=c.max_upload_bytes,
@@ -218,7 +219,7 @@ def usage(user: User, db: Db) -> s.UsageOut:
 
 
 @router.get("/subjects", tags=["subjects"])
-def list_subjects(user: User, db: Db) -> list[s.SubjectOut]:
+def list_subjects(user: AnyUser, db: Db) -> list[s.SubjectOut]:
     resources = dict(
         db.execute(
             select(Resource.subject_id, func.count()).where(Resource.user_id == user.id).group_by(Resource.subject_id)
@@ -537,11 +538,14 @@ def list_cards(user: User, db: Db, subject_id: uuid.UUID | None = None) -> list[
 
 
 @router.post("/cards", status_code=201, tags=["cards"])
-def create_card(body: s.CardIn, user: User, db: Db) -> s.CardOut:
+def create_card(body: s.CardIn, user: AnyUser, db: Db, request: Request) -> s.CardOut:
+    if "Authorization" in request.headers and (body.suggestion_id or body.source_resource_id):
+        raise HTTPException(403, "The browser extension cannot use documents or suggestions.")
     owned(db, Subject, body.subject_id, user.id)
     check_deck(db, body.deck_id, body.subject_id, user.id)
-    values = body.model_dump(exclude={"suggestion_id"})
-    title = ""
+    values = body.model_dump(exclude={"suggestion_id", "source_title"})
+    values["source_url"] = body.source_url or ""
+    title = (body.source_title or body.source_url) if body.source_url else ""
     if body.suggestion_id:
         # The lock makes a repeated approval wait, then find the suggestion gone.
         suggestion = owned(db, Suggestion, body.suggestion_id, user.id, lock=True)

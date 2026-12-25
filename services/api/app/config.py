@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     supabase_service_role_key: str = ""
     supabase_jwt_secret: str = ""  # only for projects still on legacy HS256 signing
 
+    # Comma-separated. The default is the id that apps/extension gets from the key in its manifest.
+    extension_ids: str = "emgoekdchmpipdhhbhfdcjggokjfbocl"
+
     storage_backend: Literal["local", "supabase"] = "local"
     storage_dir: Path = Path.home() / ".marginowl" / "files"
     storage_bucket: str = "resources"

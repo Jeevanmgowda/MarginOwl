@@ -95,6 +95,16 @@ def reserve_ai(
     return event.id
 
 
+def save_usage(usage_id: uuid.UUID | None, usage: ai.Usage) -> None:
+    with SessionLocal() as db:
+        db.execute(
+            update(UsageEvent)
+            .where(UsageEvent.id == usage_id)
+            .values(input_tokens=usage.input_tokens, output_tokens=usage.output_tokens)
+        )
+        db.commit()
+
+
 def build_prompt(body: ExplainIn, evidence: Evidence, history: list[Message]) -> tuple[str, list[dict[str, str]]]:
     general = body.allow_general_knowledge
     parts = [f"Style: {MODES[body.mode]}", f"Answer in {LANGUAGES[body.language]}."]
@@ -274,13 +284,7 @@ def explain(body: ExplainIn, user: User, db: Db) -> StreamingResponse:
             log.exception("Explanation failed")
             yield sse("error", {"message": "Something went wrong while answering. Try again."})
         finally:
-            with SessionLocal() as session:
-                session.execute(
-                    update(UsageEvent)
-                    .where(UsageEvent.id == usage_id)
-                    .values(input_tokens=usage.input_tokens, output_tokens=usage.output_tokens)
-                )
-                session.commit()
+            save_usage(usage_id, usage)
 
     return StreamingResponse(
         events(),
