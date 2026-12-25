@@ -5,6 +5,7 @@
   "engines": { "node": ">=22" },
   "scripts": {
     "postinstall": "corepack enable --install-directory node_modules/.bin pnpm",
+    "start": "uv run --project services/api python scripts/dev.py --web-command start",
     "dev": "uv run --project services/api python scripts/dev.py",
     "api:generate": "uv run --project services/api python scripts/openapi.py && pnpm --filter @marginowl/api-client generate",
     "build": "turbo run build",
