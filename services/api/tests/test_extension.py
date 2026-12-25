@@ -12,7 +12,7 @@ from app.config import Settings
 from app.db import SessionLocal
 from app.main import app
 from app.models import ExtensionSession
-from tests.conftest import new_subject
+from tests.conftest import new_subject, upload
 from tests.test_tutor import fake_ai
 
 EXTENSION = Settings.model_fields["extension_ids"].default
@@ -74,6 +74,7 @@ def test_the_token_opens_only_what_the_extension_needs(client):
     allowed = {
         ("get", "/api/v1/subjects"),
         ("post", "/api/v1/cards"),
+        ("post", "/api/v1/resources"),
         ("get", "/api/v1/extension/account"),
         ("post", "/api/v1/extension/explain"),
         ("delete", "/api/v1/extension/connection"),
@@ -168,7 +169,19 @@ def test_malformed_headers(client, header):
     assert client.get("extension/account", headers={"Authorization": header}).status_code == 401
 
 
-def test_another_students_subject_is_out_of_reach(client, other_client):
+def test_a_pdf_can_be_sent_but_not_read_back(client, textbook_pdf):
+    extension, subject = connect(client), new_subject(client)
+    sent = upload(extension, subject, textbook_pdf, "OS notes.pdf")
+    assert sent.status_code == 201, sent.text
+    [found] = client.get("resources").json()
+    assert (found["title"], found["status"]) == ("OS notes.pdf", "ready")
+    assert extension.get(f"resources/{found['id']}/file").status_code == 401
+    again = upload(extension, subject, textbook_pdf)
+    assert again.status_code == 409 and "OS notes.pdf" in again.json()["detail"]
+
+
+def test_another_students_subject_is_out_of_reach(client, other_client, textbook_pdf):
     theirs = new_subject(other_client)
+    assert upload(connect(client), theirs, textbook_pdf).status_code == 404
     card = {"subject_id": theirs, "front": "Q", "back": "A"}
     assert connect(client).post("cards", json=card).status_code == 404

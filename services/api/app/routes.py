@@ -301,7 +301,7 @@ def _enqueue(db: Db, resource: Resource) -> None:
 
 @router.post("/resources", status_code=201, tags=["resources"])
 def upload_resource(
-    user: User, db: Db, subject_id: Annotated[uuid.UUID, Form()], file: Annotated[UploadFile, File()]
+    user: AnyUser, db: Db, subject_id: Annotated[uuid.UUID, Form()], file: Annotated[UploadFile, File()]
 ) -> s.ResourceOut:
     c = get_settings()
     subject = owned(db, Subject, subject_id, user.id)
