@@ -5,6 +5,7 @@ import { Button, ErrorNotice, Field, Owl, Skeleton } from "@web/components/ui";
 import { ApiError, errorMessage, unwrap, type Subject } from "@web/lib/api";
 import { readEvents } from "@web/lib/sse";
 import { client, connect, forget, savedToken, SERVER } from "../../lib/account";
+import { readPdf } from "../../lib/pdf";
 import { clearSelectionIntent, clip, selectionKey, type Selection } from "../../lib/selection";
 
 type Account = { token: string; email: string; ai: "none" | "demo" | "live"; subjects: Subject[] };
@@ -123,7 +124,7 @@ export function Panel() {
       {account === null && (
         <div className="space-y-4">
           <p className="text-muted">
-            Explain text you select on any page, and save it as a flashcard. Connect your MarginOwl account to start.
+            Explain text you select on any page, save it as a flashcard, and send PDFs to your library. Connect your MarginOwl account to start.
           </p>
           {error && <ErrorNotice>{error}</ErrorNotice>}
           <Button variant="primary" busy={busy} onClick={() => void start()}>
@@ -133,11 +134,19 @@ export function Panel() {
       )}
       {account && (
         <>
-          {selection?.text ? (
+          {selection?.elsewhere && (
+            <p role="status" className="mb-4 rounded-md bg-sunken p-3 text-sm">
+              The PDF on this page comes from another site. Open it in its own tab, then click the MarginOwl button there.
+            </p>
+          )}
+          {selection?.pdf ? (
+            <SendPdf key={selection.id} account={account} pdf={selection.pdf} onEnded={ended} onRefreshSubjects={refreshSubjects} />
+          ) : selection?.text ? (
             <Work key={selection.id} account={account} selection={selection} onIntentDone={intentDone} onEnded={ended} onRefreshSubjects={refreshSubjects} />
           ) : (
             <p className="text-muted">
               Select text on a page, then right-click it and choose “Explain with MarginOwl” or “Make a flashcard in MarginOwl”.
+              To send a PDF, open it and click the MarginOwl button in the toolbar.
             </p>
           )}
           <footer className="mt-8 border-t border-border pt-2 text-sm text-muted">
@@ -270,6 +279,152 @@ function Work({
   );
 }
 
+/** The subject used last. Null until it is known, because a select keeps the value it starts with. */
+function useLastSubject() {
+  const [last, setLast] = useState<string | null>(null);
+  useEffect(() => {
+    void browser.storage.local.get("subject").then(({ subject }) => setLast((subject as string | undefined) ?? ""));
+  }, []);
+  return last;
+}
+
+const SubjectField = ({ subjects, last }: { subjects: Subject[]; last: string }) => (
+  <Field label="Subject">
+    <select name="subject" defaultValue={subjects.some((s) => s.id === last) ? last : undefined} className="control">
+      {subjects.map((s) => (
+        <option key={s.id} value={s.id}>
+          {s.name}
+        </option>
+      ))}
+    </select>
+  </Field>
+);
+
+function NoSubjects({ onRefresh }: { onRefresh: () => Promise<void> }) {
+  const [refreshing, setRefreshing] = useState(false);
+  useEffect(() => {
+    const onFocus = () => void onRefresh();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [onRefresh]);
+  return (
+    <div className="space-y-3 rounded-md bg-sunken p-3 text-sm">
+      <p>
+        Create a subject first.{" "}
+        <a href={`${SERVER}/library`} target="_blank" rel="noreferrer" className="text-primary underline underline-offset-4">
+          Open your library
+        </a>
+      </p>
+      <Button
+        busy={refreshing}
+        onClick={() => {
+          setRefreshing(true);
+          void onRefresh().finally(() => setRefreshing(false));
+        }}
+      >
+        Refresh subjects
+      </Button>
+    </div>
+  );
+}
+
+function SendPdf({
+  account,
+  pdf,
+  onEnded,
+  onRefreshSubjects,
+}: {
+  account: Account;
+  pdf: NonNullable<Selection["pdf"]>;
+  onEnded: (token: string, e: unknown) => void;
+  onRefreshSubjects: () => Promise<void>;
+}) {
+  const [phase, setPhase] = useState<"idle" | "sending" | "sent">("idle");
+  const [error, setError] = useState("");
+  const [sent, setSent] = useState<{ subject: string; problem: string } | null>(null);
+  const last = useLastSubject();
+
+  const send = async (form: FormData) => {
+    const subject_id = String(form.get("subject"));
+    setPhase("sending");
+    setError("");
+    try {
+      const file = await readPdf(pdf.url);
+      const name = String(form.get("name")).trim().replaceAll(/[/\\]/g, "-"); // the API would cut the name there
+      const body = new FormData();
+      body.set("subject_id", subject_id);
+      body.set("file", file, /\.pdf$/i.test(name) ? name : `${name}.pdf`);
+      const response = await fetch(`${SERVER}/api/v1/resources`, {
+        method: "POST",
+        credentials: "omit",
+        headers: { Authorization: `Bearer ${account.token}` },
+        body,
+      }).catch(() => {
+        throw new ApiError("MarginOwl cannot be reached. Try again.", 0);
+      });
+      const saved = await response.json().catch(() => null);
+      if (!response.ok) throw new ApiError(errorMessage(saved, response.status), response.status);
+      setSent({ subject: subject_id, problem: saved?.status === "failed" ? saved.status_detail : "" });
+      setPhase("sent");
+      void browser.storage.local.set({ subject: subject_id });
+    } catch (e) {
+      if (isEnded(e)) return onEnded(account.token, e);
+      setPhase("idle");
+      setError(message(e));
+    }
+  };
+
+  const library = (path: string, label: string) => (
+    <a href={`${SERVER}/library${path}`} target="_blank" rel="noreferrer" className={linkClass}>
+      {label}
+    </a>
+  );
+
+  return (
+    <section aria-labelledby="pdf">
+      <h2 id="pdf" className="mb-3 font-semibold">
+        Send this PDF to MarginOwl
+      </h2>
+      {!pdf.url.startsWith("http") ? (
+        <div className="rounded-md bg-sunken p-3 text-sm">
+          <p className="break-words">
+            {pdf.url.startsWith("file:")
+              ? `${pdf.name} is a file on this computer. Add it in your library instead.`
+              : "This PDF only exists in its tab. Download it, then add it in your library."}
+          </p>
+          {library("", "Open your library")}
+        </div>
+      ) : !account.subjects.length ? (
+        <NoSubjects onRefresh={onRefreshSubjects} />
+      ) : (
+        last !== null &&
+        phase !== "sent" && (
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void send(new FormData(e.currentTarget));
+            }}
+          >
+            <Field label="Name">
+              <input name="name" required maxLength={195} pattern=".*\S.*" defaultValue={pdf.name} className="control" />
+            </Field>
+            <SubjectField subjects={account.subjects} last={last} />
+            {error && <ErrorNotice>{error}</ErrorNotice>}
+            <Button type="submit" variant="primary" busy={phase === "sending"}>
+              {phase === "sending" ? "Sending" : "Send to MarginOwl"}
+            </Button>
+          </form>
+        )
+      )}
+      <p role="status" className="text-sm font-medium">
+        {sent && (sent.problem || "Sent. MarginOwl is reading it now, which usually takes under a minute.")}
+      </p>
+      {sent && library(`/${sent.subject}`, "Open it in your library")}
+    </section>
+  );
+}
+
 function CardForm({
   account,
   selection,
@@ -283,39 +438,8 @@ function CardForm({
 }) {
   const [phase, setPhase] = useState<"idle" | "saving" | "saved">("idle");
   const [error, setError] = useState("");
-  const [last, setLast] = useState<string | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
-  useEffect(() => {
-    void browser.storage.local.get("subject").then(({ subject }) => setLast((subject as string | undefined) ?? ""));
-  }, []);
-  useEffect(() => {
-    if (account.subjects.length) return;
-    const onFocus = () => void onRefreshSubjects();
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
-  }, [account.subjects.length, onRefreshSubjects]);
-
-  if (!account.subjects.length) {
-    return (
-      <div className="space-y-3 rounded-md bg-sunken p-3 text-sm">
-        <p>
-          Create a subject first.{" "}
-          <a href={`${SERVER}/library`} target="_blank" rel="noreferrer" className="text-primary underline underline-offset-4">
-            Open your library
-          </a>
-        </p>
-        <Button
-          busy={refreshing}
-          onClick={() => {
-            setRefreshing(true);
-            void onRefreshSubjects().finally(() => setRefreshing(false));
-          }}
-        >
-          Refresh subjects
-        </Button>
-      </div>
-    );
-  }
+  const last = useLastSubject();
+  if (!account.subjects.length) return <NoSubjects onRefresh={onRefreshSubjects} />;
   if (last === null) return null;
 
   const save = async (form: FormData) => {
@@ -365,15 +489,7 @@ function CardForm({
           <Field label="Answer">
             <textarea name="back" required rows={5} maxLength={8000} defaultValue={selection.text} className="control" />
           </Field>
-          <Field label="Subject">
-            <select name="subject" defaultValue={account.subjects.some((s) => s.id === last) ? last : undefined} className="control">
-              {account.subjects.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </Field>
+          <SubjectField subjects={account.subjects} last={last} />
           {error && <ErrorNotice>{error}</ErrorNotice>}
           <Button type="submit" variant="primary" busy={phase === "saving"}>
             Save flashcard

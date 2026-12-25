@@ -1,4 +1,4 @@
-import { saveSelection } from "../lib/selection";
+import { notePdfElsewhere, savePdf, saveSelection } from "../lib/selection";
 
 export default defineBackground(() => {
   // Neither the token nor the selected text is ever available to a page.
@@ -31,13 +31,31 @@ export default defineBackground(() => {
     const generation = next(tab.windowId);
     void browser.sidePanel.open({ windowId: tab.windowId });
     void browser.scripting
-      .executeScript({ target: { tabId: tab.id!, allFrames: true }, func: () => String(window.getSelection()) })
-      .then((frames) => frames.map((f) => f?.result ?? "").find((t) => t.trim()) ?? "")
-      // Browser pages and the built-in PDF viewer cannot be read. There the right-click menu still works.
-      .catch(() => "")
-      .then((text) => {
-        // With nothing selected, the panel keeps what it shows. There may be an unsaved flashcard in it.
-        if (text.trim() && latest.get(tab.windowId) === generation) return saveSelection(tab.windowId, text, tab, null);
+      .executeScript({
+        target: { tabId: tab.id!, allFrames: true },
+        func: () => ({
+          text: String(window.getSelection()),
+          url: location.href,
+          isPdf: document.contentType === "application/pdf",
+          showsPdf: [...document.querySelectorAll("iframe, embed, object")].some(
+            (e) =>
+              e.getAttribute("type") === "application/pdf" ||
+              /\.pdf($|[?#])/i.test(e.getAttribute("src") ?? e.getAttribute("data") ?? ""),
+          ),
+        }),
+      })
+      .then((frames) => frames.flatMap((f) => (f?.result ? [f.result] : [])))
+      // Browser pages cannot be read, and files on this computer only with an extra setting.
+      .catch(() => [{ text: "", url: tab.url ?? "", isPdf: /^file:.*\.pdf$/i.test(tab.url ?? ""), showsPdf: false }])
+      .then((frames) => {
+        if (latest.get(tab.windowId) !== generation) return;
+        const text = frames.find((f) => f.text.trim())?.text;
+        if (text) return saveSelection(tab.windowId, text, tab, null);
+        // Course sites often show a PDF inside a page.
+        const pdf = frames.find((f) => f.isPdf);
+        if (pdf) return savePdf(tab.windowId, pdf.url);
+        if (frames.some((f) => f.showsPdf)) return notePdfElsewhere(tab.windowId);
+        // With neither, the panel keeps what it shows. There may be an unsaved flashcard in it.
       });
   });
 });
