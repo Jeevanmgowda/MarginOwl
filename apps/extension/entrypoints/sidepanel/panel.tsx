@@ -452,6 +452,7 @@ function CardForm({
           body: {
             kind: "basic",
             choices: [],
+            hint: "",
             subject_id,
             front: String(form.get("front")),
             back: String(form.get("back")),
