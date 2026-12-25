@@ -2369,6 +2369,221 @@
         }
       }
     },
+    "/api/v1/me/extensions": {
+      "get": {
+        "tags": [
+          "extension"
+        ],
+        "summary": "List Extensions",
+        "operationId": "list_extensions",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExtensionOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Extensions"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "extension"
+        ],
+        "summary": "Allow Extension",
+        "description": "The student agreed on the website. The code works once, and only with the secret behind `challenge`.",
+        "operationId": "allow_extension",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AllowExtensionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AllowExtensionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me/extensions/{connection_id}": {
+      "delete": {
+        "tags": [
+          "extension"
+        ],
+        "summary": "Remove Extension",
+        "operationId": "remove_extension",
+        "parameters": [
+          {
+            "name": "connection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Connection Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/extension/token": {
+      "post": {
+        "tags": [
+          "extension"
+        ],
+        "summary": "Exchange Code",
+        "operationId": "exchange_code",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtensionCodeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionTokenOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/extension/account": {
+      "get": {
+        "tags": [
+          "extension"
+        ],
+        "summary": "Extension Account",
+        "operationId": "extension_account",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionAccountOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/extension/connection": {
+      "delete": {
+        "tags": [
+          "extension"
+        ],
+        "summary": "Disconnect",
+        "operationId": "disconnect",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        }
+      }
+    },
+    "/api/v1/extension/explain": {
+      "post": {
+        "tags": [
+          "extension"
+        ],
+        "summary": "Explain Selection",
+        "description": "Explain text from any web page. It is not stored, and not compared with the student's own documents.",
+        "operationId": "explain_selection",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Events: delta, done, error",
+            "content": {
+              "text/event-stream": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -2397,6 +2612,56 @@
   },
   "components": {
     "schemas": {
+      "AllowExtensionIn": {
+        "properties": {
+          "extension_id": {
+            "type": "string",
+            "pattern": "^[a-p]{32}$",
+            "title": "Extension Id"
+          },
+          "challenge": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$",
+            "title": "Challenge"
+          },
+          "expected_user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected User Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "extension_id",
+          "challenge"
+        ],
+        "title": "AllowExtensionIn"
+      },
+      "AllowExtensionOut": {
+        "properties": {
+          "redirect": {
+            "type": "string",
+            "title": "Redirect"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "redirect",
+          "code"
+        ],
+        "title": "AllowExtensionOut"
+      },
       "AnswerIn": {
         "properties": {
           "question_id": {
@@ -2731,6 +2996,30 @@
             "maxLength": 1000,
             "title": "Source Quote",
             "default": ""
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "source_title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Title"
           }
         },
         "type": "object",
@@ -2825,6 +3114,10 @@
             "type": "string",
             "title": "Source Quote"
           },
+          "source_url": {
+            "type": "string",
+            "title": "Source Url"
+          },
           "due_at": {
             "type": "string",
             "format": "date-time",
@@ -2844,6 +3137,7 @@
           "source_title",
           "source_page",
           "source_quote",
+          "source_url",
           "due_at"
         ],
         "title": "CardOut"
@@ -3300,6 +3594,10 @@
             "type": "string",
             "title": "Source Quote"
           },
+          "source_url": {
+            "type": "string",
+            "title": "Source Url"
+          },
           "due_at": {
             "type": "string",
             "format": "date-time",
@@ -3326,6 +3624,7 @@
           "source_title",
           "source_page",
           "source_quote",
+          "source_url",
           "due_at",
           "next_intervals"
         ],
@@ -3505,6 +3804,96 @@
           "resource_id"
         ],
         "title": "ExplainIn"
+      },
+      "ExtensionAccountOut": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "ai": {
+            "type": "string",
+            "enum": [
+              "none",
+              "demo",
+              "live"
+            ],
+            "title": "Ai"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "ai"
+        ],
+        "title": "ExtensionAccountOut"
+      },
+      "ExtensionCodeIn": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Code"
+          },
+          "verifier": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 43,
+            "title": "Verifier"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "verifier"
+        ],
+        "title": "ExtensionCodeIn"
+      },
+      "ExtensionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "created_at",
+          "last_used_at"
+        ],
+        "title": "ExtensionOut"
+      },
+      "ExtensionTokenOut": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "title": "ExtensionTokenOut"
       },
       "HTTPValidationError": {
         "properties": {
@@ -5004,6 +5393,27 @@
           "hits"
         ],
         "title": "SearchOut"
+      },
+      "SelectionIn": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Text"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Title",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "SelectionIn"
       },
       "SightingOut": {
         "properties": {
