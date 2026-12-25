@@ -16,17 +16,17 @@ Left to do, and all need you:
 
 ## Phase 2: Learning intelligence
 
-Built, not proven with a real AI provider: decks, nine card types, AI card suggestions, multiple-choice quizzes with grading and flashcards from mistakes, concept estimates with their evidence and later checks, misconceptions with follow-up questions, and a study plan.
+Built, not proven with a real AI provider:
 
-The plan is worked out on every request, so the `/plans/generate` and `/recalculate` routes of the specification are not needed. Still to build: prerequisites, commitments that repeat every week, and session times measured for each student. The emergency plan is in Phase 4.
+- Decks, nine card types, AI card suggestions, hints, CSV import, review history, a forecast of due cards, and a choice of target recall
+- Multiple-choice quizzes with grading and flashcards from mistakes, written answers marked point by point, a time limit, and answers that survive a reload
+- Concept estimates with their evidence and later checks, renaming and joining concepts, what has to come first, and a suggestion on Today to check a concept again
+- Misconceptions with follow-up questions, reasons in the student's own words, and joining two wordings of the same idea
+- A study plan with minutes that repeat every week, the student's own pace, and weak concepts before the ones that build on them
 
-Flashcard features still to build: hints, CSV import, review history, a forecast of due cards, and a choice of target recall.
+The plan is worked out on every request, so the `/plans/generate` and `/recalculate` routes of the specification are not needed. The emergency plan is in Phase 4.
 
-Concept features still to build: renaming and joining concepts, prerequisites, and a suggestion on Today to check a concept again.
-
-Misconceptions are built on quizzes only. Still to build: asking students to explain an answer in their own words, and joining two wordings of the same wrong idea.
-
-Quiz features still to build: written answers graded against a rubric, a time limit, and keeping answers when the page is reloaded. The exam simulator in Phase 4 needs all three.
+Left out on purpose: reading time is the same guess for everyone, because the reader does not measure it. The student sets what has to come first, and AI does not suggest it. Marks for written answers never change concept estimates, because AI gives them.
 
 ## Phase 3: Mobile and external study
 

@@ -15,17 +15,17 @@ MarginOwl helps university students prepare for exams from their own material. T
 9. Highlight text and bookmark pages. Both stay on the page and are listed with the document.
 10. Search for words inside a document.
 11. Edit and save a flashcard from an answer. Nothing is saved without approval.
-12. Group cards into decks inside a subject, and choose from nine card types. Fill-in-the-blank and multiple choice behave differently in review. The others share a front and a back.
+12. Group cards into decks inside a subject, and choose from nine card types. Fill-in-the-blank and multiple choice behave differently in review. The others share a front and a back. A card can have a hint, and cards can be imported from a CSV file after a preview.
 13. Ask Owl to suggest cards from a whole document, a chapter, a page or a topic (needs an AI provider). Each one waits, with its source, until the student adds, edits or discards it.
-14. Take a multiple-choice quiz that Owl writes from the same choices of material (needs an AI provider). The answers, explanations and sources appear only after finishing. A mistake can become a flashcard.
-15. Review due cards with FSRS scheduling, all together or by deck, by touch or keyboard.
+14. Take a multiple-choice or written quiz that Owl writes from the same choices of material (needs an AI provider), with a time limit if they want one. Answers are kept when the page is closed. The right answers, explanations and sources appear only after finishing. A mistake can become a flashcard.
+15. Review due cards with FSRS scheduling, all together or by deck, by touch or keyboard. They choose how much they want to remember, and see the history of each card and how many come due in the next days.
 16. See counts of real reviews, and recall after a delay once there are ten such reviews.
-17. See what quiz answers show about each concept: an estimate with its range, results after a day or more, and every answer behind them. A button makes a new quiz on that concept.
-18. See which wrong ideas their answers fit, called mix-ups. Each one can be checked with new questions, or dismissed while it is not cleared up, and Today suggests a check once a day has passed.
-19. Get a study plan for the next seven days from exam dates, minutes a day, quiz answers, mix-ups and due flashcards. Today recommends its first task.
+17. See what quiz answers show about each concept: an estimate with its range, results after a day or more, and every answer behind them. A button makes a new quiz on that concept, and Today suggests one once a day has passed. Concepts can be renamed, joined, and put in order.
+18. See which wrong ideas their answers fit, called mix-ups. Each one can be checked with new questions, or dismissed while it is not cleared up, and Today suggests a check once a day has passed. Students can say in their own words what they were thinking, mark a slip, and join two wordings of one idea.
+19. Get a study plan for the next seven days from exam dates, minutes a day, quiz answers, mix-ups and due flashcards. Today recommends its first task. Minutes can differ for one day or for a weekday in every week.
 20. Install MarginOwl like an app and review saved flashcards without a connection. The reviews are sent once it is back.
 21. With the browser extension, select text on any web page, have it explained, and save it as a flashcard that links back to the page. Or open a PDF and send it to a subject, also from a course site that needs a login.
-18. Change their preferences, reset their password (Supabase sign-in only), download their data, and delete their account.
+22. Change their preferences, reset their password (Supabase sign-in only), download their data, and delete their account.
 
 ## Rules behind it
 
@@ -40,6 +40,11 @@ MarginOwl helps university students prepare for exams from their own material. T
 - A dismissed mix-up stays dismissed until the student undoes it.
 - A topic in the plan is a chapter, or a whole document without chapters. The plan never goes over the minutes of a day, counts what was already done today, and names what will not fit before an exam.
 - Topics are ordered by knowledge gap (30%), exam (25%), time since the last answer (20%), importance set by the student (15%) and open mix-ups (10%).
+- A topic with weak concepts comes just before the topics that build on them. This changes the order only, and never holds a topic back.
+- The plan uses the student's own time for a card after 30 timed reviews, and for a question after 5 quizzes. Until then, and always for reading, the times are rough guesses.
+- Reviews that used the hint do not count towards recall after a delay.
+- AI gives the points for a written answer, so they never change an estimate.
+- When the time limit is over, the answers saved until then are marked, and later changes are not. The result says so.
 - Without AI, topics are for reading and the student marks them as done. That is never counted as knowing them.
 - Offline, each saved card can be reviewed once until the device is connected again, because only the server works out when a card comes back.
 - Explanations in the extension come from general knowledge and say so. They are not stored, and count towards the AI answers of the day.

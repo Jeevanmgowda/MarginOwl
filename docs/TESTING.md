@@ -2,7 +2,7 @@
 
 | Check | Command | Covers |
 |---|---|---|
-| API | `uv run pytest` in `services/api` | Extraction, search, answers, citations, scheduling, access, auth, marks, decks, card types, suggested cards, quizzes and their grading, concept evidence and estimates, misconceptions, the study plan, many requests at once, account export and deletion, provider adapters, and the [evaluation set](../services/api/evals/README.md). Real PostgreSQL, simulated outside services |
+| API | `uv run pytest` in `services/api` | Extraction, search, answers, citations, scheduling, access, auth, marks, decks, card types, hints, CSV import, suggested cards, quizzes and their grading, written answers, time limits, concept evidence and estimates, renaming, joining and ordering concepts, misconceptions and reasons in the student's own words, the study plan, many requests at once, account export and deletion, provider adapters, and the [evaluation set](../services/api/evals/README.md). Real PostgreSQL, simulated outside services |
 | Web logic | `corepack pnpm test` | Highlighting, fill-in-the-blank cards, stream parsing, dates |
 | Browser | `corepack pnpm e2e` | The whole journey on desktop and phone sizes with the real API, queue and worker; marks and search; decks, card types and suggestions; quizzes; concepts; mix-ups; the study plan; offline reviews and the installable app; the extension, installed in a real browser; onboarding; export and deletion; failures and retries; accessibility and layout |
 
@@ -18,6 +18,7 @@ On Windows, ending `pnpm e2e` (or closing the `pnpm dev` window instead of press
 
 - Whether suggested cards, quiz questions and their answer keys are correct or useful. The demo provider only rearranges sentences.
 - Whether a real model reuses concept names, and whether concept estimates match what a student knows.
+- Whether a real model marks written answers fairly, or reads the right idea out of a student's own words.
 - Whether the wrong ideas a real model writes match what students think.
 - Whether the session times and weights of the study plan suit real students.
 - Installing on real phones, and how long phones keep the saved cards.

@@ -24,11 +24,13 @@ A valid source shows where a card came from. It does not prove that the card is 
 4. **Hide.** Until the student finishes, the API sends only the questions and options.
 5. **Grade** by comparing the chosen option with the stored one. No AI is used, so the same answers always get the same result.
 
+**Written quizzes** store a good answer and two to four points for each question. After finishing, one AI call marks every answer point by point, and the student's text is sent as untrusted content. The answers are saved first, so a failed call loses nothing and can be tried again. These marks never change concept estimates or mix-ups.
+
 A wrong answer key would mark a right answer as wrong. The results say so, and each question links to its source. The daily limit is 5 quizzes. An attempt that makes no quiz counts as one answer instead, while answers are left that day.
 
 ## Concepts
 
-1. **Name.** The quiz prompt lists the subject's existing concepts and asks the model to reuse a name exactly when it fits. Names that differ only in capitals or spacing are joined. Other near-duplicates stay apart.
+1. **Name.** The quiz prompt lists the subject's existing concepts and asks the model to reuse a name exactly when it fits. Names that differ only in capitals or spacing are joined. The student can rename a concept or join two, and the old name then leads to the concept that was kept.
 2. **Weigh.** A question counts only the first time it is finished, and only if it was answered. After that its answer has been shown, so even one that was skipped no longer counts.
 3. **Estimate.** With `r` right out of `n`, the estimate is `(r + 1) / (n + 2)`, and its range holds the middle 80% of the matching beta distribution. Nothing is shown below three answers. No AI is used.
 
@@ -59,5 +61,7 @@ Claude Opus 5.6 requires 30-day data retention at Anthropic. Under zero data ret
 2. **Reuse.** The prompt lists up to 30 open mix-ups of the subject as `M1`, `M2` and so on. A label counts only when the question is about the same concept.
 3. **Hide.** An idea is shown only after the student chooses it on a first try. Until then, only the student's own data export contains it.
 4. **Check.** A follow-up quiz uses the page of the latest mistake. A question is kept only when exactly one option holds the idea.
+
+5. **Ask.** After a wrong answer the student can say why they chose it. The model names the idea behind it, or calls it a slip. Nothing changes until the student confirms. Then it replaces the idea that was written with the question, and a slip removes it. Reading a reason uses one AI answer. Marking a slip uses none.
 
 Quizzes made before this feature have no ideas stored, so they cannot show mix-ups.

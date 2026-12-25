@@ -8,3 +8,5 @@
 - Results move focus to the score. Right, wrong and not answered are written in words, never shown by color alone.
 - Each result shows the right answer, the reason and the source, on the teal rule because it comes from the student's material. A note says the answer key can be wrong.
 - Scores are counts, not percentages or grades. A retake says that the answers had already been seen.
+- A quiz with a time limit starts with a button, never on its own. The time left is shown next to the button to finish, and is not announced every second.
+- Written answers show their points in words, as reached or missing, with feedback and a good answer that is folded away. Say that AI marked them.
