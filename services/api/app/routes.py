@@ -616,24 +616,29 @@ def submit_review(body: s.ReviewIn, user: User, db: Db) -> s.ReviewOut:
     if earlier:
         if earlier.card_id != card.id:
             raise HTTPException(409, "That operation id was already used for another card.")
-        due = datetime.fromisoformat(earlier.state_after["due"])
-        return s.ReviewOut(card_id=card.id, rating=earlier.rating, due_at=due, duplicate=True)
+        return s.ReviewOut(card_id=card.id, rating=earlier.rating, due_at=card.due_at, duplicate=True)
     now = datetime.now(UTC)
-    before = card.fsrs_state
-    card.fsrs_state, card.due_at = scheduling.review(before, body.rating, now)
-    db.add(
-        ReviewEvent(
-            user_id=user.id,
-            card_id=card.id,
-            operation_id=body.operation_id,
-            rating=body.rating,
-            duration_ms=body.duration_ms,
-            state_before=before,
-            state_after=card.fsrs_state,
-            scheduler_version=scheduling.SCHEDULER_VERSION,
-            reviewed_at=now,
-        )
+    event = ReviewEvent(
+        user_id=user.id,
+        card_id=card.id,
+        operation_id=body.operation_id,
+        rating=body.rating,
+        duration_ms=body.duration_ms,
+        scheduler_version=scheduling.SCHEDULER_VERSION,
+        reviewed_at=max(now - timedelta(milliseconds=body.age_ms), min(card.created_at, now)),
     )
+    # Another device may have sent later reviews first. Those are replayed after this one.
+    newer = db.scalars(
+        select(ReviewEvent).where(ReviewEvent.card_id == card.id, ReviewEvent.reviewed_at >= event.reviewed_at)
+    )
+    replayed = sorted([event, *newer], key=lambda e: (e.reviewed_at, e.operation_id))
+    state = next((e.state_before for e in replayed if e is not event), card.fsrs_state)
+    for e in replayed:
+        e.state_before = state
+        state, card.due_at = scheduling.review(state, e.rating, e.reviewed_at)
+        e.state_after = state
+    card.fsrs_state = state
+    db.add(event)
     try:
         db.commit()
     except IntegrityError as e:

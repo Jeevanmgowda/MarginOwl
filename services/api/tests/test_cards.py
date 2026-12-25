@@ -104,3 +104,50 @@ def test_recall_counts_only_delayed_reviews(client):
         client.post("reviews", json={"operation_id": str(uuid.uuid4()), "card_id": card["id"], "rating": rating})
     progress = client.get("progress").json()
     assert (progress["recall_attempts"], progress["recall_successes"]) == (1, 1)
+
+
+def review_events(card_id):
+    with SessionLocal() as db:
+        events = db.scalars(select(ReviewEvent).where(ReviewEvent.card_id == uuid.UUID(card_id)))
+        card = db.get_one(Card, uuid.UUID(card_id))
+        return sorted(events, key=lambda e: e.reviewed_at), card
+
+
+def add_old_card(client):
+    card = add_card(client, new_subject(client, uuid.uuid4().hex))
+    with SessionLocal() as db:
+        db.get_one(Card, uuid.UUID(card["id"])).created_at -= timedelta(days=30)
+        db.commit()
+    return card["id"]
+
+
+def test_offline_reviews_give_the_same_schedule_in_any_order(client):
+    hour = 3_600_000  # uneven gaps, because whole days would tip over with the time a request takes
+    reviews = [(4, 487 * hour), (3, 218 * hour), (1, 62 * hour), (3, 0)]  # rating and age
+    results = []
+    for order in ([0, 1, 2, 3], [3, 0, 2, 1], [2, 3, 1, 0]):
+        card = add_old_card(client)
+        for i in order:
+            rating, age = reviews[i]
+            body = {"operation_id": str(uuid.uuid4()), "card_id": card, "rating": rating, "age_ms": age}
+            sent = client.post("reviews", json=body)
+            assert sent.status_code == 200, sent.text
+            assert client.post("reviews", json=body).json()["duplicate"]
+        events, row = review_events(card)
+        assert datetime.fromisoformat(sent.json()["due_at"]) == row.due_at
+        # Each review starts from the state the one before it left behind.
+        assert all(a.state_after == b.state_before for a, b in zip(events, events[1:], strict=False))
+        assert events[-1].state_after == row.fsrs_state
+        recalls = [e.state_before["state"] for e in events]
+        results.append(([e.rating for e in events], recalls, round(row.fsrs_state["stability"], 3)))
+    assert results[0] == results[1] == results[2]
+    assert results[0][0] == [4, 3, 1, 3]
+
+
+def test_the_age_of_a_review_stays_within_the_life_of_the_card(client):
+    card = add_card(client, new_subject(client))["id"]
+    body = {"operation_id": str(uuid.uuid4()), "card_id": card, "rating": 3, "age_ms": 10**12}
+    assert client.post("reviews", json=body).status_code == 200
+    [event], row = review_events(card)
+    assert event.reviewed_at == row.created_at
+    assert client.post("reviews", json={**body, "age_ms": -1}).status_code == 422

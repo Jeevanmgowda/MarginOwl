@@ -364,27 +364,35 @@ def build(db: Session, user: Profile, zone: tzinfo, now: datetime) -> s.PlanOut:
     changed = {d.day: d.minutes for d in db.scalars(select(PlanDay).where(PlanDay.user_id == user.id))}
     most = max([usual, *(m for d, m in changed.items() if d >= today)])
     topics = _load(db, user.id, most, now, zone)
+    since = datetime.combine(today, datetime.min.time(), zone)
+    used = _used_minutes(db, user.id, since, topics, changed.get(today, usual))
     # An untaken quiz only helps if it fits on an eligible day; otherwise a shorter new one can be scheduled instead.
+    writes = ai.configured()
     for t in topics:
         if t.quiz_id and t.out.exam_date:
             end = min(t.out.exam_date, today + timedelta(days=HORIZON))
             days = (today + timedelta(days=i) for i in range(max(0, (end - today).days)))
-            best = max([0, *(changed.get(d, usual) for d in days if d >= t.ready)])
+            room = (max(0, changed.get(d, usual) - (used if d == today else 0)) for d in days if d >= t.ready)
+            best = max([0, *room])
             if t.quiz_questions * QUESTION_MINUTES > best:
                 t.quiz_id, t.quiz_questions = None, 0
+                if not writes:
+                    t.kind = "read"
+                    if t.out.done_on and not t.out.moved_to:
+                        again = date.max if date.max - t.out.done_on < READ_AGAIN else t.out.done_on + READ_AGAIN
+                        t.ready = max(t.ready, again)
     cards = Counter(
         # A card due later today cannot be reviewed yet, so it is planned for tomorrow.
         today if due <= now else max(due.astimezone(zone).date(), today + timedelta(days=1))
         for due in db.scalars(select(Card.due_at).where(Card.user_id == user.id))
     )
-    since = datetime.combine(today, datetime.min.time(), zone)
     limit = get_settings().daily_ai_quizzes
     plan = schedule(
         topics,
         cards,
         today,
         lambda day: changed.get(day, usual),
-        _used_minutes(db, user.id, since, topics, changed.get(today, usual)),
+        used,
         (max(0, limit - used_today(db, user.id)[2]), limit),
     )
     return s.PlanOut(minutes=usual, shortest=SHORTEST, days=plan.days, left_out=plan.left_out)

@@ -319,6 +319,8 @@ class ReviewIn(BaseModel):
     card_id: uuid.UUID
     rating: Annotated[int, Field(ge=1, le=4)]
     duration_ms: Annotated[int, Field(ge=0, le=86_400_000)] | None = None
+    # How long ago it happened, for a review made offline. An age is right even when the clock of the device is not.
+    age_ms: Annotated[int, Field(ge=0, le=10**13)] = 0
 
 
 class ReviewOut(BaseModel):

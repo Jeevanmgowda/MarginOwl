@@ -260,7 +260,10 @@ class Card(CardContent, Base):
 
 
 class ReviewEvent(Base):
-    """Append-only: rows are never updated, and only disappear with the card or account."""
+    """Append-only: ratings and times never change, and rows only disappear with the card or account.
+
+    The states around a review are worked out again when an earlier one arrives late from an offline device.
+    """
 
     __tablename__ = "review_events"
     __table_args__ = (
