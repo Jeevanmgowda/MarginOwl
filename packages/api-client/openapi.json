@@ -1555,6 +1555,97 @@
         }
       }
     },
+    "/api/v1/reviews/forecast": {
+      "get": {
+        "tags": [
+          "reviews"
+        ],
+        "summary": "Forecast",
+        "operationId": "forecast",
+        "parameters": [
+          {
+            "name": "tz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "default": "UTC",
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForecastOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cards/{card_id}/reviews": {
+      "get": {
+        "tags": [
+          "reviews"
+        ],
+        "summary": "Past Reviews",
+        "operationId": "past_reviews",
+        "parameters": [
+          {
+            "name": "card_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Card Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PastReviewOut"
+                  },
+                  "title": "Response Past Reviews"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/progress": {
       "get": {
         "tags": [
@@ -1662,6 +1753,48 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ConversationOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cards/import": {
+      "post": {
+        "tags": [
+          "cards"
+        ],
+        "summary": "Import Cards",
+        "description": "Without `save` it only says what would happen. A question the subject already has is left out.",
+        "operationId": "import_cards",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_cards"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportOut"
                 }
               }
             }
@@ -1964,6 +2097,94 @@
         }
       }
     },
+    "/api/v1/quizzes/{quiz_id}/draft": {
+      "post": {
+        "tags": [
+          "quizzes"
+        ],
+        "summary": "Open Draft",
+        "description": "Start an attempt, or go on with the one that is open. The time limit counts from the first call.",
+        "operationId": "open_draft",
+        "parameters": [
+          {
+            "name": "quiz_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Quiz Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "quizzes"
+        ],
+        "summary": "Save Draft",
+        "operationId": "save_draft",
+        "parameters": [
+          {
+            "name": "quiz_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Quiz Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/quizzes/{quiz_id}/attempts": {
       "post": {
         "tags": [
@@ -2060,6 +2281,50 @@
         }
       }
     },
+    "/api/v1/attempts/{attempt_id}/mark": {
+      "post": {
+        "tags": [
+          "quizzes"
+        ],
+        "summary": "Mark Attempt",
+        "description": "AI marks the written answers. They are already saved, so this can fail and be tried again.",
+        "operationId": "mark_attempt",
+        "parameters": [
+          {
+            "name": "attempt_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Attempt Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttemptOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/learning/mastery": {
       "get": {
         "tags": [
@@ -2101,6 +2366,164 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConceptDetailOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "learning"
+        ],
+        "summary": "Rename Concept",
+        "operationId": "rename_concept",
+        "parameters": [
+          {
+            "name": "concept_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Concept Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConceptIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConceptDetailOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/learning/concepts/{concept_id}/join": {
+      "post": {
+        "tags": [
+          "learning"
+        ],
+        "summary": "Join Concepts",
+        "description": "Moves everything to the other concept. The name stays behind as another name for it.",
+        "operationId": "join_concepts",
+        "parameters": [
+          {
+            "name": "concept_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Concept Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConceptDetailOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/learning/concepts/{concept_id}/needs": {
+      "put": {
+        "tags": [
+          "learning"
+        ],
+        "summary": "Set Needs",
+        "operationId": "set_needs",
+        "parameters": [
+          {
+            "name": "concept_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Concept Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NeedsIn"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -2244,6 +2667,185 @@
         }
       }
     },
+    "/api/v1/learning/misconceptions/{misconception_id}/join": {
+      "post": {
+        "tags": [
+          "learning"
+        ],
+        "summary": "Join Misconceptions",
+        "operationId": "join_misconceptions",
+        "parameters": [
+          {
+            "name": "misconception_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Misconception Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MisconceptionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/attempts/{attempt_id}/questions/{question_id}/reason": {
+      "post": {
+        "tags": [
+          "learning"
+        ],
+        "summary": "Read Reason",
+        "description": "Only a proposal. Nothing changes before the student agrees.",
+        "operationId": "read_reason",
+        "parameters": [
+          {
+            "name": "attempt_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Attempt Id"
+            }
+          },
+          {
+            "name": "question_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Question Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReasonIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReasonOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "learning"
+        ],
+        "summary": "Confirm Reason",
+        "description": "Replaces the idea that was written with the question. An empty one means that it was only a slip.",
+        "operationId": "confirm_reason",
+        "parameters": [
+          {
+            "name": "attempt_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Attempt Id"
+            }
+          },
+          {
+            "name": "question_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Question Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReasonConfirmIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttemptOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/plan": {
       "get": {
         "tags": [
@@ -2328,7 +2930,7 @@
           "plan"
         ],
         "summary": "Change Day",
-        "description": "Another number of minutes for one day, such as 0 for a day off. Empty means the usual minutes.",
+        "description": "Other minutes for one day, such as 0 for a day off, or for its weekday in every week. Empty means as usual.",
         "operationId": "change_day",
         "parameters": [
           {
@@ -2670,15 +3272,33 @@
             "title": "Question Id"
           },
           "choice": {
-            "type": "integer",
-            "minimum": 0.0,
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Choice"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
           }
         },
         "type": "object",
         "required": [
-          "question_id",
-          "choice"
+          "question_id"
         ],
         "title": "AnswerIn"
       },
@@ -2784,10 +3404,26 @@
             "type": "string",
             "title": "Source Title"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "multiple_choice",
+              "written"
+            ],
+            "title": "Kind"
+          },
           "submitted_at": {
             "type": "string",
             "format": "date-time",
             "title": "Submitted At"
+          },
+          "late": {
+            "type": "boolean",
+            "title": "Late"
+          },
+          "unmarked": {
+            "type": "boolean",
+            "title": "Unmarked"
           },
           "retake": {
             "type": "boolean",
@@ -2809,11 +3445,52 @@
           "title",
           "source_resource_id",
           "source_title",
+          "kind",
           "submitted_at",
+          "late",
+          "unmarked",
           "retake",
           "results"
         ],
         "title": "AttemptOut"
+      },
+      "Body_import_cards": {
+        "properties": {
+          "subject_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Subject Id"
+          },
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          },
+          "deck_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deck Id"
+          },
+          "save": {
+            "type": "boolean",
+            "title": "Save",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "subject_id",
+          "file"
+        ],
+        "title": "Body_import_cards"
       },
       "Body_upload_resource": {
         "properties": {
@@ -2835,6 +3512,60 @@
           "file"
         ],
         "title": "Body_upload_resource"
+      },
+      "CardContent": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "basic",
+              "reverse",
+              "cloze",
+              "multiple_choice",
+              "formula",
+              "code",
+              "comparison",
+              "application",
+              "explanation"
+            ],
+            "title": "Kind",
+            "default": "basic"
+          },
+          "front": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Front"
+          },
+          "back": {
+            "type": "string",
+            "maxLength": 8000,
+            "title": "Back",
+            "default": ""
+          },
+          "hint": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Hint",
+            "default": ""
+          },
+          "choices": {
+            "items": {
+              "type": "string",
+              "maxLength": 500,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Choices",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "front"
+        ],
+        "title": "CardContent"
       },
       "CardEdit": {
         "properties": {
@@ -2865,6 +3596,11 @@
             "title": "Back",
             "default": ""
           },
+          "hint": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Hint"
+          },
           "choices": {
             "items": {
               "type": "string",
@@ -2892,6 +3628,7 @@
         "required": [
           "kind",
           "front",
+          "hint",
           "choices",
           "deck_id"
         ],
@@ -2925,6 +3662,12 @@
             "type": "string",
             "maxLength": 8000,
             "title": "Back",
+            "default": ""
+          },
+          "hint": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Hint",
             "default": ""
           },
           "choices": {
@@ -3076,6 +3819,10 @@
             "type": "string",
             "title": "Back"
           },
+          "hint": {
+            "type": "string",
+            "title": "Hint"
+          },
           "choices": {
             "items": {
               "type": "string"
@@ -3132,6 +3879,7 @@
           "kind",
           "front",
           "back",
+          "hint",
           "choices",
           "source_resource_id",
           "source_title",
@@ -3207,6 +3955,22 @@
             },
             "type": "array",
             "title": "Evidence"
+          },
+          "needs": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Needs"
+          },
+          "needed_by": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Needed By"
           }
         },
         "type": "object",
@@ -3214,9 +3978,26 @@
           "model",
           "needed",
           "concept",
-          "evidence"
+          "evidence",
+          "needs",
+          "needed_by"
         ],
         "title": "ConceptDetailOut"
+      },
+      "ConceptIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "ConceptIn"
       },
       "ConceptOut": {
         "properties": {
@@ -3379,6 +4160,25 @@
         ],
         "title": "Credentials"
       },
+      "DayCards": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "cards": {
+            "type": "integer",
+            "title": "Cards"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "cards"
+        ],
+        "title": "DayCards"
+      },
       "DayCount": {
         "properties": {
           "day": {
@@ -3509,6 +4309,71 @@
         ],
         "title": "DismissIn"
       },
+      "DraftIn": {
+        "properties": {
+          "operation_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Operation Id"
+          },
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerIn"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Answers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "operation_id",
+          "answers"
+        ],
+        "title": "DraftIn"
+      },
+      "DraftOut": {
+        "properties": {
+          "operation_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Operation Id"
+          },
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerIn"
+            },
+            "type": "array",
+            "title": "Answers"
+          },
+          "seconds_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds Left"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionOut"
+            },
+            "type": "array",
+            "title": "Questions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "operation_id",
+          "answers",
+          "seconds_left",
+          "questions"
+        ],
+        "title": "DraftOut"
+      },
       "DueCardOut": {
         "properties": {
           "id": {
@@ -3555,6 +4420,10 @@
           "back": {
             "type": "string",
             "title": "Back"
+          },
+          "hint": {
+            "type": "string",
+            "title": "Hint"
           },
           "choices": {
             "items": {
@@ -3619,6 +4488,7 @@
           "kind",
           "front",
           "back",
+          "hint",
           "choices",
           "source_resource_id",
           "source_title",
@@ -3895,6 +4765,27 @@
         ],
         "title": "ExtensionTokenOut"
       },
+      "ForecastOut": {
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/DayCards"
+            },
+            "type": "array",
+            "title": "Days"
+          },
+          "later": {
+            "type": "integer",
+            "title": "Later"
+          }
+        },
+        "type": "object",
+        "required": [
+          "days",
+          "later"
+        ],
+        "title": "ForecastOut"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -3964,6 +4855,54 @@
           "quote"
         ],
         "title": "HighlightOut"
+      },
+      "ImportOut": {
+        "properties": {
+          "saved": {
+            "type": "boolean",
+            "title": "Saved"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "first": {
+            "items": {
+              "$ref": "#/components/schemas/CardContent"
+            },
+            "type": "array",
+            "title": "First"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/SkippedRow"
+            },
+            "type": "array",
+            "title": "Skipped"
+          }
+        },
+        "type": "object",
+        "required": [
+          "saved",
+          "count",
+          "first",
+          "skipped"
+        ],
+        "title": "ImportOut"
+      },
+      "JoinIn": {
+        "properties": {
+          "into": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Into"
+          }
+        },
+        "type": "object",
+        "required": [
+          "into"
+        ],
+        "title": "JoinIn"
       },
       "LeftOutOut": {
         "properties": {
@@ -4121,6 +5060,13 @@
               }
             ],
             "title": "Daily Minutes"
+          },
+          "recall_target": {
+            "type": "number",
+            "maximum": 0.97,
+            "minimum": 0.7,
+            "title": "Recall Target",
+            "default": 0.9
           },
           "id": {
             "type": "string",
@@ -4316,6 +5262,24 @@
         ],
         "title": "MisconceptionOut"
       },
+      "NeedsIn": {
+        "properties": {
+          "needs": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Needs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "needs"
+        ],
+        "title": "NeedsIn"
+      },
       "NewPassword": {
         "properties": {
           "password": {
@@ -4331,6 +5295,65 @@
         ],
         "title": "NewPassword"
       },
+      "PaceOut": {
+        "properties": {
+          "card_seconds": {
+            "type": "integer",
+            "title": "Card Seconds"
+          },
+          "question_minutes": {
+            "type": "integer",
+            "title": "Question Minutes"
+          },
+          "cards_measured": {
+            "type": "boolean",
+            "title": "Cards Measured"
+          },
+          "questions_measured": {
+            "type": "boolean",
+            "title": "Questions Measured"
+          }
+        },
+        "type": "object",
+        "required": [
+          "card_seconds",
+          "question_minutes",
+          "cards_measured",
+          "questions_measured"
+        ],
+        "title": "PaceOut",
+        "description": "How long things take this student, or a rough guess until enough was measured."
+      },
+      "PastReviewOut": {
+        "properties": {
+          "reviewed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Reviewed At"
+          },
+          "rating": {
+            "type": "integer",
+            "title": "Rating"
+          },
+          "hint_used": {
+            "type": "boolean",
+            "title": "Hint Used"
+          },
+          "due_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Due At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reviewed_at",
+          "rating",
+          "hint_used",
+          "due_at"
+        ],
+        "title": "PastReviewOut"
+      },
       "PlanDayIn": {
         "properties": {
           "minutes": {
@@ -4345,6 +5368,11 @@
               }
             ],
             "title": "Minutes"
+          },
+          "every_week": {
+            "type": "boolean",
+            "title": "Every Week",
+            "default": false
           }
         },
         "type": "object",
@@ -4364,6 +5392,10 @@
             "type": "integer",
             "title": "Minutes"
           },
+          "usual": {
+            "type": "integer",
+            "title": "Usual"
+          },
           "used": {
             "type": "integer",
             "title": "Used"
@@ -4380,6 +5412,7 @@
         "required": [
           "day",
           "minutes",
+          "usual",
           "used",
           "tasks"
         ],
@@ -4402,6 +5435,9 @@
             "type": "integer",
             "title": "Shortest"
           },
+          "pace": {
+            "$ref": "#/components/schemas/PaceOut"
+          },
           "days": {
             "items": {
               "$ref": "#/components/schemas/PlanDayOut"
@@ -4421,6 +5457,7 @@
         "required": [
           "minutes",
           "shortest",
+          "pace",
           "days",
           "left_out"
         ],
@@ -4651,6 +5688,14 @@
               }
             ],
             "title": "Done On"
+          },
+          "first_for": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "First For",
+            "default": []
           }
         },
         "type": "object",
@@ -4666,6 +5711,36 @@
         ],
         "title": "PlanTopicOut",
         "description": "A chapter of a document, or a whole document that has no chapters, and what is known about it."
+      },
+      "PointOut": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "met": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Met"
+          },
+          "comment": {
+            "type": "string",
+            "title": "Comment",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "met"
+        ],
+        "title": "PointOut"
       },
       "PositionIn": {
         "properties": {
@@ -4757,6 +5832,13 @@
               }
             ],
             "title": "Daily Minutes"
+          },
+          "recall_target": {
+            "type": "number",
+            "maximum": 0.97,
+            "minimum": 0.7,
+            "title": "Recall Target",
+            "default": 0.9
           }
         },
         "type": "object",
@@ -4871,6 +5953,28 @@
             "minimum": 1.0,
             "title": "Count",
             "default": 10
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "multiple_choice",
+              "written"
+            ],
+            "title": "Kind",
+            "default": "multiple_choice"
+          },
+          "time_limit": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 180.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Limit"
           }
         },
         "type": "object",
@@ -4935,6 +6039,25 @@
             "type": "string",
             "title": "Source Title"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "multiple_choice",
+              "written"
+            ],
+            "title": "Kind"
+          },
+          "time_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Limit"
+          },
           "question_count": {
             "type": "integer",
             "title": "Question Count",
@@ -4969,7 +6092,9 @@
           "subject_id",
           "title",
           "source_resource_id",
-          "source_title"
+          "source_title",
+          "kind",
+          "time_limit"
         ],
         "title": "QuizOut"
       },
@@ -5005,6 +6130,25 @@
             "type": "string",
             "title": "Source Title"
           },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "multiple_choice",
+              "written"
+            ],
+            "title": "Kind"
+          },
+          "time_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Limit"
+          },
           "question_count": {
             "type": "integer",
             "title": "Question Count",
@@ -5032,6 +6176,10 @@
             "title": "Last Correct",
             "default": 0
           },
+          "started": {
+            "type": "boolean",
+            "title": "Started"
+          },
           "questions": {
             "items": {
               "$ref": "#/components/schemas/QuestionOut"
@@ -5047,9 +6195,59 @@
           "title",
           "source_resource_id",
           "source_title",
+          "kind",
+          "time_limit",
+          "started",
           "questions"
         ],
         "title": "QuizQuestionsOut"
+      },
+      "ReasonConfirmIn": {
+        "properties": {
+          "belief": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Belief"
+          }
+        },
+        "type": "object",
+        "required": [
+          "belief"
+        ],
+        "title": "ReasonConfirmIn"
+      },
+      "ReasonIn": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "ReasonIn"
+      },
+      "ReasonOut": {
+        "properties": {
+          "slip": {
+            "type": "boolean",
+            "title": "Slip"
+          },
+          "belief": {
+            "type": "string",
+            "title": "Belief"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slip",
+          "belief"
+        ],
+        "title": "ReasonOut"
       },
       "RecoverIn": {
         "properties": {
@@ -5193,12 +6391,49 @@
             "title": "Choice"
           },
           "correct": {
-            "type": "boolean",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Correct"
           },
           "correct_option": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Correct Option"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "default": ""
+          },
+          "answer": {
+            "type": "string",
+            "title": "Answer",
+            "default": ""
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/PointOut"
+            },
+            "type": "array",
+            "title": "Points",
+            "default": []
+          },
+          "feedback": {
+            "type": "string",
+            "title": "Feedback",
+            "default": ""
           },
           "concept": {
             "type": "string",
@@ -5299,6 +6534,11 @@
             "minimum": 0.0,
             "title": "Age Ms",
             "default": 0
+          },
+          "hint_used": {
+            "type": "boolean",
+            "title": "Hint Used",
+            "default": false
           }
         },
         "type": "object",
@@ -5497,6 +6737,24 @@
           "signed_in"
         ],
         "title": "SignUpOut"
+      },
+      "SkippedRow": {
+        "properties": {
+          "row": {
+            "type": "integer",
+            "title": "Row"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "row",
+          "reason"
+        ],
+        "title": "SkippedRow"
       },
       "SubjectIn": {
         "properties": {
@@ -5736,6 +6994,10 @@
             "type": "string",
             "title": "Back"
           },
+          "hint": {
+            "type": "string",
+            "title": "Hint"
+          },
           "choices": {
             "items": {
               "type": "string"
@@ -5783,6 +7045,7 @@
           "kind",
           "front",
           "back",
+          "hint",
           "choices",
           "source_resource_id",
           "source_title",
