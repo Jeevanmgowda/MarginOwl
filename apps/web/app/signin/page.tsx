@@ -1,9 +1,10 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button, ErrorNotice, Field, Owl, Skeleton } from "@/components/ui";
 import { api, unwrap } from "@/lib/api";
+import { forgetCards } from "@/lib/offline";
 import { configQuery } from "@/lib/queries";
 
 export default function SignIn() {
@@ -11,15 +12,32 @@ export default function SignIn() {
   const [creating, setCreating] = useState(false);
   const [forgot, setForgot] = useState(false);
   const [sent, setSent] = useState("");
+  const [cleanupFailed, setCleanupFailed] = useState(false);
   const dev = config.data?.auth_mode === "dev";
+
+  const clearSavedCards = () =>
+    forgetCards()
+      .then(() => setCleanupFailed(false))
+      .catch(() => setCleanupFailed(true));
+
+  // Every session ends or changes here, so the cards of the last student do not stay on the device.
+  useEffect(() => void clearSavedCards(), []);
 
   const signIn = useMutation({
     mutationFn: async ({ email, password }: { email: string; password: string }) => {
-      if (dev) {
-        await unwrap(api.POST("/api/v1/auth/dev", { body: { email } }));
-      } else if (forgot) {
+      if (forgot) {
         await unwrap(api.POST("/api/v1/auth/recover", { body: { email } }));
         return setSent("If that email has an account, a link to choose a new password is on its way. It can take a few minutes.");
+      }
+      try {
+        await forgetCards();
+        setCleanupFailed(false);
+      } catch {
+        setCleanupFailed(true);
+        throw new Error("Could not clear saved cards from this device. Clear this site's data in your browser and try again.");
+      }
+      if (dev) {
+        await unwrap(api.POST("/api/v1/auth/dev", { body: { email } }));
       } else if (creating) {
         const result = await unwrap(api.POST("/api/v1/auth/signup", { body: { email, password } }));
         if (!result.signed_in) {
@@ -57,6 +75,13 @@ export default function SignIn() {
         {config.isPending && <Skeleton rows={2} />}
         {config.error && (
           <ErrorNotice onRetry={() => void config.refetch()}>MarginOwl&rsquo;s server is not responding.</ErrorNotice>
+        )}
+        {cleanupFailed && (
+          <div className="mb-4">
+            <ErrorNotice onRetry={() => void clearSavedCards()}>
+              Could not clear saved cards from this device. Try again, or clear this site&rsquo;s data in your browser before signing in.
+            </ErrorNotice>
+          </div>
         )}
         {sent && (
           <p role="status" className="rounded-md bg-sunken p-4">

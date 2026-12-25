@@ -45,12 +45,18 @@ function refreshSession(): Promise<boolean> {
   return refreshing;
 }
 
+let sessionEnded: (() => Promise<unknown>) | null = null;
+export const onSessionEnded = (fn: () => Promise<unknown>) => {
+  sessionEnded = fn;
+};
+
 /** fetch() that renews an expired session once, then sends the user to sign in. */
 export async function sessionFetch(input: Request): Promise<Response> {
   const retry = input.clone();
   const response = await fetch(input);
   if (response.status !== 401 || new URL(input.url).pathname.startsWith("/api/v1/auth/")) return response;
   if (await refreshSession()) return fetch(retry);
+  await sessionEnded?.().catch(() => {});
   if (window.location.pathname !== "/signin") window.location.assign("/signin");
   return response;
 }

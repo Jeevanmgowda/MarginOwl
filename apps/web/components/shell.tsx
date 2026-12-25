@@ -8,6 +8,8 @@ import { usePathname } from "next/navigation";
 import { DropdownMenu } from "radix-ui";
 import { api } from "@/lib/api";
 import { dueQuery, meQuery, subjectsQuery } from "@/lib/queries";
+import { sync } from "@/lib/offline";
+import { Offline, useOnline } from "./offline";
 import { Owl } from "./ui";
 
 // The phone bar has room for five, so there the plan is reached from Today.
@@ -21,6 +23,7 @@ const NAV: { href: string; label: string; icon: LucideIcon; wideOnly?: boolean }
 ];
 
 async function signOut() {
+  await Promise.race([sync().catch(() => {}), new Promise((resolve) => setTimeout(resolve, 8000))]); // anything unsent waits for the same student
   await api.POST("/api/v1/auth/signout");
   // A full page load drops every cached document and answer from memory before the next person signs in.
   window.location.assign("/signin");
@@ -29,6 +32,7 @@ async function signOut() {
 function AccountMenu({ compact }: { compact?: boolean }) {
   const { data: me } = useQuery(meQuery);
   const { theme, setTheme } = useTheme();
+  const online = useOnline();
   const item = "flex min-h-11 cursor-pointer items-center gap-2 rounded px-3 text-sm outline-none data-highlighted:bg-sunken";
   return (
     <DropdownMenu.Root>
@@ -64,8 +68,8 @@ function AccountMenu({ compact }: { compact?: boolean }) {
               <Settings aria-hidden className="size-4" /> Settings
             </Link>
           </DropdownMenu.Item>
-          <DropdownMenu.Item className={item} onSelect={() => void signOut()}>
-            <LogOut aria-hidden className="size-4" /> Sign out
+          <DropdownMenu.Item className={`${item} data-disabled:text-muted`} disabled={!online} onSelect={() => void signOut()}>
+            <LogOut aria-hidden className="size-4" /> {online ? "Sign out" : "Sign out (needs a connection)"}
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
@@ -146,6 +150,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         tabIndex={-1}
         className="mx-auto w-full max-w-4xl px-4 pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))] outline-none sm:px-6 md:py-10"
       >
+        <Offline />
         {children}
       </main>
 

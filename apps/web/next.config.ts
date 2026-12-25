@@ -27,6 +27,8 @@ const csp = [
 ].join("; ");
 
 const config: NextConfig = {
+  // Part of the service worker's address, so each build replaces the files saved for offline use.
+  env: { NEXT_PUBLIC_BUILD: String(Date.now()) },
   transpilePackages: ["@marginowl/api-client"],
   // The default of 30 seconds cuts off a model that thinks for longer. The API gives up after 90, and retries once.
   experimental: { proxyTimeout: 200_000 },

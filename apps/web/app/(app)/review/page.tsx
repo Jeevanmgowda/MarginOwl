@@ -5,10 +5,12 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Markdown } from "@/components/markdown";
+import { useOnline } from "@/components/offline";
 import { Button, ErrorNotice, LinkButton, Skeleton } from "@/components/ui";
-import { api, unwrap, type DueCard } from "@/lib/api";
+import type { DueCard } from "@/lib/api";
 import { fillBlanks, hideBlanks, shuffle } from "@/lib/cards";
 import { interval, plural } from "@/lib/format";
+import { dueCards, rate } from "@/lib/offline";
 import { deckDueQuery, dueQuery } from "@/lib/queries";
 
 const RATINGS = [
@@ -18,7 +20,7 @@ const RATINGS = [
   { value: 4, label: "Easy" },
 ] as const;
 
-type Session = { cards: (DueCard & { options: string[] })[]; remaining: number; nextDueAt: string | null; loadedAt: number };
+type Session = { cards: (DueCard & { options: string[] })[]; remaining: number; nextDueAt: string | null; loadedAt: number; offline?: boolean };
 
 export default function ReviewPage() {
   return (
@@ -31,6 +33,7 @@ export default function ReviewPage() {
 function Review() {
   const deckId = useSearchParams().get("deck");
   const queryClient = useQueryClient();
+  const online = useOnline();
   const [session, setSession] = useState<Session | null>(null);
   const [index, setIndex] = useState(0);
   const [reviewed, setReviewed] = useState(0);
@@ -42,16 +45,19 @@ function Review() {
 
   // The session is a snapshot. Refetching during a review would reshuffle the cards under the student.
   const load = useMutation({
-    mutationFn: async () =>
-      deckId
-        ? queryClient.fetchQuery({ ...deckDueQuery(deckId), staleTime: 0 })
-        : queryClient.fetchQuery({ ...dueQuery, staleTime: 0 }),
+    meta: { review: true },
+    mutationFn: () =>
+      dueCards(deckId, () =>
+        deckId
+          ? queryClient.fetchQuery({ ...deckDueQuery(deckId), staleTime: 0 })
+          : queryClient.fetchQuery({ ...dueQuery, staleTime: 0 }),
+      ),
     onSuccess: (due) => {
       const cards = due.cards.map((c) => ({
         ...c,
         options: c.kind === "multiple_choice" ? shuffle([c.back, ...c.choices]) : [],
       }));
-      setSession({ cards, remaining: due.total, nextDueAt: due.next_due_at, loadedAt: Date.now() });
+      setSession({ cards, remaining: due.total, nextDueAt: due.next_due_at, loadedAt: Date.now(), offline: due.offline });
       setIndex(0);
       setShown(false);
       setPicked(null);
@@ -63,17 +69,14 @@ function Review() {
 
   const card = session?.cards[index];
   const save = useMutation({
+    meta: { review: true },
     mutationFn: (rating: number) =>
-      unwrap(
-        api.POST("/api/v1/reviews", {
-          body: {
-            operation_id: operation.current.id,
-            card_id: card!.id,
-            rating,
-            duration_ms: Math.min(Date.now() - operation.current.startedAt, 86_400_000),
-          },
-        }),
-      ),
+      rate({
+        operation_id: operation.current.id,
+        card_id: card!.id,
+        rating,
+        duration_ms: Math.min(Date.now() - operation.current.startedAt, 86_400_000),
+      }),
     onSuccess: () => {
       operation.current = { id: crypto.randomUUID(), startedAt: Date.now() };
       setReviewed((n) => n + 1);
@@ -113,12 +116,19 @@ function Review() {
           {reviewed ? `${plural(reviewed, "review")} done` : "Nothing is due"}
         </h1>
         <p className="mt-2 text-muted">
-          {wait !== null
+          {session.offline
+            ? `That is everything saved for offline review.${online ? "" : " Connect to get your next cards."}`
+            : wait !== null
             ? `Your next flashcard ${deckId ? "in this deck " : ""}is due in ${interval(wait)}.`
             : "Make a flashcard from an answer or a passage, and it will appear here."}
         </p>
         <div className="mt-5 flex flex-wrap gap-2">
-          <LinkButton href="/" variant="primary">
+          {session.offline && online && (
+            <Button variant="primary" busy={load.isPending} onClick={() => loadCards()}>
+              Load next cards
+            </Button>
+          )}
+          <LinkButton href="/" variant={session.offline && online ? undefined : "primary"}>
             Back to today
           </LinkButton>
           <LinkButton href="/progress">See progress</LinkButton>
@@ -205,7 +215,9 @@ function Review() {
                 aria-keyshortcuts={String(value)}
               >
                 {label}
-                <span className="text-xs font-normal text-muted">{interval(card.next_intervals[String(value)] ?? 0)}</span>
+                {card.next_intervals[value] !== undefined && (
+                  <span className="text-xs font-normal text-muted">{interval(card.next_intervals[value])}</span>
+                )}
               </Button>
             ))}
           </div>

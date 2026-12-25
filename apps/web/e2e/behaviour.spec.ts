@@ -166,7 +166,7 @@ test("explains selected text and makes a card from it", async ({ page }) => {
   await expect(page.getByRole("article", { name: "Answer", exact: true })).toContainText("From your material");
 });
 
-test("retries after a lost connection and never counts a review twice", async ({ page }) => {
+test("keeps a review after a lost connection and never counts it twice", async ({ page }) => {
   await signIn(page, "offline");
   await createSubject(page, "Biology");
   await page.goto("/cards");
@@ -182,8 +182,6 @@ test("retries after a lost connection and never counts a review twice", async ({
     await route.abort();
   }, { times: 1 });
   await page.getByRole("button", { name: /^Good/ }).click();
-  await expect(page.getByText("You appear to be offline")).toBeVisible();
-  await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("heading", { name: "1 review done" })).toBeVisible();
   await page.goto("/progress");
   await expect(page.getByRole("heading", { name: "1 review in the last two weeks" })).toBeVisible();
@@ -301,6 +299,13 @@ for (const theme of ["light", "dark"] as const) {
       await page.getByRole("textbox", { name: /^Answer/ }).fill("- Mutual exclusion\n- Hold and wait\n\n$$P(n) = 1 - e^{-n}$$");
       await page.getByRole("button", { name: "Save flashcard" }).click();
       await expect(page.getByText("1 flashcard")).toBeVisible();
+      await page.goto("/");
+      await expect(page.getByRole("heading", { level: 1, name: "Review 1 flashcard" })).toBeVisible();
+      await expect(page.getByRole("status").first()).toBeAttached();
+      await page.context().setOffline(true);
+      await expect(page.getByText("You are offline.")).toBeVisible();
+      await audit("offline");
+      await page.context().setOffline(false);
       for (const name of ["today", "library", "cards", "progress", "settings", "review"]) {
         await page.goto(name === "today" ? "/" : `/${name}`);
         await expect(page.getByRole("heading", { level: 1 })).toBeAttached();
@@ -308,7 +313,7 @@ for (const theme of ["light", "dark"] as const) {
         if (name === "settings") await page.getByText("Study details (optional)").click();
         await audit(name);
       }
-      expect(errors).toEqual([]);
+      expect(errors.filter((e) => !e.includes("ERR_INTERNET_DISCONNECTED"))).toEqual([]);
     });
 
     test("decks, card editor, suggestions and multiple choice", async ({ page }, info) => {

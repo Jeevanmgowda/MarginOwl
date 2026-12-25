@@ -13,7 +13,8 @@ export default defineConfig({
   expect: { timeout: 20_000 },
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
-  use: { baseURL: "http://localhost:3000", channel, trace: "retain-on-failure" },
+  // The worker would hide requests from tests that fake a reply. offline.spec.ts turns it on.
+  use: { serviceWorkers: "block", baseURL: "http://localhost:3000", channel, trace: "retain-on-failure" },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"], channel, viewport: { width: 1280, height: 800 } } },
     { name: "phone", testMatch: "journey.spec.ts", use: { ...devices["Pixel 7"], channel, viewport: { width: 375, height: 812 } } },

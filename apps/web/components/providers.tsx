@@ -9,14 +9,25 @@ export function Providers({ children }: { children: React.ReactNode }) {
   const [client] = useState(() => {
     const queryClient: QueryClient = new QueryClient({
       defaultOptions: {
-        queries: { retry: (count, error) => count < 2 && !(error instanceof ApiError && error.status >= 400) },
+        queries: {
+          retry: (count, error) => count < 2 && !(error instanceof ApiError && error.status >= 400),
+          // Without this, everything waits in silence when the device is offline, instead of failing with a message.
+          networkMode: "always",
+          refetchOnReconnect: true,
+          // A page that is already open keeps its content when the connection drops.
+          refetchOnWindowFocus: () => navigator.onLine,
+          refetchOnMount: () => navigator.onLine,
+        },
+        mutations: { networkMode: "always" },
       },
       // Counts appear on several screens, so any change refreshes them all. Documents and conversations manage
       // their own cache.
       mutationCache: new MutationCache({
-        onSuccess: () =>
+        onSuccess: (_data, _variables, _result, mutation) =>
           void queryClient.invalidateQueries({
-            predicate: ({ queryKey }) => !["file", "conversation", "config", "me"].includes(String(queryKey[0])),
+            // "sync" saves all cards for offline use. A review does that itself, for its one card.
+            predicate: ({ queryKey: [key] }) =>
+              !["file", "conversation", "config", "me"].includes(String(key)) && !(key === "sync" && mutation.meta?.review),
           }),
       }),
     });

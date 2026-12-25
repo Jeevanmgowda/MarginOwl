@@ -33,13 +33,13 @@ export default function Today() {
     if (isNew) router.replace("/welcome");
   }, [isNew, router]);
 
-  const needed = [subjects, resources, due, me, mixups, config, usage, plan];
+  const needed = [subjects, resources, due, me, mixups, config, usage];
   const failed = needed.find((q) => q.error);
   if (failed) {
     const retry = () => needed.forEach((q) => void q.refetch());
     return <ErrorNotice onRetry={retry}>{failed.error!.message}</ErrorNotice>;
   }
-  if (!subjects.data || !resources.data || !due.data || !me.data || !mixups.data || !config.data || !usage.data || !plan.data || isNew)
+  if (!subjects.data || !resources.data || !due.data || !me.data || !mixups.data || !config.data || !usage.data || isNew)
     return <Skeleton label="Loading your day" />;
 
   const readable = resources.data.filter((r) => r.status === "ready" || r.status === "partial");
@@ -152,7 +152,17 @@ export default function Today() {
         <p className="mt-2 max-w-prose text-muted">{step.reason}</p>
         <div className="mt-5">{step.action}</div>
         <div className="mt-3">{done.notice}</div>
-        {!!subjects.data.length && (
+        {plan.isPending && (
+          <p role="status" className="mt-2 text-sm text-muted">
+            Loading study plan...
+          </p>
+        )}
+        {plan.error && !plan.data && (
+          <div className="mt-3">
+            <ErrorNotice onRetry={() => void plan.refetch()}>{plan.error.message}</ErrorNotice>
+          </div>
+        )}
+        {!!subjects.data.length && !plan.isPending && !(plan.error && !plan.data) && (
           <Link href="/plan" className="mt-2 inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4">
             {today ? "See the whole study plan" : "Make a study plan"}
           </Link>
