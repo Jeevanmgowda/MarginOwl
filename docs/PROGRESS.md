@@ -16,7 +16,7 @@ Phase 3 has started: the app can be installed, and saved flashcards can be revie
 
 - API: 393 tests, ruff, mypy. Search results are in [evals/README.md](../services/api/evals/README.md)
 - Web: 13 unit tests, ESLint, type check, production build
-- Browser: 45 tests in Edge with the demo AI provider. They include the whole journey at 1280 and 375 pixels wide, marks and search, selecting with a real mouse, suggesting, approving and reviewing cards by deck, making, taking and retaking a quiz, concept evidence and estimates, a mix-up from first mistake to follow-up and dismissal, the study plan with its changes, reviewing with the connection cut and sending it later, a second device, switching accounts, the extension from connecting to a saved card and a sent PDF, onboarding, export, deletion, password reset screens with a simulated sign-in service, and accessibility and layout checks in both themes
+- Browser: 52 tests in Edge with the demo AI provider. They include the whole journey at 1280 and 375 pixels wide, marks and search, selecting with a real mouse, suggesting, approving and reviewing cards by deck, making, taking and retaking a quiz, concept evidence and estimates, a mix-up from first mistake to follow-up and dismissal, timed and written quizzes, importing cards, hints and card history, renaming, joining and ordering concepts, reasons in the student's own words, the study plan with its changes, reviewing with the connection cut and sending it later, a second device, switching accounts, the extension from connecting to a saved card and a sent PDF, onboarding, export, deletion, password reset screens with a simulated sign-in service, and accessibility and layout checks in both themes
 - Migrations 0009 to 0012 up, down and up on the test database. All cards, questions, answers and concepts were kept. Going back below 0009 deletes written quizzes, because the older version cannot hold them
 - `pnpm dev` with no AI provider, before Phase 2: welcome, sample subject, question, source, search inside the document
 - Migration 0003 down and up on a test database that held 41 cards and 23 reviews. All were kept
@@ -30,7 +30,11 @@ Phase 3 has started: the app can be installed, and saved flashcards can be revie
 - Requests after about 5 idle seconds no longer fail. The API closed quiet connections just as the web server reused them. The failure was reproduced, and is gone with the longer keep-alive
 - A reply that takes 40 seconds gets through the web app. Before, the web server gave up after 30
 
-CI on GitHub (Linux) passed for commit `57edd34`. The rest of Phase 2 came after it and has passed only on Windows. The sample PDF freshness test compares extracted page text because compressed PDF bytes vary across platforms.
+CI on GitHub (Linux) passed for commit `57edd34`. For `8ea87fd`, with the rest of Phase 2, the API job passed and 51 of 52 browser tests did. The other one checked the device before the reply of the server had arrived. The test now waits, and has passed only on Windows since. The sample PDF freshness test compares extracted page text because compressed PDF bytes vary across platforms.
+
+## Seen once and not explained
+
+In one browser run, a request for due flashcards never got a reply, and Today stayed on "Loading your day". Every other request at that moment took milliseconds. 2,826 requests in the same bursts afterwards, to the API and through the web server, all got a reply, and the next full run passed. Reloading the page is the way out if it happens.
 
 ## Not checked
 
