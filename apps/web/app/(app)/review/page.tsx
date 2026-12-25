@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Markdown } from "@/components/markdown";
 import { useOnline } from "@/components/offline";
+import { WebSource } from "@/components/web-source";
 import { Button, ErrorNotice, LinkButton, Skeleton } from "@/components/ui";
 import type { DueCard } from "@/lib/api";
 import { fillBlanks, hideBlanks, shuffle } from "@/lib/cards";
@@ -179,6 +180,11 @@ function Review() {
               <div className={card.kind === "cloze" ? "mt-4" : ""}>
                 <Markdown>{card.back}</Markdown>
               </div>
+            )}
+            {card.source_url && (
+              <p className="mt-5 text-sm text-muted">
+                Source: <WebSource url={card.source_url} title={card.source_title} />
+              </p>
             )}
             {card.source_page && (
               <p className="mt-5 text-sm text-muted">

@@ -34,11 +34,15 @@ export class ApiError extends Error {
 }
 
 let refreshing: Promise<boolean> | null = null;
+let renewals = 0;
 
 function refreshSession(): Promise<boolean> {
   // Refresh tokens work once, so parallel requests must share one refresh.
   refreshing ??= fetch("/api/v1/auth/refresh", { method: "POST" })
-    .then((r) => r.ok)
+    .then((r) => {
+      if (r.ok) renewals++;
+      return r.ok;
+    })
     .finally(() => {
       refreshing = null;
     });
@@ -53,9 +57,11 @@ export const onSessionEnded = (fn: () => Promise<unknown>) => {
 /** fetch() that renews an expired session once, then sends the user to sign in. */
 export async function sessionFetch(input: Request): Promise<Response> {
   const retry = input.clone();
+  const before = renewals;
   const response = await fetch(input);
   if (response.status !== 401 || new URL(input.url).pathname.startsWith("/api/v1/auth/")) return response;
-  if (await refreshSession()) return fetch(retry);
+  // Another request may have renewed the session while this one was on its way.
+  if (renewals !== before || (await refreshSession())) return fetch(retry);
   await sessionEnded?.().catch(() => {});
   if (window.location.pathname !== "/signin") window.location.assign("/signin");
   return response;

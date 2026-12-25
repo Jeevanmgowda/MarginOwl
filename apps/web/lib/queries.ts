@@ -80,6 +80,11 @@ export const attemptQuery = (id: string) =>
     queryFn: () => unwrap(api.GET("/api/v1/attempts/{attempt_id}", { params: { path: { attempt_id: id } } })),
   });
 
+export const extensionsQuery = queryOptions({
+  queryKey: ["extensions"],
+  queryFn: () => unwrap(api.GET("/api/v1/me/extensions")),
+});
+
 export const usageQuery = queryOptions({ queryKey: ["usage"], queryFn: () => unwrap(api.GET("/api/v1/usage")) });
 
 export const dueQuery = queryOptions({

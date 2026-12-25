@@ -8,6 +8,7 @@ import { Suspense, useState } from "react";
 import { CardDialog, type CardDraft } from "@/components/card-dialog";
 import { DeckList } from "@/components/deck-list";
 import { Button, ConfirmDelete, ErrorNotice, IconButton, LinkButton, Skeleton } from "@/components/ui";
+import { WebSource } from "@/components/web-source";
 import { api, unwrap, type Card } from "@/lib/api";
 import { KINDS, plainFront } from "@/lib/cards";
 import { plural } from "@/lib/format";
@@ -115,6 +116,12 @@ function Cards() {
                   <p className="mt-1 text-sm text-muted">
                     {name(c.subject_id)}
                     {c.kind !== "basic" && ` · ${KINDS[c.kind].label}`}
+                    {c.source_url && (
+                      <>
+                        {" · "}
+                        <WebSource url={c.source_url} title={c.source_title} />
+                      </>
+                    )}
                     {c.source_page && c.source_resource_id && (
                       <>
                         {" · "}

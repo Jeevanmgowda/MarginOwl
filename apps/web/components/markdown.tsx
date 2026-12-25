@@ -3,7 +3,7 @@ import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
-import type { Citation } from "@/lib/api";
+import type { Citation } from "../lib/api"; // relative, because the extension uses this file too
 
 const CITE = "#cite-";
 

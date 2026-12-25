@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Button, ErrorNotice, Field, Owl, Skeleton } from "@/components/ui";
 import { api, unwrap } from "@/lib/api";
+import { afterSignIn } from "@/lib/connect";
 import { forgetCards } from "@/lib/offline";
 import { configQuery } from "@/lib/queries";
 
@@ -46,7 +47,7 @@ export default function SignIn() {
       } else {
         await unwrap(api.POST("/api/v1/auth/session", { body: { email, password } }));
       }
-      window.location.assign("/");
+      window.location.assign(afterSignIn());
     },
   });
 

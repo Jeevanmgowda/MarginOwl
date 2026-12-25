@@ -237,7 +237,8 @@ const hasStorage = async () => {
     await db.open();
     return true;
   } catch (error) {
-    if (readKnownUser() === undefined && (error as { name?: string })?.name === "SecurityError") return false;
+    // Without a known student, owner() keeps any card that is still stored out of reach, so signing in is safe.
+    if (!readKnownUser() && (error as { name?: string })?.name === "SecurityError") return false;
     throw error;
   }
 };

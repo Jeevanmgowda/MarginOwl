@@ -6,7 +6,8 @@ import { ProfileForm } from "@/components/profile-form";
 import { Button, Dialog, ErrorNotice, Field, Margin, Skeleton } from "@/components/ui";
 import { api, ApiError, errorMessage, sessionFetch, unwrap } from "@/lib/api";
 import { forgetStudent } from "@/lib/offline";
-import { meQuery } from "@/lib/queries";
+import { dateTime } from "@/lib/format";
+import { extensionsQuery, meQuery } from "@/lib/queries";
 
 async function downloadExport() {
   const response = await sessionFetch(new Request(new URL("/api/v1/me/export", window.location.origin)));
@@ -102,6 +103,35 @@ function DeleteAccount({ id, email }: { id: string; email: string }) {
   );
 }
 
+function Extensions() {
+  const { data, error, refetch } = useQuery(extensionsQuery);
+  const remove = useMutation({
+    mutationFn: (id: string) =>
+      unwrap(api.DELETE("/api/v1/me/extensions/{connection_id}", { params: { path: { connection_id: id } } })),
+  });
+  if (error) return <ErrorNotice onRetry={() => void refetch()}>{error.message}</ErrorNotice>;
+  if (!data) return <Skeleton label="Loading connected browsers" rows={1} />;
+  return (
+    <>
+      {!data.length && <p className="mt-1 text-sm text-muted">No browser is connected.</p>}
+      <ul className="divide-y divide-border">
+        {data.map((x) => (
+          <li key={x.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
+            <span className="text-sm">
+              Connected {dateTime(x.created_at)}
+              {x.last_used_at && <span className="text-muted"> · used {dateTime(x.last_used_at)}</span>}
+            </span>
+            <Button busy={remove.isPending && remove.variables === x.id} onClick={() => remove.mutate(x.id)}>
+              Disconnect<span className="sr-only"> the browser connected {dateTime(x.created_at)}</span>
+            </Button>
+          </li>
+        ))}
+      </ul>
+      {remove.error && <ErrorNotice>{remove.error.message}</ErrorNotice>}
+    </>
+  );
+}
+
 export default function Settings() {
   const { data: me, error, refetch } = useQuery(meQuery);
   const download = useMutation({ mutationFn: downloadExport });
@@ -115,6 +145,13 @@ export default function Settings() {
         <div className="max-w-lg">
           <ProfileForm me={me} action="Save changes" />
         </div>
+      </Margin>
+      <Margin note="Extension">
+        <h2 className="font-semibold">Connected browsers</h2>
+        <p className="mt-1 max-w-prose text-sm text-muted">
+          The browser extension explains text you select on any page and saves flashcards. Signing out here does not disconnect it.
+        </p>
+        <Extensions />
       </Margin>
       <Margin note="Your data">
         <h2 className="font-semibold">Download your data</h2>
