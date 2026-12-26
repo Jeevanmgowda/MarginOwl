@@ -1,15 +1,17 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { FileText, Loader2, Pencil, Trash2, Upload } from "lucide-react";
+import { CircleCheck, Download, FileText, Loader2, Pencil, Trash2, Upload } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { SavedPassages } from "@/components/saved-passages";
 import { SubjectDialog } from "@/components/subject-dialog";
 import { Button, ConfirmDelete, ErrorNotice, IconButton, LinkButton, Skeleton } from "@/components/ui";
 import { api, unwrap, type Resource } from "@/lib/api";
 import { daysUntil, fileSize, inDays, plural, shortDate } from "@/lib/format";
-import { configQuery, isPending, resourcesQuery, subjectsQuery } from "@/lib/queries";
+import { canKeep, dropDocument, keepDocument } from "@/lib/offline";
+import { configQuery, isPending, resourcesQuery, savedDocumentsQuery, subjectsQuery } from "@/lib/queries";
 
 function ResourceRow({ resource: r }: { resource: Resource }) {
   const [confirming, setConfirming] = useState(false);
@@ -19,6 +21,10 @@ function ResourceRow({ resource: r }: { resource: Resource }) {
     onSuccess: () => setConfirming(false),
   });
   const retry = useMutation({ mutationFn: () => unwrap(api.POST("/api/v1/resources/{resource_id}/retry", path)) });
+  const { data: canSave } = useQuery({ queryKey: ["local", "can-keep"], queryFn: canKeep });
+  const { data: documents } = useQuery(savedDocumentsQuery);
+  const saved = !!documents?.some((d) => d.id === r.id);
+  const keep = useMutation({ mutationFn: () => (saved ? dropDocument(r.id) : keepDocument(r)) });
   const readable = r.status === "ready" || r.status === "partial";
   const working = isPending(r.status);
   return (
@@ -37,12 +43,13 @@ function ResourceRow({ resource: r }: { resource: Resource }) {
           <span className="font-medium break-words">{r.title}</span>
         )}
         <p className="text-sm text-muted" role={working ? "status" : undefined}>
-          {readable && `${plural(r.page_count ?? 0, "page")}, ${fileSize(r.size_bytes)}`}
+          {readable && `${plural(r.page_count ?? 0, "page")}, ${fileSize(r.size_bytes)}${saved ? ", saved on this device" : ""}`}
           {r.status === "queued" && "Waiting to be read"}
           {r.status === "processing" && "Reading the pages"}
           {r.status === "failed" && "Could not be read"}
         </p>
         {r.status_detail && <p className="mt-1 text-sm">{r.status_detail}</p>}
+        {keep.error && <p role="alert" className="mt-1 text-sm text-error">{keep.error.message}</p>}
         {retry.error && <p className="mt-1 text-sm text-error">{retry.error.message}</p>}
         {r.status === "failed" && (
           <Button className="mt-2" busy={retry.isPending} onClick={() => retry.mutate()}>
@@ -50,6 +57,21 @@ function ResourceRow({ resource: r }: { resource: Resource }) {
           </Button>
         )}
       </div>
+      {readable && canSave && (
+        <IconButton
+          label={saved ? `Remove ${r.title} from this device` : `Save ${r.title} for reading offline`}
+          disabled={keep.isPending}
+          onClick={() => keep.mutate()}
+        >
+          {keep.isPending ? (
+            <Loader2 aria-hidden className="size-4 animate-spin" />
+          ) : saved ? (
+            <CircleCheck aria-hidden className="size-4 text-accent" />
+          ) : (
+            <Download aria-hidden className="size-4" />
+          )}
+        </IconButton>
+      )}
       <IconButton label={`Delete ${r.title}`} onClick={() => setConfirming(true)}>
         <Trash2 aria-hidden className="size-4" />
       </IconButton>
@@ -190,12 +212,14 @@ export default function SubjectPage() {
         <p className="mt-2 text-muted">Nothing here yet. Upload a PDF to start asking questions about it.</p>
       )}
 
+      <SavedPassages subjectId={id} />
+
       <SubjectDialog open={editing} onClose={() => setEditing(false)} subject={subject} />
       <ConfirmDelete
         open={confirming}
         onClose={() => setConfirming(false)}
         title="Delete this subject?"
-        description={`This permanently deletes ${plural(mine.length, "document")}, ${plural(subject.card_count, "flashcard")} and all quizzes and review history in ${subject.name}.`}
+        description={`This permanently deletes ${plural(mine.length, "document")}, ${plural(subject.card_count, "flashcard")}, saved passages and all quizzes and review history in ${subject.name}.`}
         action="Delete subject"
         mutation={remove}
       />

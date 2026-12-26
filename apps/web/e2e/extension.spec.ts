@@ -5,7 +5,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium, expect, test as base, type BrowserContext, type Page } from "@playwright/test";
-import { createSubject, PDF, signIn } from "./helpers";
+import { createSubject, PDF, signIn, uploadPdf } from "./helpers";
 
 const FOLDER = path.join(__dirname, "../../extension/dist/chrome-mv3");
 const PASSAGE = "Four conditions must hold at the same time for a deadlock.";
@@ -34,16 +34,16 @@ const test = base.extend<{ context: BrowserContext; panelUrl: string }>({
 });
 
 /** Does what the right-click menu does. The menu itself belongs to the browser, so a test cannot click it. */
-async function choose(context: BrowserContext, menuItemId: "explain" | "card", selectionText = PASSAGE) {
+async function choose(context: BrowserContext, menuItemId: "explain" | "card" | "pdf", selectionText = PASSAGE, linkUrl?: string) {
   const worker = context.serviceWorkers().find((w) => w.url().startsWith("chrome-extension:")) ?? (await context.waitForEvent("serviceworker"));
   await worker.evaluate(
-    async ([id, text]) => {
+    async ([id, text, link]) => {
       const chrome = (globalThis as unknown as { chrome: Record<string, any> }).chrome; // eslint-disable-line @typescript-eslint/no-explicit-any
       const [window] = await chrome.windows.getAll();
       const tab = { windowId: window.id, title: "Deadlock basics", url: "https://example.com/os?week=3#top" };
-      chrome.contextMenus.onClicked.dispatch({ menuItemId: id, selectionText: text, pageUrl: tab.url }, tab);
+      chrome.contextMenus.onClicked.dispatch({ menuItemId: id, selectionText: text, pageUrl: tab.url, linkUrl: link }, tab);
     },
-    [menuItemId, selectionText] as const,
+    [menuItemId, selectionText, linkUrl] as const,
   );
 }
 
@@ -169,6 +169,41 @@ test("connecting can go through sign-in, be refused, and be ended in the panel",
   expect(left).toEqual([]);
 });
 
+test("a selection is found in the student's documents, and kept without a card", async ({ context, panelUrl }) => {
+  const page = await context.newPage();
+  await signIn(page, "extension");
+  await createSubject(page, "Operating Systems");
+  const panel = await context.newPage();
+  await panel.goto(panelUrl);
+  await connect(context, panel);
+  await choose(context, "card", "A deadlock leaves a set of processes blocked, each holding a resource.");
+  await panel.getByLabel("Question").fill("Half a question");
+  await panel.getByRole("button", { name: "Find in my documents" }).click();
+  await expect(panel.getByText("You have no documents to search yet.")).toBeVisible();
+  await uploadPdf(page);
+  await panel.reload();
+  await panel.getByRole("button", { name: "Find in my documents" }).click();
+  await expect(panel.getByText("In your documents", { exact: true })).toBeVisible();
+  const found = panel.getByRole("link", { name: "operating-systems.pdf, page 85" });
+  await expect(found).toHaveAttribute("href", /\/read\/[\w-]+\?page=85$/);
+
+  await panel.getByRole("button", { name: "Save passage only" }).click();
+  await panel.getByRole("button", { name: "Save passage", exact: true }).click();
+  await expect(panel.getByText("Passage saved.")).toBeVisible();
+  await page.goto((await panel.getByRole("link", { name: "Open it in your library" }).getAttribute("href"))!);
+  await expect(page.getByRole("blockquote")).toHaveText(/^A deadlock leaves/);
+  await expect(page.getByRole("link", { name: /^Deadlock basics/ })).toHaveAttribute("href", "https://example.com/os?week=3#top");
+  await page.getByRole("button", { name: "Make a flashcard" }).click();
+  await page.getByRole("textbox", { name: "Question" }).fill("What does a deadlock leave?");
+  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Flashcard saved.")).toBeVisible();
+  const [card] = await (await page.request.get("/api/v1/cards")).json();
+  expect(card.source_url).toBe("https://example.com/os?week=3#top");
+  await page.getByRole("button", { name: /^Delete passage/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete passage" }).click();
+  await expect(page.getByRole("heading", { name: "Saved passages" })).toHaveCount(0);
+});
+
 test("limits and long selections are explained", async ({ context, panelUrl }) => {
   const page = await context.newPage();
   await signIn(page, "extension");
@@ -273,13 +308,25 @@ test("the toolbar button sends the open PDF, also from behind a login", async ({
   await panel.getByRole("button", { name: "Send to MarginOwl" }).click();
   await expect(panel.getByText("That file is over the 25 MB limit.")).toBeVisible();
 
+  // A link on a page where the button or the menu was used. Another site stays closed.
+  await course.goto(`${url}/login`);
+  await pressButton(context, panelUrl, course);
+  await choose(context, "pdf", undefined, `${url}/files/Reading%20list.pdf?download=1`);
+  await expect(panel.getByLabel("Name")).toHaveValue("Reading list.pdf");
+  await panel.getByRole("button", { name: "Send to MarginOwl" }).click();
+  await expect(panel.getByText("You already uploaded this file as “Week 3.pdf”.")).toBeVisible();
+  await choose(context, "pdf", undefined, `http://127.0.0.1:${new URL(url).port}/public/Other.pdf`);
+  await expect(panel.getByLabel("Name")).toHaveValue("Other.pdf");
+  await panel.getByRole("button", { name: "Send to MarginOwl" }).click();
+  await expect(panel.getByText("Open it in its own tab, click the MarginOwl button")).toBeVisible();
+
   // Leaving the site ends the access.
   await course.goto(`${url}/files/Week%203.pdf`);
   await pressButton(context, panelUrl, course);
   await expect(panel.getByLabel("Name")).toHaveValue("Week 3.pdf");
   await course.goto("about:blank");
   await panel.getByRole("button", { name: "Send to MarginOwl" }).click();
-  await expect(panel.getByText("The PDF cannot be read any more.")).toBeVisible();
+  await expect(panel.getByText("The PDF cannot be read from here.")).toBeVisible();
   server.close();
 });
 
@@ -318,6 +365,16 @@ test("the panel and the connect page are accessible and fit", async ({ context, 
   await panel.getByRole("button", { name: "Make a flashcard" }).click();
   await expect(panel.getByLabel("Question")).toBeVisible();
   await audit(panel, "panel");
+  await uploadPdf(page);
+  await panel.getByRole("button", { name: "Find in my documents" }).click();
+  await expect(panel.getByText(/^(In your documents|Your documents only partly match this)$/)).toBeVisible();
+  await panel.getByRole("button", { name: "Save passage only" }).click();
+  await audit(panel, "panel-found");
+  await panel.getByRole("button", { name: "Save passage", exact: true }).click();
+  await expect(panel.getByText("Passage saved.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Saved passages" })).toBeVisible();
+  await audit(page, "saved-passages");
   const { url, server } = await courseSite();
   await page.goto(`${url}/login`);
   await page.goto(`${url}/files/A%20long%20name%20for%20the%20lecture%20about%20virtual%20memory%20and%20paging.pdf`);

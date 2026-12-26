@@ -16,6 +16,7 @@ export type CardDraft = {
   hint?: string;
   choices?: string[];
   source?: { resource_id: string; title: string; page: number; quote: string };
+  web?: { url: string; title: string; quote: string };
   /** Saving approves this suggestion. The server keeps its source. */
   suggestion_id?: string;
 };
@@ -52,7 +53,9 @@ function CardForm({ draft, card, onClose, onSaved }: Props) {
                 suggestion_id: draft?.suggestion_id ?? null,
                 source_resource_id: draft?.source?.resource_id ?? null,
                 source_page: draft?.source?.page ?? null,
-                source_quote: draft?.source?.quote.slice(0, 1000) ?? "",
+                source_quote: Array.from((draft?.source ?? draft?.web)?.quote ?? "").slice(0, 1000).join(""),
+                source_url: draft?.web?.url ?? null,
+                source_title: draft?.web?.title ?? null,
               },
             }),
           ),

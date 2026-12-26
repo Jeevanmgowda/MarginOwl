@@ -71,11 +71,12 @@ export default function ConnectExtension() {
           <p className="mt-4">It will be able to:</p>
           <ul className="mt-1 list-disc space-y-1 pl-5">
             <li>see your email address and your subjects, with their exam dates and card counts</li>
-            <li>add flashcards, and PDFs you choose to send</li>
+            <li>save selected text with its web address as a passage or flashcard, and add PDFs you send</li>
+            <li>search your documents for a selection and read up to five short quotes per search, with titles and page numbers</li>
             <li>explain text you select, which counts towards your AI answers for the day</li>
           </ul>
           <p className="mt-4 text-sm text-muted">
-            It cannot open the documents in your library or change your account. You can disconnect it in Settings at any time.
+            It cannot download your library PDFs or change your account. You can disconnect it in Settings at any time.
           </p>
           {allow.error && (
             <div className="mt-4">

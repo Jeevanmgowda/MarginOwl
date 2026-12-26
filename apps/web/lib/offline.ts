@@ -1,9 +1,12 @@
 import Dexie, { type EntityTable } from "dexie";
-import { api, ApiError, onSessionEnded, unwrap, type Card, type DueCard } from "./api";
+import { api, ApiError, errorMessage, onSessionEnded, sessionFetch, unwrap, type Card, type DueCard, type Marks, type Resource } from "./api";
 
 /** A review that the server has not confirmed. Without any text of the card, because it can outlive a sign-out. */
 type Pending = { operation_id: string; user_id: string; card_id: string; rating: number; duration_ms: number; reviewed_at: number; hint_used?: boolean };
 export type Review = Omit<Pending, "user_id" | "reviewed_at">;
+
+/** A document the student chose to keep here. `unsent` is a page they reached offline. */
+type Saved = { id: string; resource: Resource; marks: Marks; unsent?: number; positionRev?: number };
 
 type Meta = { key: "user" | "revision" | "cleanup"; id?: string; value?: number };
 
@@ -11,8 +14,11 @@ const db = new Dexie("marginowl") as Dexie & {
   cards: EntityTable<Card, "id">;
   outbox: EntityTable<Pending, "operation_id">;
   owner: EntityTable<Meta, "key">;
+  documents: EntityTable<Saved, "id">;
+  files: EntityTable<{ id: string; file: Blob }, "id">; // apart, so that a list never loads them
 };
 db.version(1).stores({ cards: "id", outbox: "operation_id, user_id", owner: "key" });
+db.version(2).stores({ documents: "id", files: "id" });
 
 const WAIT = 8000;
 const BATCH = 50; // like the server
@@ -130,10 +136,10 @@ export async function rate(review: Review): Promise<void> {
 async function flush(retries = 1): Promise<number> {
   const beforeCleanup = await cleanup();
   const me = await soon(unwrap(api.GET("/api/v1/me")));
-  const stale = await db.transaction("rw", db.cards, db.owner, async () => {
+  const stale = await db.transaction("rw", [db.cards, db.documents, db.files, db.owner], async () => {
     if ((await cleanup()) !== beforeCleanup) return true;
     if ((await db.owner.get("user"))?.id !== me.id) {
-      await db.cards.clear();
+      await Promise.all([db.cards.clear(), db.documents.clear(), db.files.clear()]);
       await db.owner.put({ key: "user", id: me.id });
       await bumpRevision();
     }
@@ -183,6 +189,189 @@ export async function sync(): Promise<number> {
   return sent;
 }
 
+/** Reading offline needs the service worker, which only a built app has. */
+export const canKeep = async () =>
+  "serviceWorker" in navigator && !!(await navigator.serviceWorker.getRegistration())?.active && !!(await owner().catch(() => undefined));
+
+/** Character maps and fonts that some PDFs need. They only change with the viewer, so they outlive a new build. */
+async function keepViewer() {
+  const list = "/pdfjs/files.json";
+  const { version, files }: { version: string; files: string[] } = await (await fetch(list)).json();
+  const name = `pdfjs-${version}`;
+  const cache = await caches.open(name);
+  if (!(await cache.match(list))) {
+    await cache.addAll(files);
+    await cache.add(list); // last, so it stands for all of them
+  }
+  for (const old of await caches.keys()) if (old.startsWith("pdfjs-") && old !== name) await caches.delete(old);
+}
+
+export async function downloadFile(id: string, signal?: AbortSignal): Promise<Blob> {
+  let response;
+  try {
+    response = await sessionFetch(new Request(new URL(`/api/v1/resources/${id}/file`, window.location.origin), { signal }));
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    throw new ApiError("You appear to be offline. Check your connection and try again.", 0);
+  }
+  if (!response.ok) throw new ApiError(errorMessage(null, response.status), response.status);
+  return response.blob();
+}
+
+const loadMarks = (resource_id: string) =>
+  unwrap(api.GET("/api/v1/resources/{resource_id}/marks", { params: { path: { resource_id } } }));
+
+export async function keepDocument(resource: Resource) {
+  const [user, startCleanup] = [await owner(), await cleanup()];
+  const { id } = resource;
+  const [file, marks] = await Promise.all([downloadFile(id), loadMarks(id), keepViewer()]);
+  try {
+    await db.transaction("rw", db.documents, db.files, db.owner, async () => {
+      // The student may have signed out during the download.
+      if (!user || (await owner()) !== user || (await cleanup()) !== startCleanup) throw new Error("Sign in again to save this document.");
+      await db.files.put({ id, file });
+      await db.documents.put({ id, resource, marks });
+    });
+  } catch (error) {
+    if (!/quota/i.test(`${(error as Error).name} ${(error as { inner?: Error }).inner?.name}`)) throw error;
+    throw new Error("There is not enough space on this device for that document.");
+  }
+  void navigator.storage?.persist?.(); // asks the browser not to clear it when space runs low
+}
+
+export const dropDocument = (id: string) =>
+  db.transaction("rw", db.documents, db.files, async () => {
+    await db.documents.delete(id);
+    await db.files.delete(id);
+  });
+
+export async function savedDocuments(): Promise<Resource[]> {
+  if (!(await owner().catch(() => undefined))) return [];
+  return (await db.documents.toArray()).map((d) => d.resource);
+}
+
+/** The file never changes, so a saved one is used without asking the server. */
+export async function documentFile(id: string, signal?: AbortSignal): Promise<Blob> {
+  const saved = (await owner().catch(() => undefined)) && (await db.files.get(id));
+  return saved ? saved.file : downloadFile(id, signal);
+}
+
+/** What the server says, or the copy on this device when it cannot be reached. */
+export async function orSaved<K extends "resource" | "marks">(id: string, part: K, load: () => Promise<Saved[K]>): Promise<Saved[K]> {
+  const [user, startCleanup, saved] = await db
+    .transaction("r", db.owner, db.documents, async () => {
+      const currentUser = await owner();
+      if (!currentUser) return [undefined, 0, undefined] as const;
+      return [currentUser, await cleanup(), await db.documents.get(id)] as const;
+    })
+    .catch(() => [undefined, 0, undefined] as const);
+  if (!user || !saved) return load();
+  const stillSame = async () => (await owner()) === user && (await cleanup()) === startCleanup;
+  const startRev = saved.positionRev ?? 0;
+  try {
+    const fresh = await soon(load());
+    return await db.transaction("rw", db.documents, db.owner, async () => {
+      // Never puts back a copy that was removed or cleared meanwhile.
+      if (!(await stillSame())) return fresh;
+      const current = await db.documents.get(id);
+      if (!current) return fresh;
+      if (part === "resource" && (current.unsent !== undefined || (current.positionRev ?? 0) !== startRev)) {
+        const page = current.unsent !== undefined ? current.unsent : current.resource.last_page;
+        const next = { ...(fresh as Resource), last_page: page };
+        await db.documents.update(id, { resource: next });
+        return next as Saved[K];
+      }
+      await db.documents.update(id, { [part]: fresh } as object);
+      return fresh;
+    });
+  } catch (error) {
+    if (isOffline(error) || isServerFault(error)) {
+      const valid = await db
+        .transaction("r", db.owner, db.documents, async () => (await stillSame()) && !!(await db.documents.get(id)))
+        .catch(() => false);
+      if (valid) return saved[part];
+    }
+    throw error;
+  }
+}
+
+/** Remembers a page reached on this device. It is sent with the next sync until confirmed. */
+export async function keepPosition(id: string, last_page: number, sent = false) {
+  await db.transaction("rw", db.documents, async () => {
+    const saved = await db.documents.get(id);
+    if (!saved) return;
+    if (sent) {
+      if (saved.unsent === last_page) await db.documents.update(id, { unsent: undefined });
+      else if (saved.unsent === undefined) {
+        await db.documents.update(id, {
+          resource: { ...saved.resource, last_page },
+          positionRev: (saved.positionRev ?? 0) + 1,
+        });
+      }
+      return;
+    }
+    await db.documents.update(id, {
+      resource: { ...saved.resource, last_page },
+      unsent: last_page,
+      positionRev: (saved.positionRev ?? 0) + 1,
+    });
+  });
+}
+
+/** Sends pages reached offline, and brings the saved copies up to date. */
+export async function syncDocuments() {
+  const [user, startCleanup] = await db.transaction("r", db.owner, async () => [await owner(), await cleanup()]);
+  if (!user || !(await db.documents.count())) return;
+  const stillSame = async () => (await owner()) === user && (await cleanup()) === startCleanup;
+  await keepViewer();
+  for (const { id, unsent: page } of await db.documents.toArray()) {
+    if (!page) continue;
+    if (!(await stillSame())) return;
+    const params = { path: { resource_id: id } };
+    // A 404 means the document is gone, and it is removed below.
+    await soon(unwrap(api.PUT("/api/v1/resources/{resource_id}/position", { params, body: { page } }))).catch((error) => {
+      if (canRetry(error)) throw error;
+    });
+    const ok = await db.transaction("rw", db.documents, db.owner, async () => {
+      if (!(await stillSame())) return false;
+      await db.documents.where({ id }).and((d) => d.unsent === page).modify({ unsent: undefined });
+      return true;
+    });
+    if (!ok) return;
+  }
+  if (!(await stillSame())) return;
+  const startRevs = new Map((await db.documents.toArray()).map((d) => [d.id, d.positionRev ?? 0]));
+  const listed = new Map((await soon(unwrap(api.GET("/api/v1/resources")))).map((r) => [r.id, r]));
+  if (!(await stillSame())) return;
+  for (const { id } of await db.documents.toArray()) {
+    if (!(await stillSame())) return;
+    const resource = listed.get(id);
+    if (!resource) {
+      const ok = await db.transaction("rw", db.documents, db.files, db.owner, async () => {
+        if (!(await stillSame())) return false;
+        await db.documents.delete(id);
+        await db.files.delete(id);
+        return true;
+      });
+      if (!ok) return;
+    } else {
+      const marks = await soon(loadMarks(id));
+      const ok = await db.transaction("rw", db.documents, db.owner, async () => {
+        if (!(await stillSame())) return false;
+        const current = await db.documents.get(id);
+        if (!current) return true;
+        const changed = current.unsent !== undefined || (current.positionRev ?? 0) !== (startRevs.get(id) ?? 0);
+        const next = changed
+          ? { ...resource, last_page: current.unsent !== undefined ? current.unsent : current.resource.last_page }
+          : resource;
+        await db.documents.update(id, { resource: next, marks });
+        return true;
+      });
+      if (!ok) return;
+    }
+  }
+}
+
 type Due = { total: number; next_due_at: string | null; cards: DueCard[]; offline?: boolean };
 
 const waitingCards = async (user = "") =>
@@ -226,8 +415,8 @@ export async function dueCards(deckId: string | null, fetchDue: () => Promise<Du
 
 export async function localCounts() {
   const user = await owner().catch(() => undefined);
-  if (!user) return { ready: 0, waiting: 0 };
-  return { ready: (await savedDue(null)).total, waiting: await db.outbox.where("user_id").equals(user).count() };
+  if (!user) return { ready: 0, documents: 0, waiting: 0 };
+  return { ready: (await savedDue(null)).total, documents: await db.documents.count(), waiting: await db.outbox.where("user_id").equals(user).count() };
 }
 
 /** Treat storage as empty only when IndexedDB is unavailable or blocked with no recorded user; otherwise propagate errors. */
@@ -243,7 +432,7 @@ const hasStorage = async () => {
   }
 };
 
-/** Removes the text of all cards from this device. Waiting reviews stay for the student they belong to. */
+/** Removes all cards and documents from this device. Waiting reviews stay for the student they belong to. */
 export async function forgetCards() {
   let ok = false;
   try {
@@ -254,8 +443,8 @@ export async function forgetCards() {
   }
   writeKnownUser("");
   if (!ok) return;
-  await db.transaction("rw", db.cards, db.owner, async () => {
-    await db.cards.clear();
+  await db.transaction("rw", [db.cards, db.documents, db.files, db.owner], async () => {
+    await Promise.all([db.cards.clear(), db.documents.clear(), db.files.clear()]);
     await db.owner.delete("user");
     await db.owner.put({ key: "cleanup", value: (await cleanup()) + 1 });
     await bumpRevision();

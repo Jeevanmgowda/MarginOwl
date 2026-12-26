@@ -1,5 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
-import { api, ApiError, errorMessage, sessionFetch, unwrap } from "./api";
+import { api, unwrap } from "./api";
+import { documentFile, orSaved, savedDocuments } from "./offline";
 
 export const isPending = (status: string) => status === "queued" || status === "processing";
 
@@ -25,25 +26,20 @@ export const resourcesQuery = queryOptions({
 export const resourceQuery = (id: string) =>
   queryOptions({
     queryKey: ["resources", id],
-    queryFn: () => unwrap(api.GET("/api/v1/resources/{resource_id}", { params: { path: { resource_id: id } } })),
+    queryFn: () => orSaved(id, "resource", () => unwrap(api.GET("/api/v1/resources/{resource_id}", { params: { path: { resource_id: id } } }))),
     refetchInterval: (query) => (query.state.data && isPending(query.state.data.status) ? 1500 : false),
   });
 
 export const marksQuery = (id: string) =>
   queryOptions({
     queryKey: ["marks", id],
-    queryFn: () => unwrap(api.GET("/api/v1/resources/{resource_id}/marks", { params: { path: { resource_id: id } } })),
+    queryFn: () => orSaved(id, "marks", () => unwrap(api.GET("/api/v1/resources/{resource_id}/marks", { params: { path: { resource_id: id } } }))),
   });
 
 export const fileQuery = (id: string) =>
   queryOptions({
     queryKey: ["file", id],
-    queryFn: async ({ signal }) => {
-      const url = new URL(`/api/v1/resources/${id}/file`, window.location.origin);
-      const response = await sessionFetch(new Request(url, { signal }));
-      if (!response.ok) throw new ApiError(errorMessage(null, response.status), response.status);
-      return response.blob();
-    },
+    queryFn: ({ signal }) => documentFile(id, signal),
     staleTime: Infinity,
     gcTime: 0, // up to 25 MB, so it is released as soon as the reader closes
   });
@@ -152,3 +148,12 @@ export const progressQuery = queryOptions({
   queryKey: ["progress"],
   queryFn: () => unwrap(api.GET("/api/v1/progress", inMyZone())),
 });
+
+export const passagesQuery = (subject_id: string) =>
+  queryOptions({
+    queryKey: ["passages", subject_id],
+    queryFn: () => unwrap(api.GET("/api/v1/passages", { params: { query: { subject_id } } })),
+  });
+
+/** Documents kept on this device for reading offline. */
+export const savedDocumentsQuery = queryOptions({ queryKey: ["local", "documents"], queryFn: savedDocuments });

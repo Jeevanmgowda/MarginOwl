@@ -149,7 +149,7 @@ export default function Settings() {
       <Margin note="Extension">
         <h2 className="font-semibold">Connected browsers</h2>
         <p className="mt-1 max-w-prose text-sm text-muted">
-          The browser extension explains text you select on any page, saves flashcards and sends PDFs to your library. Signing out here does not disconnect it.
+          Connected extensions can search your documents for short quotes, explain selected text, save passages or flashcards and send PDFs to your library. Signing out here does not disconnect them.
         </p>
         <Extensions />
       </Margin>

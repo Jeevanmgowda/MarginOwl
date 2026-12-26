@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePathname } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
 import { plural } from "@/lib/format";
-import { localCounts, sync } from "@/lib/offline";
+import { localCounts, sync, syncDocuments } from "@/lib/offline";
 
 function subscribe(changed: () => void) {
   window.addEventListener("online", changed);
@@ -28,6 +28,7 @@ export function Offline() {
     queryKey: ["sync"],
     queryFn: async () => {
       const sent = await sync();
+      await syncDocuments().catch(() => {}); // the copies stay as they are, and the next sync tries again
       // New counts and due dates everywhere, but not this query again.
       if (sent) await queryClient.invalidateQueries({ predicate: ({ queryKey }) => queryKey[0] !== "sync" && queryKey[0] !== "file" });
       else await queryClient.invalidateQueries({ queryKey: ["local"] });
@@ -65,6 +66,11 @@ export function Offline() {
               {plural(waiting, "review")} {waiting === 1 ? "is" : "are"} saved on this device and will be sent
               {online ? " soon." : " when you are back online."}
             </p>
+          )}
+          {!online && !!local?.documents && pathname !== "/offline" && (
+            <a href="/offline" className="mr-5 inline-flex min-h-11 items-center text-primary underline underline-offset-4">
+              Read {plural(local.documents, "saved document")}
+            </a>
           )}
           {!online && !!local?.ready && !pathname.startsWith("/review") && (
             <a href="/review" className="inline-flex min-h-11 items-center text-primary underline underline-offset-4">
