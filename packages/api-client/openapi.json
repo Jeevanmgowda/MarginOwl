@@ -3186,6 +3186,177 @@
         }
       }
     },
+    "/api/v1/passages": {
+      "post": {
+        "tags": [
+          "passages"
+        ],
+        "summary": "Save Passage",
+        "operationId": "save_passage",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PassageIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedPassageOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "passages"
+        ],
+        "summary": "List Passages",
+        "operationId": "list_passages",
+        "parameters": [
+          {
+            "name": "subject_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Subject Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SavedPassageOut"
+                  },
+                  "title": "Response List Passages"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/passages/{passage_id}": {
+      "delete": {
+        "tags": [
+          "passages"
+        ],
+        "summary": "Delete Passage",
+        "operationId": "delete_passage",
+        "parameters": [
+          {
+            "name": "passage_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Passage Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/extension/search": {
+      "post": {
+        "tags": [
+          "passages"
+        ],
+        "summary": "Search Documents",
+        "description": "Where the student's own documents speak about a selection. Uses no AI answer, and gives only short quotes.",
+        "operationId": "search_documents",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoundOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -4786,6 +4957,66 @@
         ],
         "title": "ForecastOut"
       },
+      "FoundOut": {
+        "properties": {
+          "documents": {
+            "type": "integer",
+            "title": "Documents"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "strong",
+              "weak",
+              "none"
+            ],
+            "title": "Status"
+          },
+          "passages": {
+            "items": {
+              "$ref": "#/components/schemas/FoundPassageOut"
+            },
+            "type": "array",
+            "title": "Passages"
+          }
+        },
+        "type": "object",
+        "required": [
+          "documents",
+          "status",
+          "passages"
+        ],
+        "title": "FoundOut"
+      },
+      "FoundPassageOut": {
+        "properties": {
+          "resource_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Resource Id"
+          },
+          "resource_title": {
+            "type": "string",
+            "title": "Resource Title"
+          },
+          "page_number": {
+            "type": "integer",
+            "title": "Page Number"
+          },
+          "quote": {
+            "type": "string",
+            "title": "Quote"
+          }
+        },
+        "type": "object",
+        "required": [
+          "resource_id",
+          "resource_title",
+          "page_number",
+          "quote"
+        ],
+        "title": "FoundPassageOut"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -5323,6 +5554,39 @@
         ],
         "title": "PaceOut",
         "description": "How long things take this student, or a rough guess until enough was measured."
+      },
+      "PassageIn": {
+        "properties": {
+          "subject_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Subject Id"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Text"
+          },
+          "source_url": {
+            "type": "string",
+            "maxLength": 2000,
+            "title": "Source Url",
+            "default": ""
+          },
+          "source_title": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Source Title",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "subject_id",
+          "text"
+        ],
+        "title": "PassageIn"
       },
       "PastReviewOut": {
         "properties": {
@@ -6578,6 +6842,47 @@
           "duplicate"
         ],
         "title": "ReviewOut"
+      },
+      "SavedPassageOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "subject_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Subject Id"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "source_url": {
+            "type": "string",
+            "title": "Source Url"
+          },
+          "source_title": {
+            "type": "string",
+            "title": "Source Title"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "subject_id",
+          "text",
+          "source_url",
+          "source_title",
+          "created_at"
+        ],
+        "title": "SavedPassageOut"
       },
       "SearchHit": {
         "properties": {
