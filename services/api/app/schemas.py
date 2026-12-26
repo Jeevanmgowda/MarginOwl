@@ -4,7 +4,7 @@ from datetime import date, datetime
 from typing import Annotated, Literal, Self
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator, model_validator
 
 
 def _limit(max_length: int) -> StringConstraints:
@@ -246,6 +246,18 @@ class CardContent(BaseModel):
         return self
 
 
+def web_address(value: str) -> str:
+    """It becomes a link, so nothing but a web address may get through."""
+    try:
+        url = urlsplit(value)
+    except ValueError:
+        raise ValueError("The address of the page is not valid.") from None
+    if url.scheme not in ("http", "https") or not url.hostname:
+        raise ValueError("The address of the page must start with http:// or https://.")
+    # The part after ":~:" only makes a browser mark some text.
+    return url._replace(fragment=url.fragment.split(":~:", 1)[0]).geturl()
+
+
 class CardIn(CardContent):
     subject_id: uuid.UUID
     deck_id: uuid.UUID | None = None
@@ -260,17 +272,9 @@ class CardIn(CardContent):
     @model_validator(mode="after")
     def check_source(self) -> Self:
         if self.source_url:
-            # It becomes a link, so nothing but a web address may get through.
-            try:
-                url = urlsplit(self.source_url)
-            except ValueError:
-                raise ValueError("The address of the page is not valid.") from None
-            if url.scheme not in ("http", "https") or not url.hostname:
-                raise ValueError("The address of the page must start with http:// or https://.")
             if self.source_resource_id or self.suggestion_id:
                 raise ValueError("A card has one source, a document or a web page.")
-            # The part after ":~:" only makes a browser mark some text.
-            self.source_url = url._replace(fragment=url.fragment.split(":~:", 1)[0]).geturl()
+            self.source_url = web_address(self.source_url)
         return self
 
 
@@ -740,6 +744,40 @@ class ExtensionOut(Out):
 class SelectionIn(BaseModel):
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
     title: Annotated[str, Field(max_length=300)] = ""
+
+
+class PassageIn(BaseModel):
+    subject_id: uuid.UUID
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+    source_url: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)] = ""
+    source_title: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] = ""
+
+    @field_validator("source_url")
+    @classmethod
+    def check_url(cls, value: str) -> str:
+        return web_address(value) if value else ""
+
+
+class SavedPassageOut(Out):
+    id: uuid.UUID
+    subject_id: uuid.UUID
+    text: str
+    source_url: str
+    source_title: str
+    created_at: datetime
+
+
+class FoundPassageOut(Out):
+    resource_id: uuid.UUID
+    resource_title: str
+    page_number: int
+    quote: str
+
+
+class FoundOut(BaseModel):
+    documents: int  # how many could be searched
+    status: Literal["strong", "weak", "none"]
+    passages: list[FoundPassageOut]
 
 
 class UsageOut(BaseModel):

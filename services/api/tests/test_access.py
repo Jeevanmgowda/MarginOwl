@@ -50,7 +50,13 @@ def test_another_student_gets_404_everywhere(client, other_client, book, textboo
     my_book = upload(other_client, theirs, textbook_pdf).json()
     submit(other_client, add_quiz(other_client, my_book), {0: 1})
     my_concept = other_client.get("learning/mastery").json()["concepts"][0]["id"]
+    their_extension = connect(other_client)
+    found = their_extension.post("extension/search", json={"text": "Four conditions must hold for a deadlock."})
+    assert found.status_code == 200
+    assert found.json()["documents"] == 1
+    assert all(p["resource_id"] != rid for p in found.json()["passages"])
     connect(client)
+    passage = client.post("passages", json={"subject_id": sid, "text": "Kept"}).json()["id"]
     connection = client.get("me/extensions").json()[0]["id"]
     text = {"front": "x", "back": "y"}
     edit = {**text, "kind": "basic", "hint": "", "choices": [], "deck_id": None}
@@ -102,6 +108,8 @@ def test_another_student_gets_404_everywhere(client, other_client, book, textboo
         ("POST", f"learning/misconceptions/{misconception}/quiz", None),
         ("PUT", "plan/topics", {"resource_id": rid, "chapter": "Chapter 7 Deadlocks"}),
         ("DELETE", f"me/extensions/{connection}", None),
+        ("DELETE", f"passages/{passage}", None),
+        ("POST", "passages", {"subject_id": sid, "text": "Mine"}),
         ("DELETE", f"quizzes/{quiz}", None),
         ("GET", f"cards/{cid}/reviews", None),
         ("DELETE", f"cards/{cid}", None),
@@ -122,6 +130,8 @@ def test_another_student_gets_404_everywhere(client, other_client, book, textboo
         "cards/suggestions",
         "quizzes",
         "learning/misconceptions",
+        "passages",
+        f"passages?subject_id={sid}",
         f"resources?subject_id={sid}",
         f"cards?subject_id={sid}",
     ):

@@ -9,6 +9,7 @@ from app import (
     extension,
     mastery,
     misconceptions,
+    passages,
     planner,
     quizzes,
     reasoning,
@@ -41,6 +42,7 @@ app.include_router(misconceptions.router, prefix="/api/v1")
 app.include_router(reasoning.router, prefix="/api/v1")
 app.include_router(planner.router, prefix="/api/v1")
 app.include_router(extension.router, prefix="/api/v1")
+app.include_router(passages.router, prefix="/api/v1")
 
 
 @app.get("/health", tags=["health"])

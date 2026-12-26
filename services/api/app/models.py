@@ -262,6 +262,19 @@ class Card(CardContent, Base):
     created_at: Mapped[datetime] = created()
 
 
+class SavedPassage(Base):
+    """Text from a web page that the student kept without making a card."""
+
+    __tablename__ = "saved_passages"
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = owner()
+    subject_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("subjects.id", ondelete="CASCADE"), index=True)
+    text: Mapped[str]
+    source_url: Mapped[str]  # empty when the page has no web address
+    source_title: Mapped[str]
+    created_at: Mapped[datetime] = created()
+
+
 class ReviewEvent(Base):
     """Append-only: ratings and times never change, and rows only disappear with the card or account.
 
@@ -457,6 +470,7 @@ class ExtensionSession(Base):
     token_hash: Mapped[str | None] = mapped_column(unique=True)
     expires_at: Mapped[datetime]
     last_used_at: Mapped[datetime | None]
+    can_search: Mapped[bool] = mapped_column(server_default="false")
     created_at: Mapped[datetime] = created()
 
 

@@ -28,6 +28,7 @@ from app.models import (
     QuizTrap,
     Resource,
     ReviewEvent,
+    SavedPassage,
     Subject,
     Suggestion,
     UsageEvent,
@@ -42,7 +43,7 @@ INTERNAL_COLUMNS = {"user_id", "storage_key", "chunk_id"}
 def export(db: Session, user: Profile) -> dict[str, Any]:
     owned_tables = (
         *(Subject, Resource, Highlight, Bookmark, Conversation),
-        *(Deck, Card, Suggestion, ReviewEvent, UsageEvent),
+        *(Deck, Card, Suggestion, SavedPassage, ReviewEvent, UsageEvent),
         *(Concept, ConceptNeed, Quiz, QuizQuestion, QuizAttempt, QuizAnswer, QuizDraft),
         *(Misconception, QuizTrap, PlanTopic, PlanDay, PlanWeekday),
     )

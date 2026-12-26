@@ -81,7 +81,13 @@ def allow_extension(body: s.AllowExtensionIn, user: User, db: Db) -> s.AllowExte
     db.execute(delete(ExtensionSession).where(mine, ExtensionSession.expires_at <= now))
     code = secrets.token_urlsafe(32)
     db.add(
-        ExtensionSession(user_id=user.id, code_hash=digest(code), challenge=body.challenge, expires_at=now + CODE_LIFE)
+        ExtensionSession(
+            user_id=user.id,
+            code_hash=digest(code),
+            challenge=body.challenge,
+            expires_at=now + CODE_LIFE,
+            can_search=True,
+        )
     )
     db.commit()
     # Browsers give this address to the extension with that id and to nobody else.

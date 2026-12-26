@@ -75,6 +75,8 @@ def test_the_token_opens_only_what_the_extension_needs(client):
         ("get", "/api/v1/subjects"),
         ("post", "/api/v1/cards"),
         ("post", "/api/v1/resources"),
+        ("post", "/api/v1/passages"),
+        ("post", "/api/v1/extension/search"),
         ("get", "/api/v1/extension/account"),
         ("post", "/api/v1/extension/explain"),
         ("delete", "/api/v1/extension/connection"),

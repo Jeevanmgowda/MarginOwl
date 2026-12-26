@@ -43,6 +43,7 @@ def fill(client, book):
     quiz = add_quiz(client, book, ideas=[{0: "A wrong idea"}])
     submit(client, quiz, {0: 1})
     client.post(f"quizzes/{quiz}/draft")
+    client.post("passages", json={"subject_id": book["subject_id"], "text": "Kept"})
     submit(client, add_quiz(client, book, concepts=["Paging", "Frames"]), {0: 1})
     ids = {c["name"]: c["id"] for c in client.get("learning/mastery").json()["concepts"]}
     client.put(f"learning/concepts/{ids['Paging']}/needs", json={"needs": [ids["Frames"]]})
