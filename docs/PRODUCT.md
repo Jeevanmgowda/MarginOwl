@@ -24,7 +24,7 @@ MarginOwl helps university students prepare for exams from their own material. T
 18. See which wrong ideas their answers fit, called mix-ups. Each one can be checked with new questions, or dismissed while it is not cleared up, and Today suggests a check once a day has passed. Students can say in their own words what they were thinking, mark a slip, and join two wordings of one idea.
 19. Get a study plan for the next seven days from exam dates, minutes a day, quiz answers, mix-ups and due flashcards. Today recommends its first task. Minutes can differ for one day or for a weekday in every week.
 20. Install MarginOwl like an app and review saved flashcards without a connection. The reviews are sent once it is back.
-21. With the browser extension, select text on any web page, have it explained, and save it as a flashcard that links back to the page. Or open a PDF and send it to a subject, also from a course site that needs a login.
+21. With the browser extension, select text on any web page, have it explained, find it in your own documents, and save it as a flashcard or a passage that links back to the page. Saved passages are listed with the subject. Or open a PDF, or right-click a link to one, and send it to a subject, also from a course site that needs a login.
 22. Change their preferences, reset their password (Supabase sign-in only), download their data, and delete their account.
 
 ## Rules behind it
@@ -47,5 +47,6 @@ MarginOwl helps university students prepare for exams from their own material. T
 - When the time limit is over, the answers saved until then are marked, and later changes are not. The result says so.
 - Without AI, topics are for reading and the student marks them as done. That is never counted as knowing them.
 - Offline, each saved card can be reviewed once until the device is connected again, because only the server works out when a card comes back.
+- Finding a selection in your documents uses no AI answer. Up to five places are shown.
 - Explanations in the extension come from general knowledge and say so. They are not stored, and count towards the AI answers of the day.
 - A quiz result counts right, wrong and unanswered questions. A second attempt is labelled, because the student had already seen the answers.

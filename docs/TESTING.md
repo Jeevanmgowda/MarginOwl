@@ -2,7 +2,7 @@
 
 | Check | Command | Covers |
 |---|---|---|
-| API | `uv run pytest` in `services/api` | Extraction, search, answers, citations, scheduling, access, auth, marks, decks, card types, hints, CSV import, suggested cards, quizzes and their grading, written answers, time limits, concept evidence and estimates, renaming, joining and ordering concepts, misconceptions and reasons in the student's own words, the study plan, many requests at once, account export and deletion, provider adapters, and the [evaluation set](../services/api/evals/README.md). Real PostgreSQL, simulated outside services |
+| API | `uv run pytest` in `services/api` | Extraction, search, answers, citations, scheduling, access, auth, marks, decks, card types, hints, CSV import, suggested cards, quizzes and their grading, written answers, time limits, concept evidence and estimates, renaming, joining and ordering concepts, misconceptions and reasons in the student's own words, the study plan, saved passages and finding a selection, many requests at once, account export and deletion, provider adapters, and the [evaluation set](../services/api/evals/README.md). Real PostgreSQL, simulated outside services |
 | Web logic | `corepack pnpm test` | Highlighting, fill-in-the-blank cards, stream parsing, dates |
 | Browser | `corepack pnpm e2e` | The whole journey on desktop and phone sizes with the real API, queue and worker; marks and search; decks, card types and suggestions; quizzes; concepts; mix-ups; the study plan; offline reviews and the installable app; the extension, installed in a real browser; onboarding; export and deletion; failures and retries; accessibility and layout |
 
@@ -13,6 +13,8 @@ Browser tests need `corepack pnpm build` first and use the demo AI provider. The
 Stop `pnpm dev` first. The tests start their own copy on the same ports and never use a running one, so they cannot write to your study data. If a slow machine makes them run out of time, add `--workers=2 --timeout=240000`.
 
 On Windows, ending `pnpm e2e` (or closing the `pnpm dev` window instead of pressing Ctrl+C) can leave the embedded `postgres.exe` running. The next start reuses it, and it is safe to end.
+
+The test database is in the temporary folder of the system. A cleaner that removes empty folders there breaks it, and every test then fails with "server closed the connection". Delete or rename `marginowl-e2e` in that folder, and the next run makes a new one.
 
 ## Not covered
 

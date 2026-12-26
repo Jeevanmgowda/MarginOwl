@@ -16,6 +16,7 @@ PostgreSQL 16 with pgvector. Models are in `services/api/app/models.py`. Migrati
 | `decks` | Named groups of cards inside a subject |
 | `cards` | Type, front, back, hint, wrong choices, deck, source (a document page or a web address), FSRS state, due time. Multiple choice keeps its right answer in `back` |
 | `card_suggestions` | Cards written by AI that wait for approval. Adding one creates a card and deletes the suggestion |
+| `saved_passages` | Text from web pages that the student kept without making a card, with the address and title of the page |
 | `review_events` | Append-only reviews. Ratings, times and whether the hint was used never change. The states before and after are worked out again when an earlier review arrives late from an offline device |
 | `quizzes` | Title, subject, source, kind (multiple choice or written) and time limit of each quiz |
 | `quiz_questions` | Question, options in their shown order, the right one, concept, explanation, page and quote. Written questions have a good answer and its points instead of options |
@@ -33,7 +34,7 @@ PostgreSQL 16 with pgvector. Models are in `services/api/app/models.py`. Migrati
 | `usage_events` | Tokens for each AI answer, batch of suggested cards or quiz, for limits |
 
 - Everything belongs to a student and is deleted with them.
-- Deleting a document keeps the cards and quizzes made from it. Deleting a quiz deletes its results, so they stop counting towards concepts. Deleting a deck keeps its cards. Deleting a subject deletes its documents, decks, cards, reviews and quizzes.
+- Deleting a document keeps the cards and quizzes made from it. Deleting a quiz deletes its results, so they stop counting towards concepts. Deleting a deck keeps its cards. Deleting a subject deletes its documents, decks, cards, saved passages, reviews and quizzes.
 - Row-level security is on with no policies, so Supabase's public API can read nothing. The API's own database role must own the tables.
 - The same file cannot be uploaded twice by one student.
 

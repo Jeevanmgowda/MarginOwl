@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 25 December 2026
+Last updated: 26 December 2026
 
 ## State
 
@@ -10,14 +10,17 @@ Phase 1 now also has onboarding with a sample subject, highlights, bookmarks, se
 
 Phase 2 is built: decks, nine card types with hints, CSV import, review history, a forecast and a choice of target recall, AI card suggestions that wait for approval, multiple-choice and written quizzes with a time limit and saved answers, concept estimates that show every answer behind them, concepts that can be renamed, joined and put in order, mix-ups with follow-up questions and the student's own words, and a study plan with weekly times and the student's own pace. It is not proven with a real AI provider.
 
-Phase 3 has started: the app can be installed, and saved flashcards can be reviewed without a connection. A browser extension explains selected text, saves it as a flashcard and sends PDFs to the library.
+Phase 3 has started: the app can be installed, and saved flashcards can be reviewed without a connection. A browser extension explains selected text, finds it in the student's documents, saves it as a flashcard or a passage, and sends PDFs to the library.
 
 ## Checks run on Windows 11, all passing
 
-- API: 393 tests, ruff, mypy. Search results are in [evals/README.md](../services/api/evals/README.md)
+On 26 December the production build passed. All six Edge extension tests passed in 2.1 minutes with the updated consent screen, as did 25 API tests for the extension, saved passages and access controls. The full-suite counts below are from earlier runs. Existing connections can search for quotes after the upgrade. Students can revoke them in Settings.
+
+- API: 396 tests, ruff, mypy. Search results are in [evals/README.md](../services/api/evals/README.md)
 - Web: 13 unit tests, ESLint, type check, production build
-- Browser: 52 tests in Edge with the demo AI provider. They include the whole journey at 1280 and 375 pixels wide, marks and search, selecting with a real mouse, suggesting, approving and reviewing cards by deck, making, taking and retaking a quiz, concept evidence and estimates, a mix-up from first mistake to follow-up and dismissal, timed and written quizzes, importing cards, hints and card history, renaming, joining and ordering concepts, reasons in the student's own words, the study plan with its changes, reviewing with the connection cut and sending it later, a second device, switching accounts, the extension from connecting to a saved card and a sent PDF, onboarding, export, deletion, password reset screens with a simulated sign-in service, and accessibility and layout checks in both themes
+- Browser: 53 tests in Edge with the demo AI provider. They include the whole journey at 1280 and 375 pixels wide, marks and search, selecting with a real mouse, suggesting, approving and reviewing cards by deck, making, taking and retaking a quiz, concept evidence and estimates, a mix-up from first mistake to follow-up and dismissal, timed and written quizzes, importing cards, hints and card history, renaming, joining and ordering concepts, reasons in the student's own words, the study plan with its changes, reviewing with the connection cut and sending it later, a second device, switching accounts, the extension from connecting to a saved card, a saved passage, a selection found in a document and a sent PDF, onboarding, export, deletion, password reset screens with a simulated sign-in service, and accessibility and layout checks in both themes
 - Migrations 0009 to 0012 up, down and up on the test database. All cards, questions, answers and concepts were kept. Going back below 0009 deletes written quizzes, because the older version cannot hold them
+- Migration 0013 up, down and up on the test database. Everything else was kept. Going back deletes saved passages
 - `pnpm dev` with no AI provider, before Phase 2: welcome, sample subject, question, source, search inside the document
 - Migration 0003 down and up on a test database that held 41 cards and 23 reviews. All were kept
 - Migration 0004 down and up on the test database. All 61 cards, 33 reviews and 78 usage records were kept, and the models match the migrations
@@ -30,7 +33,7 @@ Phase 3 has started: the app can be installed, and saved flashcards can be revie
 - Requests after about 5 idle seconds no longer fail. The API closed quiet connections just as the web server reused them. The failure was reproduced, and is gone with the longer keep-alive
 - A reply that takes 40 seconds gets through the web app. Before, the web server gave up after 30
 
-CI on GitHub (Linux) passed for commit `57edd34`. For `8ea87fd`, with the rest of Phase 2, the API job passed and 51 of 52 browser tests did. The other one checked the device before the reply of the server had arrived. The test now waits, and has passed only on Windows since. The sample PDF freshness test compares extracted page text because compressed PDF bytes vary across platforms.
+CI on GitHub (Linux) passed for commit `a00de51`, with all of Phase 2. Finding a selection, saved passages and sending PDFs from links came after it and have passed only on Windows. The sample PDF freshness test compares extracted page text because compressed PDF bytes vary across platforms.
 
 ## Seen once and not explained
 
@@ -46,6 +49,7 @@ In one browser run, a request for due flashcards never got a reply, and Today st
 - Whether the times and weights of the study plan suit real students. The weights are from the specification. Times are rough guesses until the student has done enough reviews and quizzes, and always for reading
 - PDFs whose first chapter heading is found late. The study plan leaves out the pages before it, as title and contents
 - Installing on a real phone, offline use on iPhones, and how long phones keep saved cards
+- The extension's right-click item on PDF links in a real menu. It is offered only for links whose address has `.pdf` in it, and works only for files on the same site as the page
 - The extension's real right-click menu, shortcut and side panel, and selections in the PDF viewer of the browser. Tests start what the menu does and open the panel as a page
 - Sending PDFs from real course sites. The tests use a small site with a login, a PDF inside a page, and a link that works once
 - Real textbooks. The tests use a simple generated PDF and one two-column PDF printed by a browser. Images, unusual fonts, equations and scans have not been tried.
@@ -64,7 +68,7 @@ In one browser run, a request for due flashcards never got a reply, and Today st
 1. Set `MARGINOWL_AI_PROVIDER` and a key, then try three real lecture PDFs with topics whose pages you know.
 2. Put those questions in a folder and measure search on them, as described in [evals/README.md](../services/api/evals/README.md). Then decide whether to turn on embeddings or tune `services/api/app/retrieval.py`.
 3. Consider moving the folder out of OneDrive. Syncing build output slows the machine and the tests.
-4. Continue Phase 3 in [ROADMAP.md](ROADMAP.md) with the extension. It is in `apps/extension`, and its sign-in in `services/api/app/extension.py`. Offline storage is in `apps/web/lib/offline.ts` and the service worker in `apps/web/public/sw.js`.
+4. Continue Phase 3 in [ROADMAP.md](ROADMAP.md) with the offline features, or start Phase 4. The extension is in `apps/extension`, and its sign-in in `services/api/app/extension.py`. Offline storage is in `apps/web/lib/offline.ts` and the service worker in `apps/web/public/sw.js`.
 
 Known fault: Edge ignores some mouse drags that start on PDF text, about 1 start point in 10 on the test page. Dragging again from a slightly different point works. The cause is how PDF.js stretches text to fit, not MarginOwl code.
 

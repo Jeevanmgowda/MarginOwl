@@ -24,7 +24,7 @@ corepack pnpm start
 
 ## Browser extension
 
-It explains text you select on any page, saves it as a flashcard, and sends PDFs to your library. It needs Chrome 116 or newer, or Edge.
+It explains selected text, finds matching passages in your documents and sends PDFs to your library. It needs Chrome 116 or newer, or Edge.
 
 ```sh
 corepack pnpm build
@@ -33,7 +33,10 @@ corepack pnpm build
 1. Open `chrome://extensions` and turn on Developer mode.
 2. Choose "Load unpacked" and pick the folder `apps/extension/dist/chrome-mv3`.
 3. With MarginOwl running, select text on a page, right-click it and choose "Explain with MarginOwl". The first time, choose Connect.
-4. To send a PDF, open it and click the MarginOwl button in the toolbar to open the panel, then choose a subject and press Send.
+4. In the panel, search your documents for the selection or save it as a flashcard or passage. Open the subject in your library to turn a saved passage into a card later.
+5. To send a PDF, open it and click the MarginOwl toolbar button, or right-click a same-site PDF link and choose “Send PDF to MarginOwl”. Choose a subject and press Send.
+
+Existing connections also gain document search when the server is upgraded. Disconnect browsers you no longer use in Settings.
 
 It talks to `http://localhost:3000`. For another address, set `WXT_MARGINOWL_URL` when you build.
 
