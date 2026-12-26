@@ -2,16 +2,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { browser } from "wxt/browser";
 import { Markdown } from "@web/components/markdown";
 import { Button, ErrorNotice, Field, Owl, Skeleton } from "@web/components/ui";
-import { ApiError, errorMessage, unwrap, type Subject } from "@web/lib/api";
+import { ApiError, errorMessage, unwrap } from "@web/lib/api";
 import { readEvents } from "@web/lib/sse";
 import { client, connect, forget, savedToken, SERVER } from "../../lib/account";
 import { readPdf } from "../../lib/pdf";
 import { clearSelectionIntent, clip, selectionKey, type Selection } from "../../lib/selection";
-
-type Account = { token: string; email: string; ai: "none" | "demo" | "live"; subjects: Subject[] };
-const linkClass = "inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4";
-const message = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong. Try again.");
-const isEnded = (e: unknown) => e instanceof ApiError && e.status === 401;
+import { PassageForm, SearchDocuments } from "./passages";
+import { type Account, isEnded, linkClass, message, NoSubjects, SubjectField, useLastSubject } from "./shared";
 
 /** The text that was last sent to the panel of this window. */
 function useSelection() {
@@ -124,7 +121,7 @@ export function Panel() {
       {account === null && (
         <div className="space-y-4">
           <p className="text-muted">
-            Explain text you select on any page, save it as a flashcard, and send PDFs to your library. Connect your MarginOwl account to start.
+            Explain text you select on any page, find it in your documents, save it, and send PDFs to your library. Connect your MarginOwl account to start.
           </p>
           {error && <ErrorNotice>{error}</ErrorNotice>}
           <Button variant="primary" busy={busy} onClick={() => void start()}>
@@ -146,7 +143,7 @@ export function Panel() {
           ) : (
             <p className="text-muted">
               Select text on a page, then right-click it and choose “Explain with MarginOwl” or “Make a flashcard in MarginOwl”.
-              To send a PDF, open it and click the MarginOwl button in the toolbar.
+              To send a PDF, open it and click the MarginOwl button in the toolbar, or right-click a link to it.
             </p>
           )}
           <footer className="mt-8 border-t border-border pt-2 text-sm text-muted">
@@ -177,7 +174,8 @@ function Work({
   const [answer, setAnswer] = useState("");
   const [phase, setPhase] = useState<"idle" | "writing" | "done">("idle");
   const [error, setError] = useState("");
-  const [making, setMaking] = useState(selection.intent === "card");
+  const [carded, setCarded] = useState(selection.intent === "card");
+  const [making, setMaking] = useState<"card" | "passage" | null>(selection.intent === "card" ? "card" : null);
   const stop = useRef<AbortController | null>(null);
   const wanted = useRef(selection.intent);
 
@@ -253,7 +251,7 @@ function Work({
 
       {account.ai === "none" ? (
         <p className="rounded-md bg-sunken p-3 text-sm">
-          AI is not set up on this server, so Owl cannot explain this. You can still make a flashcard.
+          AI is not set up on this server, so Owl cannot explain this. Everything else still works.
         </p>
       ) : (
         <section aria-label="Explanation" aria-busy={phase === "writing"} className="space-y-3">
@@ -270,60 +268,26 @@ function Work({
         </section>
       )}
 
-      {making ? (
-        <CardForm account={account} selection={selection} onEnded={onEnded} onRefreshSubjects={onRefreshSubjects} />
-      ) : (
-        <Button onClick={() => setMaking(true)}>Make a flashcard</Button>
-      )}
-    </div>
-  );
-}
+      <SearchDocuments account={account} selection={selection} onEnded={onEnded} />
 
-/** The subject used last. Null until it is known, because a select keeps the value it starts with. */
-function useLastSubject() {
-  const [last, setLast] = useState<string | null>(null);
-  useEffect(() => {
-    void browser.storage.local.get("subject").then(({ subject }) => setLast((subject as string | undefined) ?? ""));
-  }, []);
-  return last;
-}
-
-const SubjectField = ({ subjects, last }: { subjects: Subject[]; last: string }) => (
-  <Field label="Subject">
-    <select name="subject" defaultValue={subjects.some((s) => s.id === last) ? last : undefined} className="control">
-      {subjects.map((s) => (
-        <option key={s.id} value={s.id}>
-          {s.name}
-        </option>
-      ))}
-    </select>
-  </Field>
-);
-
-function NoSubjects({ onRefresh }: { onRefresh: () => Promise<void> }) {
-  const [refreshing, setRefreshing] = useState(false);
-  useEffect(() => {
-    const onFocus = () => void onRefresh();
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
-  }, [onRefresh]);
-  return (
-    <div className="space-y-3 rounded-md bg-sunken p-3 text-sm">
-      <p>
-        Create a subject first.{" "}
-        <a href={`${SERVER}/library`} target="_blank" rel="noreferrer" className="text-primary underline underline-offset-4">
-          Open your library
-        </a>
-      </p>
-      <Button
-        busy={refreshing}
-        onClick={() => {
-          setRefreshing(true);
-          void onRefresh().finally(() => setRefreshing(false));
-        }}
-      >
-        Refresh subjects
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        {making !== "card" && (
+          <Button
+            onClick={() => {
+              setCarded(true);
+              setMaking("card");
+            }}
+          >
+            Make a flashcard
+          </Button>
+        )}
+        {making !== "passage" && <Button onClick={() => setMaking("passage")}>Save passage only</Button>}
+      </div>
+      {/* Hidden and not removed, so what was typed is kept. */}
+      <div hidden={making !== "card"}>
+        {carded && <CardForm account={account} selection={selection} onEnded={onEnded} onRefreshSubjects={onRefreshSubjects} />}
+      </div>
+      {making === "passage" && <PassageForm account={account} selection={selection} onEnded={onEnded} onRefreshSubjects={onRefreshSubjects} />}
     </div>
   );
 }

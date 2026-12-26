@@ -13,7 +13,7 @@ export async function readPdf(url: string): Promise<Blob> {
     response = await fetch(url, { credentials: "include" });
   } catch {
     throw new Error(
-      "The PDF cannot be read any more. Go back to it, click the MarginOwl button in the toolbar, and try again. " +
+      "The PDF cannot be read from here. Open it in its own tab, click the MarginOwl button in the toolbar, and try again. " +
         "If that does not help, download it and add it in your library.",
     );
   }

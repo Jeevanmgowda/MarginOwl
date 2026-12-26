@@ -17,7 +17,7 @@ export default defineConfig({
   }),
   manifest: {
     name: "MarginOwl",
-    description: "Explain text you select on any page, save it as a flashcard, and send PDFs to your library.",
+    description: "Explain text you select on any page, find it in your documents, save it, and send PDFs to your library.",
     // Keeps the id the same on every computer. The API only accepts ids in MARGINOWL_EXTENSION_IDS.
     key: "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEApv2Rvsmkkerx93qr1EZuAWh+IPPVuPYEVwguZ2+KFTQwEIRubc5MXlM1VZVCcpDKmC4ANU/nKn/0/bST2NVT/JnQ3DETyGXxZBD1J+6vm+aC/xbceESovtxhVH45Ddqd4WwMyYf7VikF9nV5yPcbp4QLcgciZDetItfT7l9Uekxfy8W2k75/77Gc8krbgNbB9OKL7A4+3cWDtGIhyGUK+IS+S/h3AzeuCXbhl4XLoB7OF/Y35B6tio85lvFUtKLJfLaNe/AxSwcRy9ZE+pc0qm61bXwKhDGJDZ6cRA5yXOYAN204yT8j7mG+u5AX1K1tQwaePB4bi/krO5+zySVsMwIDAQAB",
     minimum_chrome_version: "116",

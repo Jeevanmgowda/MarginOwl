@@ -8,6 +8,18 @@ export default defineBackground(() => {
     browser.contextMenus.removeAll(() => {
       browser.contextMenus.create({ id: "explain", title: "Explain with MarginOwl", contexts: ["selection"] });
       browser.contextMenus.create({ id: "card", title: "Make a flashcard in MarginOwl", contexts: ["selection"] });
+      // Only links that name a PDF, or the item would show up on every link. Others can be opened and sent from there.
+      const targetUrlPatterns = [
+        "*://*/*.pdf*",
+        "*://*/*.pdF*",
+        "*://*/*.pDf*",
+        "*://*/*.pDF*",
+        "*://*/*.Pdf*",
+        "*://*/*.PdF*",
+        "*://*/*.PDf*",
+        "*://*/*.PDF*",
+      ];
+      browser.contextMenus.create({ id: "pdf", title: "Send PDF to MarginOwl", contexts: ["link"], targetUrlPatterns });
     });
   });
 
@@ -23,6 +35,7 @@ export default defineBackground(() => {
     next(tab.windowId);
     // The panel has to open before anything is awaited, or the browser no longer counts it as the student's click.
     void browser.sidePanel.open({ windowId: tab.windowId });
+    if (info.menuItemId === "pdf") return void savePdf(tab.windowId, info.linkUrl!);
     const url = info.pageUrl ?? tab.url;
     void saveSelection(tab.windowId, info.selectionText ?? "", { title: tab.title, url }, info.menuItemId === "card" ? "card" : "explain");
   });
