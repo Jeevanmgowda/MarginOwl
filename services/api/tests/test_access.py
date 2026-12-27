@@ -56,6 +56,11 @@ def test_another_student_gets_404_everywhere(client, other_client, book, textboo
     assert found.json()["documents"] == 1
     assert all(p["resource_id"] != rid for p in found.json()["passages"])
     connect(client)
+    note_body = {"subject_id": sid, "title": "Private", "body": "My notes"}
+    note = client.post("notes", json=note_body).json()["id"]
+    assert other_client.get("notes").json() == []
+    assert other_client.get("study/search", params={"q": "My notes"}).json() == []
+    assert other_client.get("study/forecast").json()["due"] == 0
     passage = client.post("passages", json={"subject_id": sid, "text": "Kept"}).json()["id"]
     connection = client.get("me/extensions").json()[0]["id"]
     text = {"front": "x", "back": "y"}
@@ -95,6 +100,7 @@ def test_another_student_gets_404_everywhere(client, other_client, book, textboo
         ("POST", f"quizzes/{quiz}/draft", None),
         ("PUT", f"quizzes/{quiz}/draft", {"operation_id": str(uuid.uuid4()), "answers": []}),
         ("GET", f"learning/concepts/{concept}", None),
+        ("PUT", f"learning/concepts/{concept}/definition", {"definition": "Private"}),
         ("PUT", f"learning/concepts/{concept}", {"name": "Mine now"}),
         ("PUT", f"learning/concepts/{concept}/needs", {"needs": []}),
         ("PUT", f"learning/concepts/{my_concept}/needs", {"needs": [concept]}),
@@ -109,6 +115,29 @@ def test_another_student_gets_404_everywhere(client, other_client, book, textboo
         ("PUT", "plan/topics", {"resource_id": rid, "chapter": "Chapter 7 Deadlocks"}),
         ("DELETE", f"me/extensions/{connection}", None),
         ("DELETE", f"passages/{passage}", None),
+        ("POST", "notes", note_body),
+        ("GET", f"notes/{note}", None),
+        ("PUT", f"notes/{note}", note_body),
+        ("PUT", f"notes/{note}", {**note_body, "subject_id": theirs}),
+        ("DELETE", f"notes/{note}", None),
+        (
+            "POST",
+            "study/guide",
+            {"mode": "teach", "resources": [rid], "topic": "Locks", "language": "en", "explanation": "Test"},
+        ),
+        (
+            "POST",
+            "study/emergency",
+            {
+                "subject_id": sid,
+                "deadline": "2028-01-01T00:00:00Z",
+                "sleep": "22:00",
+                "wake": "07:00",
+                "pause": 5,
+                "block": 20,
+                "minutes": 40,
+            },
+        ),
         ("POST", "passages", {"subject_id": sid, "text": "Mine"}),
         ("DELETE", f"quizzes/{quiz}", None),
         ("GET", f"cards/{cid}/reviews", None),

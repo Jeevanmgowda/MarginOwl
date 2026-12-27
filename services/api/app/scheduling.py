@@ -38,3 +38,12 @@ def review(
 def preview(state: dict[str, Any], now: datetime, target: float = RECALL_TARGET) -> dict[int, int]:
     """Seconds until the next review for each possible rating."""
     return {r: round((review(state, r, now, target)[1] - now).total_seconds()) for r in (1, 2, 3, 4)}
+
+
+def below_target(state: dict[str, Any], now: datetime, target: float) -> bool:
+    card = FsrsCard.from_dict(cast(Any, state))
+    return (
+        card.last_review is not None
+        and card.stability is not None
+        and _scheduler(target).get_card_retrievability(card, now) < target
+    )

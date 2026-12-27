@@ -392,19 +392,32 @@ class ReviewOut(BaseModel):
 QuizKind = Literal["multiple_choice", "written"]
 
 
+class Exam(BaseModel):
+    date: date
+    syllabus: Annotated[str, _limit(300)]
+    difficulty: Literal["foundation", "standard", "advanced"]
+    marks: Annotated[int, Field(ge=1, le=1000)]
+    penalty: Annotated[float, Field(ge=0, le=100)]
+    paper_id: uuid.UUID | None = None
+
+
 class QuizIn(PartIn):
+    exam: Exam | None = None
     count: Annotated[int, Field(ge=1, le=15)] = 10
     kind: QuizKind = "multiple_choice"
     time_limit: Annotated[int, Field(ge=1, le=180)] | None = None  # in minutes
 
     @model_validator(mode="after")
     def check_count(self) -> Self:
+        if self.exam and (not self.time_limit or (self.kind == "written" and self.exam.penalty)):
+            raise ValueError("Exams need a time limit. Negative marking is for multiple choice only.")
         if self.kind == "written" and self.count > 5:
             raise ValueError("A quiz with written answers has at most 5 questions.")
         return self
 
 
 class QuizOut(Out):
+    exam: Exam | None = None
     id: uuid.UUID
     subject_id: uuid.UUID
     title: str
@@ -443,11 +456,13 @@ class AnswerIn(BaseModel):
 
 
 class DraftIn(BaseModel):
+    flags: Annotated[list[uuid.UUID], Field(max_length=100)] | None = None
     operation_id: uuid.UUID
     answers: Annotated[list[AnswerIn], Field(max_length=100)]
 
 
 class DraftOut(BaseModel):
+    flags: list[uuid.UUID]
     operation_id: uuid.UUID
     answers: list[AnswerIn]
     seconds_left: int | None  # empty without a time limit
@@ -483,6 +498,8 @@ class ResultOut(QuestionOut):
 
 
 class AttemptOut(BaseModel):
+    exam: Exam | None = None
+    score: float | None = None
     id: uuid.UUID
     quiz_id: uuid.UUID
     subject_id: uuid.UUID
@@ -516,7 +533,13 @@ class ConceptOut(BaseModel):
     source_resource_id: uuid.UUID | None  # the document of the latest quiz on it, when it still exists
 
 
+class MapEdge(BaseModel):
+    prerequisite: uuid.UUID
+    concept: uuid.UUID
+
+
 class MasteryOut(BaseModel):
+    edges: list[MapEdge]
     model: str
     needed: int  # answers needed before there is an estimate
     concepts: list[ConceptOut]
@@ -534,7 +557,21 @@ class EvidenceOut(BaseModel):
     correct: bool
 
 
+class DefinitionIn(BaseModel):
+    definition: Annotated[str, StringConstraints(strip_whitespace=True, max_length=4000)]
+
+
+class ConceptSource(BaseModel):
+    resource_id: uuid.UUID
+    title: str
+    chapter: str
+    page: int
+    quote: str
+
+
 class ConceptDetailOut(BaseModel):
+    definition: str
+    sources: list[ConceptSource]
     model: str
     needed: int
     concept: ConceptOut

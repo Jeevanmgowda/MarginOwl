@@ -310,6 +310,7 @@ class Concept(Base):
     subject_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("subjects.id", ondelete="CASCADE"))
     name: Mapped[str]
     key: Mapped[str]  # the name without differences in case and spacing
+    definition: Mapped[str] = mapped_column(server_default="")
     # Set on an old name, or on a concept that was joined with another. Questions only point to the other one.
     merged_into_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("concepts.id", ondelete="CASCADE"), index=True)
     created_at: Mapped[datetime] = created()
@@ -326,7 +327,16 @@ class ConceptNeed(Base):
     user_id: Mapped[uuid.UUID] = owner()
 
 
+class Note(Base):
+    __tablename__ = "notes"
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = owner()
+    subject_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("subjects.id", ondelete="CASCADE"), index=True)
+    versions: Mapped[list[Any]] = mapped_column(JSONB)
+
+
 class Quiz(Base):
+    exam: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     __tablename__ = "quizzes"
     __table_args__ = (CheckConstraint("kind in ('multiple_choice','written')", name="kind"),)
     id: Mapped[uuid.UUID] = pk()
@@ -403,6 +413,7 @@ class QuizAttempt(Base):
 
 
 class QuizDraft(Base):
+    flags: Mapped[list[str]] = mapped_column(JSONB, server_default="[]")
     """An attempt that is not finished. It is deleted when the attempt is submitted."""
 
     __tablename__ = "quiz_drafts"

@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app import schemas as s
 from app.auth import Db, User
-from app.models import Concept, ConceptNeed, Quiz, QuizAnswer, QuizAttempt, QuizQuestion
+from app.models import Concept, ConceptNeed, Quiz, QuizAnswer, QuizAttempt, QuizQuestion, Resource, ResourceChunk
 from app.owned import owned
 
 router = APIRouter(prefix="/learning", tags=["learning"])
@@ -165,7 +165,14 @@ def get_mastery(user: User, db: Db) -> s.MasteryOut:
     """Lowest estimate first, then the concepts that do not have one yet."""
     concepts = [_summary(concept, evidence) for concept, evidence in _evidence(db, user.id)]
     concepts.sort(key=lambda c: (c.estimate is None, c.estimate or 0, -c.answered, c.name.casefold()))
-    return s.MasteryOut(model=MODEL, needed=NEEDED, concepts=concepts)
+    visible = {c.id for c in concepts}
+    links = select(ConceptNeed).where(ConceptNeed.user_id == user.id)
+    edges = [
+        s.MapEdge(prerequisite=row.needs_id, concept=row.concept_id)
+        for row in db.scalars(links)
+        if row.needs_id in visible and row.concept_id in visible
+    ]
+    return s.MasteryOut(model=MODEL, needed=NEEDED, concepts=concepts, edges=edges)
 
 
 @router.get("/concepts/{concept_id}")
@@ -180,9 +187,45 @@ def concept_detail(db: Session, user_id: uuid.UUID, concept_id: uuid.UUID) -> s.
         raise HTTPException(404, "Concept not found")
     concept, evidence = found[0]
     links = select(ConceptNeed.concept_id, ConceptNeed.needs_id)
-    links = links.where((ConceptNeed.concept_id == concept_id) | (ConceptNeed.needs_id == concept_id))
+    links = links.where(ConceptNeed.user_id == user_id).where(
+        (ConceptNeed.concept_id == concept_id) | (ConceptNeed.needs_id == concept_id)
+    )
     rows = db.execute(links).all()
+    # Only submitted questions may reveal passages. A retake should never duplicate a quote.
+    q = QuizQuestion
+    chapter = (
+        select(ResourceChunk.chapter)
+        .where(
+            ResourceChunk.resource_id == Resource.id,
+            ResourceChunk.user_id == user_id,
+            ResourceChunk.page_number == q.source_page,
+        )
+        .order_by(ResourceChunk.position)
+        .limit(1)
+        .scalar_subquery()
+    )
+    sources = (
+        select(Resource.id, Resource.title, q.source_page, q.source_quote, chapter)
+        .select_from(q)
+        .join(Quiz, Quiz.id == q.quiz_id)
+        .join(Resource, Resource.id == Quiz.source_resource_id)
+        .where(
+            q.concept_id == concept_id,
+            q.user_id == user_id,
+            Quiz.user_id == user_id,
+            Resource.user_id == user_id,
+            Quiz.kind == "multiple_choice",
+            select(QuizAnswer).where(QuizAnswer.question_id == q.id, QuizAnswer.user_id == user_id).exists(),
+        )
+        .distinct()
+        .order_by(Resource.title, q.source_page)
+    )
     return s.ConceptDetailOut(
+        definition=concept.definition,
+        sources=[
+            s.ConceptSource(resource_id=rid, title=title, page=page, quote=quote, chapter=section or "")
+            for rid, title, page, quote, section in db.execute(sources)
+        ],
         model=MODEL,
         needed=NEEDED,
         concept=_summary(concept, evidence),

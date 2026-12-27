@@ -10,6 +10,7 @@ from app.models import (
     Deck,
     Highlight,
     Misconception,
+    Note,
     Quiz,
     QuizAttempt,
     Resource,
@@ -32,6 +33,7 @@ def owned[
         QuizAttempt,
         Concept,
         Misconception,
+        Note,
         SavedPassage,
     )
 ](db: Session, model: type[T], item_id: uuid.UUID, user_id: uuid.UUID, *, lock: bool = False) -> T:

@@ -46,6 +46,14 @@ def _edges(db: Session, user_id: uuid.UUID) -> Edges:
     return {(a, b) for a, b in rows}
 
 
+@router.put("/{concept_id}/definition")
+def define_concept(concept_id: uuid.UUID, body: s.DefinitionIn, user: User, db: Db) -> s.ConceptDetailOut:
+    concept = _known(db, concept_id, user.id)
+    concept.definition = body.definition
+    db.commit()
+    return concept_detail(db, user.id, concept_id)
+
+
 @router.put("/{concept_id}")
 def rename_concept(concept_id: uuid.UUID, body: s.ConceptIn, user: User, db: Db) -> s.ConceptDetailOut:
     concept = _known(db, concept_id, user.id)
@@ -76,6 +84,12 @@ def join_concepts(concept_id: uuid.UUID, body: s.JoinIn, user: User, db: Db) -> 
     concept, into = _known(db, concept_id, user.id), _known(db, body.into, user.id)
     if concept.id == into.id or concept.subject_id != into.subject_id:
         raise HTTPException(422, "Choose another concept of the same subject.")
+    if concept.definition and concept.definition != into.definition:
+        combined = "\n\n".join(filter(None, [into.definition, concept.definition]))
+        if len(combined) > 4000:
+            raise HTTPException(409, "Shorten the definitions to 4,000 characters combined before joining.")
+        into.definition = combined
+    concept.definition = ""
     seen = find(db, user.id)  # before the questions move
     moved = update(QuizQuestion).where(QuizQuestion.concept_id == concept.id)
     db.execute(moved.values(concept_id=into.id, concept=into.name))

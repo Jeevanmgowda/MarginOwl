@@ -100,3 +100,26 @@ def test_a_concept_stays_hidden_until_it_was_answered(client, book):
     assert client.get(f"learning/concepts/{concept}").json()["concept"]["skipped"] == 1
     client.delete(f"quizzes/{quiz}")
     assert client.get(f"learning/concepts/{concept}").status_code == 404
+
+
+def test_map_edges_sources_and_definition(client, book, other_client):
+    quiz = add_quiz(client, book, concepts=["Locks", "Deadlocks"])
+    assert client.get("learning/mastery").json()["edges"] == []
+    submit(client, quiz, {0: 1, 1: 0})
+    submit(client, quiz, {0: 0, 1: 1})
+    found = mastery(client)
+    a, b = found["Locks"]["id"], found["Deadlocks"]["id"]
+    path = f"learning/concepts/{b}"
+    client.put(f"{path}/needs", json={"needs": [a]}).raise_for_status()
+    assert client.get("learning/mastery").json()["edges"] == [{"prerequisite": a, "concept": b}]
+    assert other_client.get("learning/mastery").json()["edges"] == []
+    client.put(f"{path}/definition", json={"definition": "  Circular wait  "}).raise_for_status()
+    detail = client.get(path).json()
+    assert detail["definition"] == "Circular wait"
+    assert len(detail["sources"]) == 1
+    assert detail["sources"][0]["resource_id"] == book["id"]
+    assert detail["sources"][0]["page"] == 85
+    assert client.put(f"{path}/definition", json={"definition": "x" * 4001}).status_code == 422
+    joined = client.post(f"{path}/join", json={"into": a}).json()
+    assert joined["definition"] == "Circular wait"
+    assert client.get("learning/mastery").json()["edges"] == []

@@ -25,6 +25,9 @@ URL = "https://project.supabase.co"
 def fill(client, book):
     """Put at least one row in every table."""
     rid = book["id"]
+    client.post(
+        "notes", json={"subject_id": book["subject_id"], "title": "Test", "body": "My notes"}
+    ).raise_for_status()
     client.post("tutor/explain", json={"resource_id": rid, "question": "Explain deadlocks"})
     client.put(f"resources/{rid}/bookmarks/3")
     client.post(f"resources/{rid}/highlights", json={"page_number": 85, "start": 3, "quote": "a set of processes"})

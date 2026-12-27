@@ -14,6 +14,7 @@ from app import (
     quizzes,
     reasoning,
     routes,
+    study,
     suggestions,
     tutor,
 )
@@ -31,6 +32,7 @@ app = FastAPI(
     docs_url="/api/v1/docs",
     generate_unique_id_function=lambda route: route.name,
 )
+app.include_router(study.router, prefix="/api/v1")
 app.include_router(routes.router, prefix="/api/v1")
 app.include_router(tutor.router, prefix="/api/v1")
 app.include_router(card_import.router, prefix="/api/v1")
