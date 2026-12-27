@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Trash2 } from "lucide-react";
+import { useOnline } from "./offline";
 import { useState } from "react";
 import { api, unwrap, type Resource } from "@/lib/api";
 import { plural } from "@/lib/format";
@@ -63,6 +64,7 @@ export function FindPanel({
   onClose: () => void;
   onOpen: (page: number, place?: Place) => void;
 }) {
+  const online = useOnline();
   const [words, setWords] = useState("");
   const marks = useQuery(marksQuery(resource.id));
   const remove = useMutation({
@@ -72,7 +74,7 @@ export function FindPanel({
   const { bookmarks = [], highlights = [] } = marks.data ?? {};
   return (
     <Dialog open={open} onClose={onClose} title="Find and marks">
-      <form
+      {online && <form
         role="search"
         className="flex gap-2"
         onSubmit={(e) => {
@@ -95,12 +97,12 @@ export function FindPanel({
         <Button type="submit" variant="primary">
           Find
         </Button>
-      </form>
+      </form>}
       <div className="mt-4 space-y-6">
-        {words && <Results resource={resource} words={words} onOpen={onOpen} />}
+        {online && words && <Results resource={resource} words={words} onOpen={onOpen} />}
         {marks.error && <ErrorNotice onRetry={() => void marks.refetch()}>{marks.error.message}</ErrorNotice>}
         {remove.error && <ErrorNotice>{remove.error.message}</ErrorNotice>}
-        {marks.data && !bookmarks.length && !highlights.length && !words && (
+        {marks.data && !bookmarks.length && !highlights.length && (!online || !words) && (
           <p className="text-sm text-muted">
             Bookmark a page from the toolbar, or select text and choose Highlight. Both will be listed here.
           </p>
@@ -133,7 +135,7 @@ export function FindPanel({
                   </button>
                   <IconButton
                     label={`Delete highlight on page ${h.page_number}: ${h.quote.slice(0, 40)}`}
-                    disabled={remove.isPending}
+                    disabled={!online || remove.isPending}
                     onClick={() => remove.mutate(h.id)}
                   >
                     <Trash2 aria-hidden className="size-4" />

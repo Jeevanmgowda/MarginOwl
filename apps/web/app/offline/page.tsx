@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { DocumentReader } from "@/components/reader";
 import { Shell } from "@/components/shell";
 import { ErrorNotice, Skeleton } from "@/components/ui";
+import { savedPlan } from "@/lib/offline";
 import { savedDocumentsQuery } from "@/lib/queries";
 
 function SavedDocuments() {
@@ -37,12 +38,53 @@ function SavedDocuments() {
   );
 }
 
+function SavedPlan() {
+  const { data, isPending, error } = useQuery({ queryKey: ["local", "plan"], queryFn: async () => (await savedPlan()) ?? null });
+  const documents = useQuery(savedDocumentsQuery);
+  if (error) return <ErrorNotice>{error.message}</ErrorNotice>;
+  if (isPending) return <Skeleton label="Loading saved study plan" />;
+  const labels = { review: "Review flashcards", read: "Read", study: "Study", check: "Check a mix-up", test: "Take a quiz" };
+  return (
+    <>
+      <h1 className="font-serif text-3xl font-semibold">Saved study plan</h1>
+      {!data?.plan?.days.length ? (
+        <p className="mt-2">Open your study plan online to save a copy here.</p>
+      ) : (
+        <>
+          <p className="mt-2 text-muted">Saved {new Date(data.savedAt!).toLocaleString()}. Open the plan online for changes and quizzes.</p>
+          {data.plan.days.map(({ day, tasks }) => (
+            <section key={day} className="mt-6 border-l-2 border-rule pl-4">
+              <h2 className="font-semibold">{new Date(day + "T12:00:00").toLocaleDateString(undefined, { dateStyle: "full" })}</h2>
+              {!tasks.length && <p className="text-muted">Nothing planned</p>}
+              <ul>{tasks.map(({ kind, minutes, topic }, i) => {
+                const title = [labels[kind], topic?.subject, topic?.chapter || topic?.resource_title].filter(Boolean).join(" · ");
+                const saved = topic && documents.data?.some((doc) => doc.id === topic.resource_id);
+                const href = kind === "review" ? "/review" : saved && topic ? `/offline?doc=${topic.resource_id}&page=${topic.first_page}` : null;
+                return (
+                  <li className="break-words py-2" key={i}>
+                    {href ? <a className="text-primary underline" href={href}>{title}</a> : title} · {minutes} min
+                  </li>
+                );
+              })}</ul>
+            </section>
+          ))}
+        </>
+      )}
+    </>
+  );
+}
+
 function OfflinePage() {
-  const id = useSearchParams().get("doc");
+  const params = useSearchParams();
+  const id = params.get("doc");
+  const plan = params.has("plan");
   if (id) return <DocumentReader id={id} />;
   return (
     <Shell>
-      <SavedDocuments />
+      <a className="mb-4 inline-flex min-h-11 items-center text-primary underline" href={plan ? "/offline" : "/offline?plan=1"}>
+        {plan ? "Saved documents" : "Saved study plan"}
+      </a>
+      {plan ? <SavedPlan /> : <SavedDocuments />}
     </Shell>
   );
 }

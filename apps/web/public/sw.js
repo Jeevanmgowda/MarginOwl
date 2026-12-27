@@ -36,6 +36,7 @@ async function save() {
 /** The saved page that stands in for this address. */
 async function standIn(url) {
   const reader = await caches.match(READER);
+  if (reader && url.pathname === "/plan") return Response.redirect("/offline?plan=1");
   if (reader && url.pathname === READER) return reader;
   const document = url.pathname.match(/^\/read\/([\w-]+)$/)?.[1];
   if (reader && document) {

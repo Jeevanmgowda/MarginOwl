@@ -1,14 +1,22 @@
 import Dexie, { type EntityTable } from "dexie";
-import { api, ApiError, errorMessage, onSessionEnded, sessionFetch, unwrap, type Card, type DueCard, type Marks, type Resource } from "./api";
+import { api, ApiError, errorMessage, onSessionEnded, sessionFetch, unwrap, type Card, type DueCard, type Marks, type Plan, type Resource } from "./api";
 
 /** A review that the server has not confirmed. Without any text of the card, because it can outlive a sign-out. */
 type Pending = { operation_id: string; user_id: string; card_id: string; rating: number; duration_ms: number; reviewed_at: number; hint_used?: boolean };
 export type Review = Omit<Pending, "user_id" | "reviewed_at">;
 
 /** A document the student chose to keep here. `unsent` is a page they reached offline. */
-type Saved = { id: string; resource: Resource; marks: Marks; unsent?: number; positionRev?: number };
+type Saved = {
+  id: string;
+  resource: Resource;
+  marks: Marks;
+  unsent?: number;
+  positionRev?: number;
+  bookmarkRev?: number;
+  pending?: Record<number, boolean>;
+};
 
-type Meta = { key: "user" | "revision" | "cleanup"; id?: string; value?: number };
+type Meta = { key: "plan" | "user" | "revision" | "cleanup"; id?: string; value?: number; plan?: Plan; savedAt?: number };
 
 const db = new Dexie("marginowl") as Dexie & {
   cards: EntityTable<Card, "id">;
@@ -140,6 +148,7 @@ async function flush(retries = 1): Promise<number> {
     if ((await cleanup()) !== beforeCleanup) return true;
     if ((await db.owner.get("user"))?.id !== me.id) {
       await Promise.all([db.cards.clear(), db.documents.clear(), db.files.clear()]);
+      await db.owner.delete("plan");
       await db.owner.put({ key: "user", id: me.id });
       await bumpRevision();
     }
@@ -218,6 +227,109 @@ export async function downloadFile(id: string, signal?: AbortSignal): Promise<Bl
   return response.blob();
 }
 
+export async function savedPlan() {
+  return db.transaction("r", db.owner, async () => {
+    const row = await db.owner.get("plan");
+    return row?.id && row.id === await owner() ? row : undefined;
+  });
+}
+
+export async function loadPlan() {
+  const epoch = await cleanup().catch(() => undefined);
+  const startUser = await owner().catch(() => undefined);
+  const savedAt = Date.now();
+  const plan = await unwrap(api.GET("/api/v1/plan", { params: { query: { tz: Intl.DateTimeFormat().resolvedOptions().timeZone } } }));
+  if (epoch !== undefined) {
+    await db.transaction("rw", db.owner, async () => {
+      if (epoch !== await cleanup()) return;
+      const currentUser = await owner();
+      if (!currentUser || (startUser && startUser !== currentUser)) return;
+      if (((await db.owner.get("plan"))?.savedAt ?? 0) > savedAt) return;
+      await db.owner.put({ key: "plan", id: currentUser, plan, savedAt });
+    }).catch(() => undefined); // A full device must not prevent viewing the online plan.
+  }
+  return plan;
+}
+
+function localMarks(marks: Marks, pending: Saved["pending"]) {
+  const pages = new Set(marks.bookmarks);
+  for (const [page, on] of Object.entries(pending ?? {})) {
+    if (on) pages.add(Number(page));
+    else pages.delete(Number(page));
+  }
+  return { ...marks, bookmarks: [...pages].sort((a, b) => a - b) };
+}
+
+function sendBookmark(resource_id: string, page: number, on: boolean) {
+  const params = { path: { resource_id, page } };
+  return soon(unwrap(on
+    ? api.PUT("/api/v1/resources/{resource_id}/bookmarks/{page}", { params })
+    : api.DELETE("/api/v1/resources/{resource_id}/bookmarks/{page}", { params })));
+}
+
+const bookmarkFlushes = new Map<string, Promise<void>>();
+
+async function drainBookmarks(id: string) {
+  const [user, startCleanup] = await db.transaction("r", db.owner, async () => [await owner(), await cleanup()]);
+  if (!user) return;
+  const stillSame = async () => (await owner()) === user && (await cleanup()) === startCleanup;
+  while (true) {
+    if (!(await stillSame())) return;
+    const entry = Object.entries((await db.documents.get(id))?.pending ?? {})[0];
+    if (!entry) return;
+    const page = Number(entry[0]);
+    const on = entry[1];
+    if (!(await stillSame())) return;
+    try {
+      await sendBookmark(id, page, on);
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 404)) throw error;
+      return; // syncDocuments removes deleted documents
+    }
+    const ok = await db.transaction("rw", db.documents, db.owner, async () => {
+      if (!(await stillSame())) return false;
+      const current = (await db.documents.get(id))?.pending;
+      if (current?.[page] !== on) return true;
+      delete current[page];
+      await db.documents.update(id, { pending: current });
+      return true;
+    });
+    if (!ok) return;
+  }
+}
+
+function flushBookmarks(id: string): Promise<void> {
+  const existing = bookmarkFlushes.get(id);
+  const next = (existing ? existing.catch(() => undefined) : Promise.resolve())
+    .then(() => drainBookmarks(id))
+    .finally(() => {
+      if (bookmarkFlushes.get(id) === next) bookmarkFlushes.delete(id);
+    });
+  bookmarkFlushes.set(id, next);
+  return next;
+}
+
+export async function setBookmark(id: string, page: number, on: boolean) {
+  const kept = await db.transaction("rw", db.owner, db.documents, async () => {
+    if (!(await owner())) return false;
+    const doc = await db.documents.get(id);
+    if (!doc) return false;
+    const pending = { ...doc.pending, [page]: on };
+    await db.documents.update(id, {
+      pending,
+      marks: localMarks(doc.marks, pending),
+      bookmarkRev: (doc.bookmarkRev ?? 0) + 1,
+    });
+    return true;
+  }).catch(() => false);
+  if (!kept) {
+    if (!navigator.onLine) throw new Error("Download this document while online to bookmark it offline.");
+    await sendBookmark(id, page, on);
+  } else if (navigator.onLine) {
+    await flushBookmarks(id).catch((error) => { if (!canRetry(error)) throw error; });
+  }
+}
+
 const loadMarks = (resource_id: string) =>
   unwrap(api.GET("/api/v1/resources/{resource_id}/marks", { params: { path: { resource_id } } }));
 
@@ -268,6 +380,7 @@ export async function orSaved<K extends "resource" | "marks">(id: string, part: 
   if (!user || !saved) return load();
   const stillSame = async () => (await owner()) === user && (await cleanup()) === startCleanup;
   const startRev = saved.positionRev ?? 0;
+  const startBookmarkRev = saved.bookmarkRev ?? 0;
   try {
     const fresh = await soon(load());
     return await db.transaction("rw", db.documents, db.owner, async () => {
@@ -280,6 +393,15 @@ export async function orSaved<K extends "resource" | "marks">(id: string, part: 
         const next = { ...(fresh as Resource), last_page: page };
         await db.documents.update(id, { resource: next });
         return next as Saved[K];
+      }
+      if (part === "marks") {
+        const serverMarks = fresh as Marks;
+        const marks =
+          (current.bookmarkRev ?? 0) !== startBookmarkRev
+            ? { ...serverMarks, bookmarks: current.marks.bookmarks }
+            : localMarks(serverMarks, current.pending);
+        await db.documents.update(id, { marks });
+        return marks as Saved[K];
       }
       await db.documents.update(id, { [part]: fresh } as object);
       return fresh;
@@ -324,7 +446,8 @@ export async function syncDocuments() {
   if (!user || !(await db.documents.count())) return;
   const stillSame = async () => (await owner()) === user && (await cleanup()) === startCleanup;
   await keepViewer();
-  for (const { id, unsent: page } of await db.documents.toArray()) {
+  for (const { id, pending, unsent: page } of await db.documents.toArray()) {
+    if (pending) await flushBookmarks(id);
     if (!page) continue;
     if (!(await stillSame())) return;
     const params = { path: { resource_id: id } };
@@ -355,6 +478,7 @@ export async function syncDocuments() {
       });
       if (!ok) return;
     } else {
+      const startBookmarkRev = (await db.documents.get(id))?.bookmarkRev ?? 0;
       const marks = await soon(loadMarks(id));
       const ok = await db.transaction("rw", db.documents, db.owner, async () => {
         if (!(await stillSame())) return false;
@@ -364,7 +488,11 @@ export async function syncDocuments() {
         const next = changed
           ? { ...resource, last_page: current.unsent !== undefined ? current.unsent : current.resource.last_page }
           : resource;
-        await db.documents.update(id, { resource: next, marks });
+        const nextMarks =
+          (current.bookmarkRev ?? 0) !== startBookmarkRev
+            ? { ...marks, bookmarks: current.marks.bookmarks }
+            : localMarks(marks, current.pending);
+        await db.documents.update(id, { resource: next, marks: nextMarks });
         return true;
       });
       if (!ok) return;
@@ -377,7 +505,23 @@ type Due = { total: number; next_due_at: string | null; cards: DueCard[]; offlin
 const waitingCards = async (user = "") =>
   new Set((await db.outbox.where("user_id").equals(user).toArray()).map((r) => r.card_id));
 
-/** shortcut: a card is reviewed once until the next sync, run FSRS in the browser if students stay offline for days */
+/** Extra practice stays separate from due counts. The server replays each rating in time order. */
+export async function repeatCards(deckId: string | null): Promise<Due> {
+  return db.transaction("r", db.owner, db.cards, db.outbox, () => practiceBatch(deckId));
+}
+
+async function practiceBatch(deckId: string | null): Promise<Due> {
+  const user = await owner();
+  if (!user) throw new Error("Sign in again to review saved cards.");
+  const waiting = await db.outbox.where("user_id").equals(user).sortBy("reviewed_at");
+  const latest = new Map(waiting.map((r) => [r.card_id, r.reviewed_at]));
+  const cards = (await db.cards.toArray()).filter((c) => latest.has(c.id) && (!deckId || c.deck_id === deckId));
+  if (!cards.length) throw new Error("No pending reviews in this deck. Switch to all cards to practise another deck.");
+  cards.sort((a, b) => latest.get(a.id)! - latest.get(b.id)!);
+  return { total: Math.min(BATCH, cards.length), next_due_at: null, offline: true,
+    cards: cards.slice(0, BATCH).map((c) => ({ ...c, next_intervals: {} })) };
+}
+
 async function savedDue(deckId: string | null): Promise<Due> {
   const waiting = await waitingCards(await owner());
   const mine = (await db.cards.toArray()).filter((c) => !waiting.has(c.id) && (!deckId || c.deck_id === deckId));
@@ -445,6 +589,7 @@ export async function forgetCards() {
   if (!ok) return;
   await db.transaction("rw", [db.cards, db.documents, db.files, db.owner], async () => {
     await Promise.all([db.cards.clear(), db.documents.clear(), db.files.clear()]);
+    await db.owner.delete("plan");
     await db.owner.delete("user");
     await db.owner.put({ key: "cleanup", value: (await cleanup()) + 1 });
     await bumpRevision();

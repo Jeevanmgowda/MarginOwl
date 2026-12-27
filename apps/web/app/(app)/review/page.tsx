@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
@@ -11,7 +11,7 @@ import { Button, ErrorNotice, LinkButton, Skeleton } from "@/components/ui";
 import type { DueCard } from "@/lib/api";
 import { fillBlanks, hideBlanks, shuffle } from "@/lib/cards";
 import { interval, plural } from "@/lib/format";
-import { dueCards, rate } from "@/lib/offline";
+import { dueCards, localCounts, rate, repeatCards } from "@/lib/offline";
 import { deckDueQuery, dueQuery } from "@/lib/queries";
 import { RATINGS } from "@/lib/ratings";
 
@@ -29,6 +29,7 @@ function Review() {
   const deckId = useSearchParams().get("deck");
   const queryClient = useQueryClient();
   const online = useOnline();
+  const { data: local } = useQuery({ queryKey: ["local"], queryFn: localCounts });
   const [session, setSession] = useState<Session | null>(null);
   const [index, setIndex] = useState(0);
   const [reviewed, setReviewed] = useState(0);
@@ -42,7 +43,7 @@ function Review() {
   // The session is a snapshot. Refetching during a review would reshuffle the cards under the student.
   const load = useMutation({
     meta: { review: true },
-    mutationFn: () =>
+    mutationFn: (repeat: true | void) => repeat ? repeatCards(deckId) :
       dueCards(deckId, () =>
         deckId
           ? queryClient.fetchQuery({ ...deckDueQuery(deckId), staleTime: 0 })
@@ -116,12 +117,15 @@ function Review() {
         </h1>
         <p className="mt-2 text-muted">
           {session.offline
-            ? `That is everything saved for offline review.${online ? "" : " Connect to get your next cards."}`
+            ? `No more saved cards are due.${online ? "" : " Connect to get your next cards."}`
             : wait !== null
             ? `Your next flashcard ${deckId ? "in this deck " : ""}is due in ${interval(wait)}.`
             : "Make a flashcard from an answer or a passage, and it will appear here."}
         </p>
         <div className="mt-5 flex flex-wrap gap-2">
+          {session.offline && !online && !!local?.waiting && (
+            <Button busy={load.isPending} onClick={() => loadCards(true)}>Review saved cards again</Button>
+          )}
           {session.offline && online && (
             <Button variant="primary" busy={load.isPending} onClick={() => loadCards()}>
               Load next cards

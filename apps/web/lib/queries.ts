@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api, unwrap } from "./api";
-import { documentFile, orSaved, savedDocuments } from "./offline";
+import { documentFile, loadPlan, orSaved, savedDocuments } from "./offline";
 
 export const isPending = (status: string) => status === "queued" || status === "processing";
 
@@ -130,7 +130,7 @@ const inMyZone = () => ({ params: { query: { tz: Intl.DateTimeFormat().resolvedO
 
 export const planQuery = queryOptions({
   queryKey: ["plan"],
-  queryFn: () => unwrap(api.GET("/api/v1/plan", inMyZone())),
+  queryFn: loadPlan,
 });
 
 export const forecastQuery = queryOptions({

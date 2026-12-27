@@ -14,7 +14,7 @@ import { useOnline } from "@/components/offline";
 import { Button, ErrorNotice, IconButton, LinkButton, Owl, Skeleton } from "@/components/ui";
 import { api, unwrap, type Citation, type Resource } from "@/lib/api";
 import { selectedText, type Place } from "@/lib/highlight";
-import { keepPosition } from "@/lib/offline";
+import { keepPosition, setBookmark, syncDocuments } from "@/lib/offline";
 import { cardsQuery, fileQuery, marksQuery, resourceQuery } from "@/lib/queries";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { useTutor } from "@/lib/use-tutor";
@@ -67,15 +67,13 @@ function Reader({ resource }: { resource: Resource }) {
   const saved = marks.data?.highlights;
   const highlights = useMemo(() => saved?.filter((h) => h.page_number === page) ?? [], [saved, page]);
   const bookmarked = !!marks.data?.bookmarks.includes(page);
+  useEffect(() => {
+    if (!online || !navigator.onLine || !("indexedDB" in window)) return;
+    void syncDocuments().then(() => queryClient.invalidateQueries({ queryKey: marksQuery(resource.id).queryKey }))
+      .catch(() => setNotice("Saved documents could not sync. Reconnect to try again."));
+  }, [online, queryClient, resource.id]);
   const bookmark = useMutation({
-    mutationFn: ({ page, on }: { page: number; on: boolean }) => {
-      const params = { path: { resource_id: resource.id, page } };
-      return unwrap(
-        on
-          ? api.PUT("/api/v1/resources/{resource_id}/bookmarks/{page}", { params })
-          : api.DELETE("/api/v1/resources/{resource_id}/bookmarks/{page}", { params }),
-      );
-    },
+    mutationFn: ({ page, on }: { page: number; on: boolean }) => setBookmark(resource.id, page, on),
     onSuccess: (_, { page, on }) => {
       setNotice(on ? `Page ${page} bookmarked.` : `Bookmark removed from page ${page}.`);
       return queryClient.invalidateQueries({ queryKey: marksQuery(resource.id).queryKey }); // stay busy until it shows
@@ -234,17 +232,17 @@ function Reader({ resource }: { resource: Resource }) {
   return (
     <div className="flex h-dvh flex-col">
       <header className="flex flex-wrap items-center gap-x-1 border-b border-border bg-surface px-1 pt-[env(safe-area-inset-top)] sm:flex-nowrap">
-        <Link
+        <a
           href={online ? `/library/${resource.subject_id}` : "/offline"}
           aria-label={online ? "Back to subject" : "Back to saved documents"}
           className="inline-flex size-11 shrink-0 items-center justify-center rounded-md hover:bg-sunken"
         >
           <ArrowLeft aria-hidden className="size-5" />
-        </Link>
+        </a>
         <h1 className="min-w-0 flex-1 truncate text-sm font-medium">{resource.title}</h1>
         <IconButton
           label={bookmarked ? "Remove bookmark" : "Bookmark this page"}
-          disabled={!online || !marks.data || bookmark.isPending}
+          disabled={!marks.data || bookmark.isPending}
           onClick={() => bookmark.mutate({ page, on: !bookmarked })}
         >
           {bookmarked ? (
@@ -386,7 +384,7 @@ function Reader({ resource }: { resource: Resource }) {
           )}
           {!online && (
             <p className="absolute inset-x-0 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-20 mx-auto w-fit max-w-[calc(100%-2rem)] rounded-md bg-surface px-4 py-3 text-sm shadow-raised">
-              You are offline. Reading works, and Owl, search and new marks need a connection.
+              You are offline. Saved documents support bookmarks. Owl, search and new highlights need a connection.
             </p>
           )}
           {online && !open && !selected.text && (
