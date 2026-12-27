@@ -46,7 +46,9 @@ MarginOwl helps university students prepare for exams from their own material. T
 - AI gives the points for a written answer, so they never change an estimate.
 - When the time limit is over, the answers saved until then are marked, and later changes are not. The result says so.
 - Without AI, topics are for reading and the student marks them as done. That is never counted as knowing them.
-- Offline, each saved card can be reviewed once until the device is connected again, because only the server works out when a card comes back.
+- After finishing the due cards offline, a student can practise pending cards again. Each rating is a separate review. The server calculates the schedule when the device reconnects.
+- Download a PDF from its subject for offline reading. The reader saves the page and bookmark changes locally. Reconnecting sends the final choice for each changed page and preserves unrelated bookmarks.
+- Open the study plan online to save a dated, read-only copy. Offline, use Saved study plan to open downloaded readings or review cards. Quizzes and changes to the plan need a connection.
 - Finding a selection in your documents uses no AI answer. Up to five places are shown.
 - Explanations in the extension come from general knowledge and say so. They are not stored, and count towards the AI answers of the day.
 - A quiz result counts right, wrong and unanswered questions. A second attempt is labelled, because the student had already seen the answers.

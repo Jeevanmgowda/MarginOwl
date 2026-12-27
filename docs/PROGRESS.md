@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 26 December 2026
+Last updated: 27 December 2026
 
 ## State
 
@@ -10,9 +10,11 @@ Phase 1 now also has onboarding with a sample subject, highlights, bookmarks, se
 
 Phase 2 is built: decks, nine card types with hints, CSV import, review history, a forecast and a choice of target recall, AI card suggestions that wait for approval, multiple-choice and written quizzes with a time limit and saved answers, concept estimates that show every answer behind them, concepts that can be renamed, joined and put in order, mix-ups with follow-up questions and the student's own words, and a study plan with weekly times and the student's own pace. It is not proven with a real AI provider.
 
-Phase 3 has started: the app can be installed, and saved flashcards can be reviewed without a connection. A browser extension explains selected text, finds it in the student's documents, saves it as a flashcard or a passage, and sends PDFs to the library.
+Phase 3 now supports offline reading, page position and bookmarks in downloaded PDFs, a dated read-only plan, and repeated practice of saved flashcards. Each rating is sent separately after reconnection. The server calculates the next due date. A browser extension explains selected text, finds it in the student's documents, saves it as a flashcard or a passage, and sends PDFs to the library.
 
 ## Checks run on Windows 11, all passing
+
+The offline suite passed all 11 tests. The final combined Edge run covered 19 tests across offline use, document search and bookmarks, planning and the extension. It passed with no failures. This includes switching accounts after downloading a PDF, syncing bookmark additions and removals, and counting two ratings of one card exactly twice. The production build, lint, type checks and 13 unit tests passed.
 
 On 26 December the production build passed. All six Edge extension tests passed in 2.1 minutes with the updated consent screen, as did 25 API tests for the extension, saved passages and access controls. The full-suite counts below are from earlier runs. Existing connections can search for quotes after the upgrade. Students can revoke them in Settings.
 
@@ -68,7 +70,7 @@ In one browser run, a request for due flashcards never got a reply, and Today st
 1. Set `MARGINOWL_AI_PROVIDER` and a key, then try three real lecture PDFs with topics whose pages you know.
 2. Put those questions in a folder and measure search on them, as described in [evals/README.md](../services/api/evals/README.md). Then decide whether to turn on embeddings or tune `services/api/app/retrieval.py`.
 3. Consider moving the folder out of OneDrive. Syncing build output slows the machine and the tests.
-4. Continue Phase 3 in [ROADMAP.md](ROADMAP.md) with the offline features, or start Phase 4. The extension is in `apps/extension`, and its sign-in in `services/api/app/extension.py`. Offline storage is in `apps/web/lib/offline.ts` and the service worker in `apps/web/public/sw.js`.
+4. Try offline reading and review on a physical phone, then see [Phase 4](ROADMAP.md) for advanced study features. The extension is in `apps/extension`, and its sign-in in `services/api/app/extension.py`. Offline storage is in `apps/web/lib/offline.ts` and the service worker in `apps/web/public/sw.js`.
 
 Known fault: Edge ignores some mouse drags that start on PDF text, about 1 start point in 10 on the test page. Dragging again from a slightly different point works. The cause is how PDF.js stretches text to fit, not MarginOwl code.
 

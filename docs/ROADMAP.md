@@ -32,7 +32,7 @@ Left out on purpose: reading time is the same guess for everyone, because the re
 
 Built: a Chrome extension that explains selected text, finds it in your own documents, saves flashcards or passages, and sends PDFs from their tab or by right-clicking a link, an installable app, and offline flashcard reviews that are sent when the connection returns. Reviews go through `POST /reviews` with their age, so the `/sync/reviews` route of the specification is not needed.
 
-Offline features still to build: reading documents, bookmarks, the study plan, and reviewing a card more than once before the next connection.
+Offline reading, page position, bookmark changes, a dated copy of the study plan and repeat practice are implemented. The server calculates due dates after reconnection. Editing a plan, creating highlights and using AI still require a connection.
 
 ## Phase 4: Advanced academic features
 

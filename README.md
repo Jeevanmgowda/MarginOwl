@@ -15,7 +15,7 @@ corepack pnpm dev
 
 Open http://localhost:3000 and sign in with any email. The first start takes longer while Python packages install. Data is kept in `~/.marginowl`.
 
-To try reviewing flashcards offline, run the finished app instead of the development one, open it once and then disconnect:
+To study offline, run the production app with the commands below. While online, open your plan and use the download button beside each PDF you want to keep. Disconnect and open the app to review cards, practise them again, read saved documents, change bookmarks or view the saved plan. Reconnect before signing out to sync your changes.
 
 ```sh
 corepack pnpm build

@@ -10,7 +10,7 @@
 - **Uploads.** Checked for size, PDF signature, page count and total storage. Storage names are generated, not taken from the file name.
 - **Prompt injection.** Document text is sent as evidence with an instruction to ignore commands inside it. The model has no tools. Answers cannot render HTML, images or working outside links, so a hostile document cannot send data out through one.
 - **Browser.** A content security policy allows only this origin. PDF text is escaped before highlighting.
-- **On the device.** The text of all flashcards is saved in the browser for offline review. It is removed whenever the sign-in page opens, so after signing out, when a session ends and when the account is deleted. Reviews that could not be sent stay, with ids and ratings only, and are sent only for the same student. The service worker keeps the review page and its code, never a reply from the API.
+- **On the device.** IndexedDB holds cards, the latest plan, downloaded PDFs, marks and reading positions. Signing out or deleting the account on this device clears these copies; ending a session elsewhere clears them once this device observes the ended session (an unrefreshable `401` response), not while disconnected. Unsent ratings and timing metadata stay tied to the original student until sync or account deletion. Removing a download clears its unsent page and bookmark changes. The service worker caches the review and offline page shells, code, fonts and PDF viewer assets. It does not cache API responses. Use a private device for downloads.
 - **Secrets.** Read only from `MARGINOWL_` variables on the server.
 
 ## Before a public launch
