@@ -42,6 +42,8 @@ MarginOwl helps university students prepare for exams from their own material. T
 - Topics are ordered by knowledge gap (30%), exam (25%), time since the last answer (20%), importance set by the student (15%) and open mix-ups (10%).
 - A topic with weak concepts comes just before the topics that build on them. This changes the order only, and never holds a topic back.
 - The plan uses the student's own time for a card after 30 timed reviews, and for a question after 5 quizzes. Until then, and always for reading, the times are rough guesses.
+- Open Knowledge Map from Progress. Search by concept or subject and follow prerequisite arrows. The list shows the same relationships in words and is the default on narrow screens.
+- A concept workspace joins personal definitions, quiz evidence, practice, mix-ups, chapters and linked source passages. Cards are grouped by matching document and page, so they may cover another idea on the same page. Students can make a new card from a passage.
 - Reviews that used the hint do not count towards recall after a delay.
 - AI gives the points for a written answer, so they never change an estimate.
 - When the time limit is over, the answers saved until then are marked, and later changes are not. The result says so.
@@ -52,3 +54,15 @@ MarginOwl helps university students prepare for exams from their own material. T
 - Finding a selection in your documents uses no AI answer. Up to five places are shown.
 - Explanations in the extension come from general knowledge and say so. They are not stored, and count towards the AI answers of the day.
 - A quiz result counts right, wrong and unanswered questions. A second attempt is labelled, because the student had already seen the answers.
+
+## Study tools
+
+Open Study tools from Today. Reverse Classroom accepts an explanation, asks a follow-up and gives separate feedback on reasoning and application. Compare resources puts excerpts from two to four documents side by side. Feedback language choices are English, Kannada and Hindi.
+
+A practice exam uses either multiple choice or written responses. Each question has equal weight. A blank earns zero. A wrong choice deducts the configured absolute marks and can make the final score negative. Written credit is proportional to rubric points met and is labelled as AI feedback. The quiz clock keeps running on reload, including when a student leaves. After expiry and the existing submission grace period only saved responses count. Review the recovery steps in the result.
+
+Emergency revision is a preview for the next 14 days. It ranks topics using the planner, respects moved topics, skips exclusions, and schedules a maximum of one block per topic. Enter remaining minutes per day. Shorter weekday or date overrides cap them. No block crosses sleep, midnight or the deadline. The plan reports topics left out. It does not change the regular plan.
+
+The forecast uses each card's next due date and measured pace or the default 30 seconds. It excludes same-day exam workload from the count before that exam. Recall flags require at least three unaided reviews and FSRS recall below the profile target. Page overlap links these cards to tested concepts, so a page with several concepts can flag more than one. This is a revision aid, not a predicted exam score.
+
+Notes support Markdown and math, one PDF page citation per revision, links to other notes, backlinks, preview and revision history. Save before navigating away. Open notes online to refresh a read-only local copy when storage is available. Search matches note titles and text, document chunks, flashcards and conversation messages.

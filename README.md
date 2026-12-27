@@ -22,6 +22,12 @@ corepack pnpm build
 corepack pnpm start
 ```
 
+## Study tools
+
+Open **Study tools** from Today or the desktop sidebar. Create Markdown notes with linked pages and revision history, search your work, view your recall forecast, or schedule emergency revision. Open Smart notes online before reading the saved copies offline. Knowledge Map is also available from Progress.
+
+With a configured provider you can teach a concept in your own words, request a practice exam, compare source explanations, or ask for a prerequisite suggestion. Choose English, Kannada or Hindi for guided feedback. Confirm a suggested prerequisite before it affects your map or plan. Practice exams are also listed under Quizzes for resuming and reviewing.
+
 ## Browser extension
 
 It explains selected text, finds matching passages in your documents and sends PDFs to your library. It needs Chrome 116 or newer, or Edge.

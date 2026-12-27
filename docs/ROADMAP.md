@@ -36,7 +36,9 @@ Offline reading, page position, bookmark changes, a dated copy of the study plan
 
 ## Phase 4: Advanced academic features
 
-Knowledge map, teach-back mode, exam simulator, emergency plan, forgetting forecast, notes, comparing resources.
+Built the first Knowledge Map under Progress. It uses student-confirmed prerequisites and submitted quiz evidence. Students can add definitions and study the passages and cards behind a concept. AI prerequisite suggestions wait for confirmation before appearing on the map.
+
+Study tools now includes text teach-back, practice exams, emergency revision, forgetting forecasts, Markdown notes with backlinks and revisions, search and document comparison. Teach-back and comparison support English, Kannada and Hindi. Live provider quality still needs evaluation. Past papers can guide exam style. Historical paper analysis and voice input remain in Phase 5.
 
 ## Phase 5: Product maturity
 

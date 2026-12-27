@@ -65,3 +65,9 @@ Claude Opus 5.6 requires 30-day data retention at Anthropic. Under zero data ret
 5. **Ask.** After a wrong answer the student can say why they chose it. The model names the idea behind it, or calls it a slip. Nothing changes until the student confirms. Then it replaces the idea that was written with the question, and a slip removes it. Reading a reason uses one AI answer. Marking a slip uses none.
 
 Quizzes made before this feature have no ideas stored, so they cannot show mix-ups.
+
+## Study tools
+
+The guide retrieves up to two excerpts per selected document and assigns labels before calling the model. The server supplies links from those excerpts. A comparison needs evidence in at least two different documents before generating commentary. With no model it shows only the excerpts. Teach-back asks one clarifying question, then returns ungraded feedback on accuracy, completeness, clarity, application, gaps and revision. Each model call reserves one answer. Responses are transient and never affect mastery. Demo responses illustrate the workflow without evaluating the student.
+
+The prerequisite prompt uses existing concepts in the same subject. Only a returned candidate ID from that set can be confirmed. Confirmation uses the normal cycle and ownership checks. A practice exam uses one quiz reservation. The syllabus and difficulty guide the quiz writer, with up to four excerpts from a second same-subject PDF for style only. Question generation and grading still use the original source and rubric checks.
