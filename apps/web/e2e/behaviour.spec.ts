@@ -122,7 +122,13 @@ test("selects with a real mouse, also when the drag ends on blank paper or outsi
   await createSubject(page, "Operating Systems");
   await (await uploadPdf(page)).click();
   const lines = page.locator(".pdf-page .textLayer span", { hasText: /\S/ });
-  const box = async (text: string) => (await lines.filter({ hasText: text }).first().boundingBox())!;
+  const box = async (text: string) => {
+    const line = lines.filter({ hasText: text }).first();
+    await expect(line).toBeVisible();
+    let rect: { x: number; y: number; width: number; height: number } | null = null;
+    await expect.poll(async () => (rect = await line.boundingBox())).not.toBeNull();
+    return rect!;
+  };
   const first = await box("An inode");
   const last = await box("This is note");
   const y = last.y + last.height / 2;

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { createSubject, signIn } from "./helpers";
+import { createSubject, signIn, uploadPdf } from "./helpers";
 
 test.use({ serviceWorkers: "allow" });
 
@@ -14,7 +14,7 @@ async function addCards(page: Page, fronts: string[]) {
 }
 
 /** What is stored on this device, read without the app's own code. */
-const stored = (page: Page, table: "cards" | "outbox") =>
+const stored = (page: Page, table: "cards" | "outbox" | "documents" | "files") =>
   page.evaluate(
     (name) =>
       new Promise<number>((resolve, reject) => {
@@ -53,7 +53,7 @@ test("cards are reviewed without a connection and counted once after it returns"
 
   await context.setOffline(true);
   page = await context.newPage();
-  await page.goto("/"); // only the review page works offline
+  await page.goto("/"); // the review page is the offline landing page
   await expect(page).toHaveURL(/\/review$/);
   await expect(page.getByText("You are offline. 3 flashcards saved")).toBeVisible();
   await page.getByRole("button", { name: "Show answer" }).click();
@@ -86,7 +86,7 @@ test("cards are reviewed without a connection and counted once after it returns"
   });
   expect(kept).toContain("/review");
   expect(kept).toEqual(expect.arrayContaining(used)); // the browser's own cache must not hide a missing file
-  expect(kept.filter((u) => u !== "/review" && !u.startsWith("/_next/static/"))).toEqual([]);
+  expect(kept.filter((u) => u !== "/review" && u !== "/offline" && !u.startsWith("/_next/static/"))).toEqual([]);
 });
 
 test("a session goes on when the connection drops, and a second device does not count twice", async ({ page, context, playwright }) => {
@@ -244,4 +244,75 @@ test("the app can be installed", async ({ page }) => {
   const manifest = await (await page.request.get(link!)).json();
   expect(manifest).toMatchObject({ name: "MarginOwl", start_url: "/", display: "standalone" });
   for (const { src } of manifest.icons) expect((await page.request.get(src)).headers()["content-type"]).toBe("image/png");
+});
+
+test("repeat practice offline sends two different reviews exactly once", async ({ page, context }) => {
+  await signIn(page, "repeat");
+  await createSubject(page, "History");
+  await addCards(page, ["One"]);
+  await readyOffline(page, 1);
+  await context.setOffline(true);
+  await page.goto("/review");
+  await review(page);
+  await page.getByRole("button", { name: "Review saved cards again" }).click();
+  await review(page);
+  await expect.poll(() => stored(page, "outbox")).toBe(2);
+  await context.setOffline(false);
+  await expect.poll(() => reviews(page)).toBe(2);
+  await expect.poll(() => stored(page, "outbox")).toBe(0);
+  await page.reload();
+  await expect(page.getByText(/^Your next flashcard/)).toBeVisible();
+  expect(await reviews(page)).toBe(2);
+});
+
+test("a saved plan and PDF open offline and bookmark changes survive a restart", async ({ page, context }) => {
+  test.setTimeout(180_000);
+  await signIn(page, "reader");
+  await createSubject(page, "Operating Systems");
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  await uploadPdf(page);
+  await page.reload();
+  await page.getByRole("button", { name: /Save .* for reading offline/ }).click();
+  await expect(page.getByRole("button", { name: /Remove .* from this device/ })).toBeVisible({ timeout: 60000 });
+  const [book] = await (await page.request.get("/api/v1/resources")).json();
+  await page.goto("/plan");
+  await page.getByLabel("Minutes a day").fill("20");
+  await page.getByRole("button", { name: "Make my plan" }).click();
+  await expect(page.getByRole("heading", { name: /^Today: About/ })).toBeVisible();
+  await context.setOffline(true);
+  await page.goto("/plan");
+  await expect(page.getByRole("heading", { name: "Saved study plan" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Operating Systems/ }).first()).toBeVisible();
+  await page.goto("/read/" + book.id);
+  await expect(page.locator("canvas").first()).toBeVisible();
+  await page.getByRole("button", { name: "Next page" }).click();
+  await page.getByRole("button", { name: "Bookmark this page" }).click();
+  await expect(page.getByRole("button", { name: "Remove bookmark" })).toBeEnabled();
+  await page.close();
+  page = await context.newPage();
+  await page.goto("/offline");
+  await page.getByRole("link", { name: /operating-systems.pdf/ }).click();
+  await page.getByRole("button", { name: "Find and marks" }).click();
+  await page.getByRole("button", { name: "Page 2" }).click();
+  await expect(page.getByRole("button", { name: "Remove bookmark" })).toBeEnabled();
+  await page.getByRole("link", { name: "Back to saved documents" }).click();
+  await expect(page.getByRole("heading", { name: "Saved on this device" })).toBeVisible();
+  await page.getByRole("link", { name: /operating-systems.pdf/ }).click();
+  await expect(page.getByRole("button", { name: "Remove bookmark" })).toBeEnabled();
+  await context.setOffline(false);
+  const marks = async () => (await (await page.request.get("/api/v1/resources/" + book.id + "/marks")).json()).bookmarks;
+  await expect.poll(marks).toEqual([2]);
+  await context.setOffline(true);
+  await page.getByRole("button", { name: "Remove bookmark" }).click();
+  await expect(page.getByRole("button", { name: "Bookmark this page" })).toBeEnabled();
+  await context.setOffline(false);
+  await expect.poll(marks).toEqual([]);
+  await page.goto("/signin");
+  await expect.poll(() => stored(page, "documents")).toBe(0);
+  expect(await stored(page, "files")).toBe(0);
+  await signIn(page, "second-reader");
+  await context.setOffline(true);
+  await page.goto("/offline?plan=1");
+  await expect(page.getByText(/Open your study plan online/)).toBeVisible();
+  await expect(page.getByText(/Operating Systems/)).toHaveCount(0);
 });
