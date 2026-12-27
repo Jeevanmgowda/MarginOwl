@@ -53,7 +53,7 @@ test("cards are reviewed without a connection and counted once after it returns"
 
   await context.setOffline(true);
   page = await context.newPage();
-  await page.goto("/"); // only the review page works offline
+  await page.goto("/"); // the cached review page stands in for the home page
   await expect(page).toHaveURL(/\/review$/);
   await expect(page.getByText("You are offline. 3 flashcards saved")).toBeVisible();
   await page.getByRole("button", { name: "Show answer" }).click();
@@ -85,8 +85,9 @@ test("cards are reviewed without a connection and counted once after it returns"
     return urls;
   });
   expect(kept).toContain("/review");
+  expect(kept).toContain("/offline");
   expect(kept).toEqual(expect.arrayContaining(used)); // the browser's own cache must not hide a missing file
-  expect(kept.filter((u) => u !== "/review" && !u.startsWith("/_next/static/"))).toEqual([]);
+  expect(kept.filter((u) => !["/review", "/offline"].includes(u) && !u.startsWith("/_next/static/"))).toEqual([]);
 });
 
 test("a session goes on when the connection drops, and a second device does not count twice", async ({ page, context, playwright }) => {

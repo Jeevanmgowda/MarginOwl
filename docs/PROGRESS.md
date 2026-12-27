@@ -35,6 +35,8 @@ On 26 December the production build passed. All six Edge extension tests passed 
 
 CI on GitHub (Linux) passed for commit `a00de51`, with all of Phase 2. Finding a selection, saved passages and sending PDFs from links came after it and have passed only on Windows. The sample PDF freshness test compares extracted page text because compressed PDF bytes vary across platforms.
 
+The web CI e2e cache assertion now covers both pages the service worker deliberately saves for offline use: `/review` and `/offline`.
+
 ## Seen once and not explained
 
 In one browser run, a request for due flashcards never got a reply, and Today stayed on "Loading your day". Every other request at that moment took milliseconds. 2,826 requests in the same bursts afterwards, to the API and through the web server, all got a reply, and the next full run passed. Reloading the page is the way out if it happens.
