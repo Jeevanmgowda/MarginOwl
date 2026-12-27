@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { BarChart3, BookOpen, CalendarDays, Check, Layers, ListChecks, LogOut, Settings, Sun, UserRound, type LucideIcon } from "lucide-react";
+import { BarChart3, BookOpen, Brain, CalendarDays, Check, Layers, ListChecks, LogOut, Settings, Sun, UserRound, type LucideIcon } from "lucide-react";
 import { useTheme } from "next-themes";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -16,6 +16,7 @@ import { Owl } from "./ui";
 const NAV: { href: string; label: string; icon: LucideIcon; wideOnly?: boolean }[] = [
   { href: "/", label: "Today", icon: Sun },
   { href: "/library", label: "Library", icon: BookOpen },
+  { href: "/study", label: "Study tools", icon: Brain, wideOnly: true },
   { href: "/plan", label: "Study plan", icon: CalendarDays, wideOnly: true },
   { href: "/cards", label: "Flashcards", icon: Layers },
   { href: "/quizzes", label: "Quizzes", icon: ListChecks },
@@ -83,7 +84,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const { data: due } = useQuery(dueQuery);
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
   return (
-    <div className="min-h-dvh md:grid md:grid-cols-[15rem_1fr]">
+    <div data-shell className="min-h-dvh md:grid md:grid-cols-[15rem_1fr]">
       <a
         href="#main"
         className="sr-only z-50 rounded-md bg-primary px-4 py-3 text-on-primary focus:not-sr-only focus:fixed focus:top-2 focus:left-2"

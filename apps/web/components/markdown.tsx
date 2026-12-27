@@ -15,12 +15,15 @@ export function Markdown({
   children,
   citations = [],
   onCite,
+  preserveCitations = false,
 }: {
   children: string;
   citations?: Citation[];
   onCite?: (citation: Citation) => void;
+  /** Keep literal `[P1]` markers when rendering student-authored notes. */
+  preserveCitations?: boolean;
 }) {
-  const text = children.replace(/\[(P\d+)\](?!\()/g, (_, label: string) => `[${label}](${CITE}${label})`);
+  const text = preserveCitations ? children : children.replace(/\[(P\d+)\](?!\()/g, (_, label: string) => `[${label}](${CITE}${label})`);
   return (
     <div className="reading">
       <ReactMarkdown

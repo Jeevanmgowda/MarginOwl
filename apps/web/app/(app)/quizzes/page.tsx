@@ -54,6 +54,7 @@ function Quizzes() {
   return (
     <>
       <h1 className="font-serif text-3xl font-semibold">Quizzes</h1>
+      <LinkButton href="/study?tool=exam" className="my-3">Practice exam</LinkButton>
       <p className="mt-2 mb-6 max-w-prose text-muted">
         Owl writes questions from your document. You see the answers, with their sources, after you finish.
       </p>

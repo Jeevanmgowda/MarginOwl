@@ -32,6 +32,8 @@ export default function Progress() {
 
       <Margin note="Concepts">
         <h2 className="font-semibold">What your quiz answers show</h2>
+        <LinkButton href="/study?tool=forecast" className="mr-2">Forgetting forecast</LinkButton>
+        <LinkButton href="/progress/map" className="my-3">Knowledge Map</LinkButton>
         <ConceptList mastery={mastery.data} subjects={data.subjects} />
       </Margin>
 

@@ -20,6 +20,7 @@ function Cards() {
   const router = useRouter();
   const params = useSearchParams();
   const subjectId = params.get("subject") ?? "";
+  const selectedCard = params.get("card");
   const deckId = params.get("deck") ?? "";
   const cards = useQuery(cardsQuery);
   const { data: subjects } = useQuery(subjectsQuery);
@@ -37,7 +38,7 @@ function Cards() {
   });
 
   if (cards.error) return <ErrorNotice onRetry={() => void cards.refetch()}>{cards.error.message}</ErrorNotice>;
-  const shown = cards.data?.filter((c) => (!subjectId || c.subject_id === subjectId) && (!deckId || c.deck_id === deckId));
+  const shown = cards.data?.filter((c) => (!selectedCard || selectedCard === c.id) && (!subjectId || c.subject_id === subjectId) && (!deckId || c.deck_id === deckId));
   const deck = decks?.find((d) => d.id === deckId);
   const hrefFor = (deck: string) => {
     const query = new URLSearchParams({ ...(subjectId && { subject: subjectId }), ...(deck && { deck }) });
@@ -49,6 +50,7 @@ function Cards() {
     <>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-serif text-3xl font-semibold">Flashcards</h1>
+        {selectedCard && <LinkButton href="/cards">Show all cards</LinkButton>}
         <div className="flex flex-wrap gap-2">
           {!!subjects?.some((s) => s.resource_count) && (
             <LinkButton href="/cards/suggest">
@@ -96,7 +98,11 @@ function Cards() {
       {!shown && <Skeleton label="Loading flashcards" />}
       {shown?.length === 0 && (
         <p className="text-muted">
-          {deck
+          {selectedCard
+            ? cards.data?.some((c) => c.id === selectedCard)
+              ? "This flashcard is hidden by the current filters."
+              : "This flashcard is no longer available."
+            : deck
             ? `No flashcards in ${deck.name} yet. Choose this deck when you write or edit a card.`
             : subjects?.length
             ? "No flashcards yet. Ask Owl about a topic and choose Make flashcard, or write one yourself."

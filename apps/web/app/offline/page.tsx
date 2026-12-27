@@ -6,7 +6,8 @@ import { Suspense } from "react";
 import { DocumentReader } from "@/components/reader";
 import { Shell } from "@/components/shell";
 import { ErrorNotice, Skeleton } from "@/components/ui";
-import { savedPlan } from "@/lib/offline";
+import { Markdown } from "@/components/markdown";
+import { savedNotes, savedPlan } from "@/lib/offline";
 import { savedDocumentsQuery } from "@/lib/queries";
 
 function SavedDocuments() {
@@ -74,6 +75,17 @@ function SavedPlan() {
   );
 }
 
+function LocalNotes() {
+  const notes = useQuery({queryKey:["local","notes"],queryFn:savedNotes});
+  if (notes.error) return <ErrorNotice>{notes.error.message}</ErrorNotice>;
+  if (!notes.data) return <Skeleton />;
+  return <section className="space-y-4"><h1 className="font-serif text-3xl">Saved notes</h1>
+    {!notes.data.length && <p>Open Smart notes online to refresh this copy.</p>}
+    {notes.data.map((n,i) => <details key={i}><summary className="cursor-pointer break-words">{n.title}</summary>
+      <Markdown preserveCitations>{n.body}</Markdown></details>)}
+  </section>;
+}
+
 function OfflinePage() {
   const params = useSearchParams();
   const id = params.get("doc");
@@ -84,7 +96,10 @@ function OfflinePage() {
       <a className="mb-4 inline-flex min-h-11 items-center text-primary underline" href={plan ? "/offline" : "/offline?plan=1"}>
         {plan ? "Saved documents" : "Saved study plan"}
       </a>
-      {plan ? <SavedPlan /> : <SavedDocuments />}
+      <a className="ml-4 text-primary underline" href={params.has("notes") ? "/offline" : "/offline?notes=1"}>
+        {params.has("notes") ? "Saved documents" : "Saved notes"}
+      </a>
+      {params.has("notes") ? <LocalNotes /> : plan ? <SavedPlan /> : <SavedDocuments />}
     </Shell>
   );
 }

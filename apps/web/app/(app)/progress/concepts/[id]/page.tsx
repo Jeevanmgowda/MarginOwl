@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { ConceptMaterial } from "@/components/concept-material";
 import { ConceptNames, ConceptNeeds, useOthers } from "@/components/concept-tools";
 import { ConceptQuiz } from "@/components/make-quiz";
 import { Markdown } from "@/components/markdown";
@@ -36,6 +37,7 @@ export default function ConceptPage() {
         <Link href="/progress" className="inline-block py-1 text-sm text-primary underline underline-offset-4">
           Progress
         </Link>
+        <Link href="/progress/map" className="ml-4 text-sm text-primary underline underline-offset-4">Knowledge Map</Link>
         <h1 className="font-serif text-3xl font-semibold break-words">{c.name}</h1>
         <ConceptNames concept={c} others={others} />
       </div>
@@ -104,6 +106,8 @@ export default function ConceptPage() {
           )}
         </Margin>
       )}
+
+      <ConceptMaterial key={id} data={data} />
 
       <Margin note={plural(evidence.length, "answer")}>
         <h2 className="font-semibold">Where this comes from</h2>

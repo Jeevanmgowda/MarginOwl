@@ -55,6 +55,18 @@ function Results({ id }: { id: string }) {
             ? "Your answers"
             : `${points.filter((p) => p.met).length} of ${points.length} points`}
       </h1>
+      {quiz.exam && <section className="my-5 space-y-3 border-l-2 border-rule pl-4">
+        <h2 className="font-semibold">{quiz.score === null ? "Marking pending" : `${quiz.score} / ${quiz.exam.marks} marks`}</h2>
+        <p>{writes ? "AI rubric estimate. Review the feedback below." : `${wrong} wrong · ${unanswered} blank · ${quiz.exam.penalty} marks deducted per wrong answer.`}</p>
+        <h3 className="font-semibold">Recovery plan</h3>
+        {quiz.unmarked ? <p>Finish marking for targeted revision.</p> : <ol className="list-decimal space-y-2 pl-5">
+          {results.filter(r => writes ? !r.text || r.points.some(p => !p.met) : !r.correct).map(r =>
+            <li key={r.id}>Review {r.concept || r.prompt} {quiz.source_resource_id &&
+              <Link href={`/read/${quiz.source_resource_id}?page=${r.source_page}`} className="text-primary underline">on page {r.source_page}</Link>}. Explain it from memory, then try a new question.</li>)}
+          <li>Check recall with fresh questions after a day.</li>
+        </ol>}
+        <LinkButton href={`/study?tool=emergency&subject=${quiz.subject_id}&date=${quiz.exam.date}`}>Schedule revision</LinkButton>
+      </section>}
       <p className="mt-1 text-muted tabular-nums">
         {writes ? `${unanswered} not answered.` : `${wrong} wrong, ${unanswered} not answered.`}
         {quiz.late && " The time ran out, so only the answers saved before then count."}

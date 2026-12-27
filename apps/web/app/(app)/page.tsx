@@ -163,6 +163,7 @@ export default function Today() {
         <h1 className="font-serif text-3xl leading-tight font-semibold sm:text-4xl">{step.title}</h1>
         <p className="mt-2 max-w-prose text-muted">{step.reason}</p>
         <div className="mt-5">{step.action}</div>
+        <Link href="/study" className="inline-flex min-h-11 items-center text-primary underline">Study tools</Link>
         <div className="mt-3">{done.notice}</div>
         {plan.isPending && (
           <p role="status" className="mt-2 text-sm text-muted">

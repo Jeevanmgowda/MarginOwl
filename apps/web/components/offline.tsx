@@ -67,6 +67,7 @@ export function Offline() {
               {online ? " soon." : " when you are back online."}
             </p>
           )}
+          {!online && pathname !== "/offline" && <a href="/offline?notes=1" className="mr-5 inline-flex min-h-11 items-center text-primary underline">Saved notes</a>}
           {!online && pathname !== "/offline" && (
             <a href="/offline?plan=1" className="mr-5 inline-flex min-h-11 items-center text-primary underline underline-offset-4">
               Saved study plan

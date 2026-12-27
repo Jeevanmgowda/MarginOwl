@@ -16,7 +16,7 @@ type Saved = {
   pending?: Record<number, boolean>;
 };
 
-type Meta = { key: "plan" | "user" | "revision" | "cleanup"; id?: string; value?: number; plan?: Plan; savedAt?: number };
+type Meta = { notes?: {title: string; body: string}[]; key: "notes" | "plan" | "user" | "revision" | "cleanup"; id?: string; value?: number; plan?: Plan; savedAt?: number };
 
 const db = new Dexie("marginowl") as Dexie & {
   cards: EntityTable<Card, "id">;
@@ -148,6 +148,7 @@ async function flush(retries = 1): Promise<number> {
     if ((await cleanup()) !== beforeCleanup) return true;
     if ((await db.owner.get("user"))?.id !== me.id) {
       await Promise.all([db.cards.clear(), db.documents.clear(), db.files.clear()]);
+      await db.owner.delete("notes");
       await db.owner.delete("plan");
       await db.owner.put({ key: "user", id: me.id });
       await bumpRevision();
@@ -225,6 +226,37 @@ export async function downloadFile(id: string, signal?: AbortSignal): Promise<Bl
   }
   if (!response.ok) throw new ApiError(errorMessage(null, response.status), response.status);
   return response.blob();
+}
+
+export async function savedNotes() {
+  return db.transaction("r", db.owner, async () => {
+    const row = await db.owner.get("notes");
+    return row?.id && row.id === await owner() ? row.notes ?? [] : [];
+  });
+}
+
+export async function loadNotes() {
+  const epoch = await cleanup().catch(() => undefined);
+  const startUser = await owner().catch(() => undefined);
+  const savedAt = Date.now();
+  const [all, me] = await Promise.all([
+    unwrap(api.GET("/api/v1/notes")),
+    unwrap(api.GET("/api/v1/me")).catch(() => undefined),
+  ]);
+  if (me && epoch !== undefined) {
+    const notes = all.map(n => {
+      const { title, body } = n.versions[n.versions.length - 1]!;
+      return {title, body};
+    });
+    await db.transaction("rw", db.owner, async () => {
+      if (epoch !== await cleanup()) return;
+      const currentUser = await owner();
+      if (currentUser !== me.id || (startUser && startUser !== me.id)) return;
+      if (((await db.owner.get("notes"))?.savedAt ?? 0) > savedAt) return;
+      await db.owner.put({ key: "notes", id: me.id, notes, savedAt });
+    }).catch(() => undefined); // Online editing still works if local storage is full.
+  }
+  return all;
 }
 
 export async function savedPlan() {
@@ -590,6 +622,7 @@ export async function forgetCards() {
   await db.transaction("rw", [db.cards, db.documents, db.files, db.owner], async () => {
     await Promise.all([db.cards.clear(), db.documents.clear(), db.files.clear()]);
     await db.owner.delete("plan");
+    await db.owner.delete("notes");
     await db.owner.delete("user");
     await db.owner.put({ key: "cleanup", value: (await cleanup()) + 1 });
     await bumpRevision();

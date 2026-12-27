@@ -169,6 +169,7 @@ export default function PlanPage() {
     return (
       <>
         <h1 className="font-serif text-3xl font-semibold">Study plan</h1>
+        <LinkButton href="/study?tool=emergency">Emergency revision</LinkButton>
         <p className="mt-2 mb-6 max-w-prose text-muted">
           How long do you want to study on a normal day? The plan never goes over it, and you can change single days later.
         </p>
@@ -220,6 +221,7 @@ export default function PlanPage() {
     <div className="space-y-10">
       <div>
         <h1 className="font-serif text-3xl font-semibold">Study plan</h1>
+        <LinkButton href="/study?tool=emergency">Emergency revision</LinkButton>
         <p className="mt-2 max-w-prose text-muted">
           Worked out from your exams, quiz answers and due flashcards. It changes as you study.{" "}
           {pace.cards_measured || pace.questions_measured

@@ -48,7 +48,7 @@ function Reader({ resource }: { resource: Resource }) {
   const [placeFound, setPlaceFound] = useState<boolean | null>(null);
   const [zoom, setZoom] = useState(2);
   const [width, setWidth] = useState(0);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(() => params.has("conversation"));
   const [expanded, setExpanded] = useState(false);
   const [panel, setPanel] = useState(400);
   const [selected, setSelected] = useState<{ text: string; start: number | null }>({ text: "", start: null });

@@ -115,3 +115,15 @@
     scroll-behavior: auto !important;
   }
 }
+
+
+/* Keep dialogs inside the fullscreen document while removing navigation during an exam. */
+:root:fullscreen [data-shell]:has(form[data-exam]) {
+  display: block;
+}
+:root:fullscreen [data-shell]:has(form[data-exam]) > :is(nav, aside, header) {
+  display: none;
+}
+:root:fullscreen form[data-exam] > .sticky {
+  bottom: env(safe-area-inset-bottom);
+}

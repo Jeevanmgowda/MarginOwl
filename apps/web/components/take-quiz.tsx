@@ -37,7 +37,7 @@ export function TakeQuiz({ id }: { id: string }) {
   if (error) return <ErrorNotice onRetry={() => (quiz.error ? void quiz.refetch() : start())}>{error.message}</ErrorNotice>;
   if (!quiz.data || (goesOn && !draft)) return <Skeleton label="Loading quiz" />;
   const { title, kind, question_count, time_limit } = quiz.data;
-  if (draft) return <Questions id={id} title={title} written={kind === "written"} draft={draft} />;
+  if (draft) return <Questions exam={!!quiz.data.exam} id={id} title={title} written={kind === "written"} draft={draft} />;
   return (
     <div className="mx-auto max-w-2xl border-l-2 border-rule pl-5">
       <h1 className="font-serif text-3xl font-semibold break-words">{title}</h1>
@@ -45,6 +45,7 @@ export function TakeQuiz({ id }: { id: string }) {
         {plural(question_count, "question")} in {plural(time_limit!, "minute")}. The time runs on when you leave or reload this page. When it is
         over, the answers you have given are checked.
       </p>
+      {quiz.data.exam && <p className="mt-3">{quiz.data.exam.date} · {quiz.data.exam.difficulty} · {quiz.data.exam.marks} marks divided equally among the questions. Each wrong answer costs {quiz.data.exam.penalty} marks. Blanks score zero.</p>}
       <div className="mt-5">
         <Button variant="primary" busy={open.isPending} onClick={() => start()}>
           Start
@@ -55,11 +56,13 @@ export function TakeQuiz({ id }: { id: string }) {
 }
 
 function Questions({
+  exam,
   id,
   title,
   written,
-  draft: { operation_id, questions, endsAt, answers: saved },
+  draft: { operation_id, questions, endsAt, answers: saved, flags: originalFlags },
 }: {
+  exam: boolean;
   id: string;
   title: string;
   written: boolean;
@@ -70,6 +73,8 @@ function Questions({
   const [answers, setAnswers] = useState<Answers>(() =>
     Object.fromEntries(saved.map(({ question_id, choice, text }) => [question_id, { choice, text }])),
   );
+  const [flags, setFlags] = useState(originalFlags);
+  const [fullscreenError, setFullscreenError] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [unsaved, setUnsaved] = useState(false);
   const submit = useMutation({
@@ -83,6 +88,7 @@ function Questions({
       ),
     onSettled: () => setConfirming(false),
     onSuccess: (attempt) => {
+      if (exam && document.fullscreenElement) void document.exitFullscreen();
       queryClient.setQueryData(attemptQuery(attempt.id).queryKey, attempt);
       // Otherwise taking a timed quiz again would start the clock before the student does.
       queryClient.setQueryData(quizQuery(id).queryKey, (q) => q && { ...q, started: false });
@@ -95,7 +101,7 @@ function Questions({
   const saveChain = useRef<Promise<void>>(Promise.resolve());
   const latestSave = useRef(0);
   const dirtyRef = useRef(false);
-  const pendingRef = useRef<Answer[] | null>(null);
+  const pendingRef = useRef<{ answers: Answer[]; flags: string[] } | null>(null);
   const locked = submit.isPending || submit.isError || submit.isSuccess;
   const lockedRef = useRef(locked);
   useEffect(() => {
@@ -108,7 +114,7 @@ function Questions({
     }
     if (locked) return;
     const seq = ++latestSave.current;
-    const snapshot = toList(answers);
+    const snapshot = { answers: toList(answers), flags };
     pendingRef.current = snapshot;
     const timer = setTimeout(() => {
       pendingRef.current = null;
@@ -116,7 +122,7 @@ function Questions({
         if (latestSave.current !== seq) return;
         try {
           await unwrap(
-            api.PUT("/api/v1/quizzes/{quiz_id}/draft", { params: { path: { quiz_id: id } }, body: { operation_id, answers: snapshot } }),
+            api.PUT("/api/v1/quizzes/{quiz_id}/draft", { params: { path: { quiz_id: id } }, body: { operation_id, ...snapshot } }),
           );
           if (latestSave.current === seq) {
             dirtyRef.current = false;
@@ -131,7 +137,7 @@ function Questions({
       });
     }, 500);
     return () => clearTimeout(timer);
-  }, [answers, id, operation_id, locked]);
+  }, [answers, flags, id, operation_id, locked]);
 
   useEffect(
     () => () => {
@@ -140,7 +146,7 @@ function Questions({
       pendingRef.current = null;
       void api.PUT("/api/v1/quizzes/{quiz_id}/draft", {
         params: { path: { quiz_id: id } },
-        body: { operation_id, answers: snapshot },
+        body: { operation_id, ...snapshot },
         keepalive: true,
       });
     },
@@ -181,6 +187,7 @@ function Questions({
 
   return (
     <form
+      data-exam={exam || undefined}
       className="mx-auto max-w-2xl"
       onSubmit={(e) => {
         e.preventDefault();
@@ -194,12 +201,32 @@ function Questions({
           ? "Answer in a few sentences. AI marks your answers after you finish, and shows what a good answer has to say."
           : "Each question has one correct answer. Nothing is checked until you finish."}
       </p>
+      {exam && <section className="mt-4 space-y-3">
+        <Button onClick={async () => {
+          try {
+            if (document.fullscreenElement) await document.exitFullscreen();
+            else await document.documentElement.requestFullscreen();
+            setFullscreenError("");
+          } catch { setFullscreenError("Full screen is unavailable in this browser."); }
+        }}>Toggle full screen</Button>
+        {fullscreenError && <p role="status">{fullscreenError}</p>}
+        <nav aria-label="Question navigation" className="flex flex-wrap gap-2">
+          {questions.map((q,i) => <Button key={q.id} onClick={() => document.getElementById("n-"+q.id)?.focus()}
+            aria-label={`Question ${i+1}, ${isGiven(answers[q.id]) ? "answered" : "blank"}${flags.includes(q.id) ? ", flagged" : ""}`}>
+            {i+1}{flags.includes(q.id) ? " ⚑" : isGiven(answers[q.id]) ? " ✓" : ""}
+          </Button>)}
+        </nav>
+      </section>}
       <ol className="mt-4 divide-y divide-border">
         {questions.map((q, i) => (
           <li key={q.id} className="py-6">
-            <p id={`n-${q.id}`} className="mb-1 text-sm text-muted tabular-nums">
+            <p tabIndex={-1} id={`n-${q.id}`} className="mb-1 text-sm text-muted tabular-nums">
               Question {i + 1} of {questions.length}
             </p>
+            {exam && <Button className="mb-3" disabled={disabled} aria-pressed={flags.includes(q.id)}
+              onClick={() => { dirtyRef.current = true; setUnsaved(true); setFlags(prev => prev.includes(q.id) ? prev.filter(x => x !== q.id) : [...prev, q.id]); }}>
+              {flags.includes(q.id) ? "Remove flag" : "Mark for review"}
+            </Button>}
             <div id={`q-${q.id}`}>
               <Markdown>{q.prompt}</Markdown>
             </div>
