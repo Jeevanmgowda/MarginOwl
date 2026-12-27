@@ -5,6 +5,385 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/v1/notes": {
+      "get": {
+        "tags": [
+          "study"
+        ],
+        "summary": "Notes",
+        "operationId": "notes",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Notebook"
+                  },
+                  "type": "array",
+                  "title": "Response Notes"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "study"
+        ],
+        "summary": "Create Note",
+        "operationId": "create_note",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Notebook"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notes/{note_id}": {
+      "get": {
+        "tags": [
+          "study"
+        ],
+        "summary": "Get Note",
+        "operationId": "get_note",
+        "parameters": [
+          {
+            "name": "note_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Note Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Notebook"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "study"
+        ],
+        "summary": "Update Note",
+        "operationId": "update_note",
+        "parameters": [
+          {
+            "name": "note_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Note Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Notebook"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "study"
+        ],
+        "summary": "Remove Note",
+        "operationId": "remove_note",
+        "parameters": [
+          {
+            "name": "note_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Note Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/study/search": {
+      "get": {
+        "tags": [
+          "study"
+        ],
+        "summary": "Search",
+        "operationId": "search",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Hit"
+                  },
+                  "title": "Response Search"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/study/guide": {
+      "post": {
+        "tags": [
+          "study"
+        ],
+        "summary": "Guide",
+        "operationId": "guide",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuideIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuideOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/study/forecast": {
+      "get": {
+        "tags": [
+          "study"
+        ],
+        "summary": "Recall Forecast",
+        "operationId": "recall_forecast",
+        "parameters": [
+          {
+            "name": "tz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "default": "UTC",
+              "title": "Tz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Outlook"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/study/emergency": {
+      "post": {
+        "tags": [
+          "study"
+        ],
+        "summary": "Emergency",
+        "operationId": "emergency",
+        "parameters": [
+          {
+            "name": "tz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "default": "UTC",
+              "title": "Tz"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmergencyIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmergencyOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/config": {
       "get": {
         "tags": [
@@ -2441,6 +2820,59 @@
         }
       }
     },
+    "/api/v1/learning/concepts/{concept_id}/definition": {
+      "put": {
+        "tags": [
+          "learning"
+        ],
+        "summary": "Define Concept",
+        "operationId": "define_concept",
+        "parameters": [
+          {
+            "name": "concept_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Concept Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DefinitionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConceptDetailOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/learning/concepts/{concept_id}/join": {
       "post": {
         "tags": [
@@ -3540,6 +3972,27 @@
       },
       "AttemptOut": {
         "properties": {
+          "exam": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Exam"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
           "id": {
             "type": "string",
             "format": "uuid",
@@ -4109,6 +4562,17 @@
       },
       "ConceptDetailOut": {
         "properties": {
+          "definition": {
+            "type": "string",
+            "title": "Definition"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ConceptSource"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
           "model": {
             "type": "string",
             "title": "Model"
@@ -4146,6 +4610,8 @@
         },
         "type": "object",
         "required": [
+          "definition",
+          "sources",
           "model",
           "needed",
           "concept",
@@ -4280,6 +4746,40 @@
         ],
         "title": "ConceptOut",
         "description": "Counts of real answers. Only the first try at a question counts, because its answer is shown afterwards."
+      },
+      "ConceptSource": {
+        "properties": {
+          "resource_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Resource Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "chapter": {
+            "type": "string",
+            "title": "Chapter"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "quote": {
+            "type": "string",
+            "title": "Quote"
+          }
+        },
+        "type": "object",
+        "required": [
+          "resource_id",
+          "title",
+          "chapter",
+          "page",
+          "quote"
+        ],
+        "title": "ConceptSource"
       },
       "ConversationOut": {
         "properties": {
@@ -4440,6 +4940,20 @@
         ],
         "title": "DeckOut"
       },
+      "DefinitionIn": {
+        "properties": {
+          "definition": {
+            "type": "string",
+            "maxLength": 4000,
+            "title": "Definition"
+          }
+        },
+        "type": "object",
+        "required": [
+          "definition"
+        ],
+        "title": "DefinitionIn"
+      },
       "DeleteAccount": {
         "properties": {
           "email": {
@@ -4482,6 +4996,22 @@
       },
       "DraftIn": {
         "properties": {
+          "flags": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array",
+                "maxItems": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flags"
+          },
           "operation_id": {
             "type": "string",
             "format": "uuid",
@@ -4505,6 +5035,14 @@
       },
       "DraftOut": {
         "properties": {
+          "flags": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Flags"
+          },
           "operation_id": {
             "type": "string",
             "format": "uuid",
@@ -4538,6 +5076,7 @@
         },
         "type": "object",
         "required": [
+          "flags",
           "operation_id",
           "answers",
           "seconds_left",
@@ -4705,6 +5244,83 @@
         ],
         "title": "DueOut"
       },
+      "EmergencyIn": {
+        "properties": {
+          "subject_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Subject Id"
+          },
+          "deadline": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Deadline"
+          },
+          "sleep": {
+            "type": "string",
+            "format": "time",
+            "title": "Sleep"
+          },
+          "wake": {
+            "type": "string",
+            "format": "time",
+            "title": "Wake"
+          },
+          "block": {
+            "type": "integer",
+            "maximum": 90.0,
+            "minimum": 5.0,
+            "title": "Block"
+          },
+          "pause": {
+            "type": "integer",
+            "maximum": 60.0,
+            "minimum": 1.0,
+            "title": "Pause"
+          },
+          "minutes": {
+            "type": "integer",
+            "maximum": 1440.0,
+            "minimum": 5.0,
+            "title": "Minutes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subject_id",
+          "deadline",
+          "sleep",
+          "wake",
+          "block",
+          "pause",
+          "minutes"
+        ],
+        "title": "EmergencyIn"
+      },
+      "EmergencyOut": {
+        "properties": {
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/Slot"
+            },
+            "type": "array",
+            "title": "Sessions"
+          },
+          "uncovered": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Uncovered"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sessions",
+          "uncovered"
+        ],
+        "title": "EmergencyOut"
+      },
       "EvidenceOut": {
         "properties": {
           "quiz_id": {
@@ -4751,6 +5367,63 @@
           "correct"
         ],
         "title": "EvidenceOut"
+      },
+      "Exam": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "syllabus": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Syllabus"
+          },
+          "difficulty": {
+            "type": "string",
+            "enum": [
+              "foundation",
+              "standard",
+              "advanced"
+            ],
+            "title": "Difficulty"
+          },
+          "marks": {
+            "type": "integer",
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Marks"
+          },
+          "penalty": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Penalty"
+          },
+          "paper_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paper Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "syllabus",
+          "difficulty",
+          "marks",
+          "penalty"
+        ],
+        "title": "Exam"
       },
       "ExplainIn": {
         "properties": {
@@ -5017,6 +5690,140 @@
         ],
         "title": "FoundPassageOut"
       },
+      "GuideIn": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "teach",
+              "compare",
+              "link"
+            ],
+            "title": "Mode"
+          },
+          "topic": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Topic"
+          },
+          "resources": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Resources"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "kn",
+              "hi"
+            ],
+            "title": "Language"
+          },
+          "explanation": {
+            "type": "string",
+            "maxLength": 6000,
+            "title": "Explanation",
+            "default": ""
+          },
+          "clarification": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clarification"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question"
+          },
+          "concept_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Concept Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode",
+          "topic",
+          "resources",
+          "language"
+        ],
+        "title": "GuideIn"
+      },
+      "GuideOut": {
+        "properties": {
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/CitationOut"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing"
+          },
+          "feedback": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Feedback"
+          },
+          "suggested": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sources",
+          "missing",
+          "feedback"
+        ],
+        "title": "GuideOut"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -5086,6 +5893,41 @@
           "quote"
         ],
         "title": "HighlightOut"
+      },
+      "Hit": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "text",
+          "id"
+        ],
+        "title": "Hit"
       },
       "ImportOut": {
         "properties": {
@@ -5165,6 +6007,49 @@
         ],
         "title": "LeftOutOut"
       },
+      "Load": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "title": "Day"
+          },
+          "cards": {
+            "type": "integer",
+            "title": "Cards"
+          },
+          "minutes": {
+            "type": "integer",
+            "title": "Minutes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "cards",
+          "minutes"
+        ],
+        "title": "Load"
+      },
+      "MapEdge": {
+        "properties": {
+          "prerequisite": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Prerequisite"
+          },
+          "concept": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Concept"
+          }
+        },
+        "type": "object",
+        "required": [
+          "prerequisite",
+          "concept"
+        ],
+        "title": "MapEdge"
+      },
       "MarksOut": {
         "properties": {
           "bookmarks": {
@@ -5191,6 +6076,13 @@
       },
       "MasteryOut": {
         "properties": {
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/MapEdge"
+            },
+            "type": "array",
+            "title": "Edges"
+          },
           "model": {
             "type": "string",
             "title": "Model"
@@ -5209,6 +6101,7 @@
         },
         "type": "object",
         "required": [
+          "edges",
           "model",
           "needed",
           "concepts"
@@ -5525,6 +6418,143 @@
           "password"
         ],
         "title": "NewPassword"
+      },
+      "NoteIn": {
+        "properties": {
+          "subject_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Subject Id"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 30000,
+            "minLength": 1,
+            "title": "Body"
+          },
+          "links": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Links",
+            "default": []
+          },
+          "resource_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resource Id"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Page",
+            "default": 1
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Revision",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "subject_id",
+          "title",
+          "body"
+        ],
+        "title": "NoteIn"
+      },
+      "Notebook": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "subject_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Subject Id"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/Version"
+            },
+            "type": "array",
+            "title": "Versions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "subject_id",
+          "versions"
+        ],
+        "title": "Notebook"
+      },
+      "Outlook": {
+        "properties": {
+          "due": {
+            "type": "integer",
+            "title": "Due"
+          },
+          "measured": {
+            "type": "boolean",
+            "title": "Measured"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/Load"
+            },
+            "type": "array",
+            "title": "Days"
+          },
+          "exams": {
+            "items": {
+              "$ref": "#/components/schemas/Load"
+            },
+            "type": "array",
+            "title": "Exams"
+          },
+          "risks": {
+            "items": {
+              "$ref": "#/components/schemas/Risk"
+            },
+            "type": "array",
+            "title": "Risks"
+          },
+          "sparse": {
+            "type": "integer",
+            "title": "Sparse"
+          }
+        },
+        "type": "object",
+        "required": [
+          "due",
+          "measured",
+          "days",
+          "exams",
+          "risks",
+          "sparse"
+        ],
+        "title": "Outlook"
       },
       "PaceOut": {
         "properties": {
@@ -6211,6 +7241,16 @@
             "title": "Topic",
             "default": ""
           },
+          "exam": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Exam"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "count": {
             "type": "integer",
             "maximum": 15.0,
@@ -6273,6 +7313,16 @@
       },
       "QuizOut": {
         "properties": {
+          "exam": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Exam"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "type": "string",
             "format": "uuid",
@@ -6364,6 +7414,16 @@
       },
       "QuizQuestionsOut": {
         "properties": {
+          "exam": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Exam"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "id": {
             "type": "string",
             "format": "uuid",
@@ -6843,6 +7903,30 @@
         ],
         "title": "ReviewOut"
       },
+      "Risk": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "cards": {
+            "type": "integer",
+            "title": "Cards"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "cards"
+        ],
+        "title": "Risk"
+      },
       "SavedPassageOut": {
         "properties": {
           "id": {
@@ -7060,6 +8144,30 @@
           "reason"
         ],
         "title": "SkippedRow"
+      },
+      "Slot": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End"
+          },
+          "topic": {
+            "$ref": "#/components/schemas/PlanTopicOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "topic"
+        ],
+        "title": "Slot"
       },
       "SubjectIn": {
         "properties": {
@@ -7446,6 +8554,74 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "Version": {
+        "properties": {
+          "subject_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Subject Id"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 30000,
+            "minLength": 1,
+            "title": "Body"
+          },
+          "links": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Links",
+            "default": []
+          },
+          "resource_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resource Id"
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Page",
+            "default": 1
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Revision",
+            "default": 0
+          },
+          "saved": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Saved"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subject_id",
+          "title",
+          "body",
+          "saved"
+        ],
+        "title": "Version"
       }
     }
   }

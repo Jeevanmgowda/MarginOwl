@@ -4,6 +4,111 @@
  */
 
 export interface paths {
+    "/api/v1/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Notes */
+        get: operations["notes"];
+        put?: never;
+        /** Create Note */
+        post: operations["create_note"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notes/{note_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Note */
+        get: operations["get_note"];
+        /** Update Note */
+        put: operations["update_note"];
+        post?: never;
+        /** Remove Note */
+        delete: operations["remove_note"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/study/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search */
+        get: operations["search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/study/guide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Guide */
+        post: operations["guide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/study/forecast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recall Forecast */
+        get: operations["recall_forecast"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/study/emergency": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Emergency */
+        post: operations["emergency"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/config": {
         parameters: {
             query?: never;
@@ -846,6 +951,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/learning/concepts/{concept_id}/definition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Define Concept */
+        put: operations["define_concept"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/learning/concepts/{concept_id}/join": {
         parameters: {
             query?: never;
@@ -1257,6 +1379,9 @@ export interface components {
         };
         /** AttemptOut */
         AttemptOut: {
+            exam?: components["schemas"]["Exam"] | null;
+            /** Score */
+            score?: number | null;
             /**
              * Id
              * Format: uuid
@@ -1485,6 +1610,10 @@ export interface components {
         };
         /** ConceptDetailOut */
         ConceptDetailOut: {
+            /** Definition */
+            definition: string;
+            /** Sources */
+            sources: components["schemas"]["ConceptSource"][];
             /** Model */
             model: string;
             /** Needed */
@@ -1544,6 +1673,22 @@ export interface components {
             delayed_from: string;
             /** Source Resource Id */
             source_resource_id: string | null;
+        };
+        /** ConceptSource */
+        ConceptSource: {
+            /**
+             * Resource Id
+             * Format: uuid
+             */
+            resource_id: string;
+            /** Title */
+            title: string;
+            /** Chapter */
+            chapter: string;
+            /** Page */
+            page: number;
+            /** Quote */
+            quote: string;
         };
         /** ConversationOut */
         ConversationOut: {
@@ -1622,6 +1767,11 @@ export interface components {
              */
             due_count: number;
         };
+        /** DefinitionIn */
+        DefinitionIn: {
+            /** Definition */
+            definition: string;
+        };
         /** DeleteAccount */
         DeleteAccount: {
             /** Email */
@@ -1642,6 +1792,8 @@ export interface components {
         };
         /** DraftIn */
         DraftIn: {
+            /** Flags */
+            flags?: string[] | null;
             /**
              * Operation Id
              * Format: uuid
@@ -1652,6 +1804,8 @@ export interface components {
         };
         /** DraftOut */
         DraftOut: {
+            /** Flags */
+            flags: string[];
             /**
              * Operation Id
              * Format: uuid
@@ -1720,6 +1874,42 @@ export interface components {
             /** Cards */
             cards: components["schemas"]["DueCardOut"][];
         };
+        /** EmergencyIn */
+        EmergencyIn: {
+            /**
+             * Subject Id
+             * Format: uuid
+             */
+            subject_id: string;
+            /**
+             * Deadline
+             * Format: date-time
+             */
+            deadline: string;
+            /**
+             * Sleep
+             * Format: time
+             */
+            sleep: string;
+            /**
+             * Wake
+             * Format: time
+             */
+            wake: string;
+            /** Block */
+            block: number;
+            /** Pause */
+            pause: number;
+            /** Minutes */
+            minutes: number;
+        };
+        /** EmergencyOut */
+        EmergencyOut: {
+            /** Sessions */
+            sessions: components["schemas"]["Slot"][];
+            /** Uncovered */
+            uncovered: string[];
+        };
         /** EvidenceOut */
         EvidenceOut: {
             /**
@@ -1746,6 +1936,27 @@ export interface components {
             kind: "first" | "delayed" | "repeat" | "skipped";
             /** Correct */
             correct: boolean;
+        };
+        /** Exam */
+        Exam: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Syllabus */
+            syllabus: string;
+            /**
+             * Difficulty
+             * @enum {string}
+             */
+            difficulty: "foundation" | "standard" | "advanced";
+            /** Marks */
+            marks: number;
+            /** Penalty */
+            penalty: number;
+            /** Paper Id */
+            paper_id?: string | null;
         };
         /** ExplainIn */
         ExplainIn: {
@@ -1859,6 +2070,47 @@ export interface components {
             /** Quote */
             quote: string;
         };
+        /** GuideIn */
+        GuideIn: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "teach" | "compare" | "link";
+            /** Topic */
+            topic: string;
+            /** Resources */
+            resources: string[];
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "en" | "kn" | "hi";
+            /**
+             * Explanation
+             * @default
+             */
+            explanation: string;
+            /** Clarification */
+            clarification?: string | null;
+            /** Question */
+            question?: string | null;
+            /** Concept Id */
+            concept_id?: string | null;
+        };
+        /** GuideOut */
+        GuideOut: {
+            /** Sources */
+            sources: components["schemas"]["CitationOut"][];
+            /** Missing */
+            missing: string[];
+            /** Feedback */
+            feedback: {
+                [key: string]: string;
+            };
+            /** Suggested */
+            suggested?: string | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1886,6 +2138,20 @@ export interface components {
             start: number;
             /** Quote */
             quote: string;
+        };
+        /** Hit */
+        Hit: {
+            /** Kind */
+            kind: string;
+            /** Text */
+            text: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Page */
+            page?: number | null;
         };
         /** ImportOut */
         ImportOut: {
@@ -1920,6 +2186,28 @@ export interface components {
              */
             minutes: number;
         };
+        /** Load */
+        Load: {
+            /** Day */
+            day: string;
+            /** Cards */
+            cards: number;
+            /** Minutes */
+            minutes: number;
+        };
+        /** MapEdge */
+        MapEdge: {
+            /**
+             * Prerequisite
+             * Format: uuid
+             */
+            prerequisite: string;
+            /**
+             * Concept
+             * Format: uuid
+             */
+            concept: string;
+        };
         /** MarksOut */
         MarksOut: {
             /** Bookmarks */
@@ -1929,6 +2217,8 @@ export interface components {
         };
         /** MasteryOut */
         MasteryOut: {
+            /** Edges */
+            edges: components["schemas"]["MapEdge"][];
             /** Model */
             model: string;
             /** Needed */
@@ -2077,6 +2367,65 @@ export interface components {
         NewPassword: {
             /** Password */
             password: string;
+        };
+        /** NoteIn */
+        NoteIn: {
+            /**
+             * Subject Id
+             * Format: uuid
+             */
+            subject_id: string;
+            /** Title */
+            title: string;
+            /** Body */
+            body: string;
+            /**
+             * Links
+             * @default []
+             */
+            links: string[];
+            /** Resource Id */
+            resource_id?: string | null;
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+            /**
+             * Revision
+             * @default 0
+             */
+            revision: number;
+        };
+        /** Notebook */
+        Notebook: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Subject Id
+             * Format: uuid
+             */
+            subject_id: string;
+            /** Versions */
+            versions: components["schemas"]["Version"][];
+        };
+        /** Outlook */
+        Outlook: {
+            /** Due */
+            due: number;
+            /** Measured */
+            measured: boolean;
+            /** Days */
+            days: components["schemas"]["Load"][];
+            /** Exams */
+            exams: components["schemas"]["Load"][];
+            /** Risks */
+            risks: components["schemas"]["Risk"][];
+            /** Sparse */
+            sparse: number;
         };
         /**
          * PaceOut
@@ -2383,6 +2732,7 @@ export interface components {
              * @default
              */
             topic: string;
+            exam?: components["schemas"]["Exam"] | null;
             /**
              * Count
              * @default 10
@@ -2405,6 +2755,7 @@ export interface components {
         };
         /** QuizOut */
         QuizOut: {
+            exam?: components["schemas"]["Exam"] | null;
             /**
              * Id
              * Format: uuid
@@ -2448,6 +2799,7 @@ export interface components {
         };
         /** QuizQuestionsOut */
         QuizQuestionsOut: {
+            exam?: components["schemas"]["Exam"] | null;
             /**
              * Id
              * Format: uuid
@@ -2657,6 +3009,18 @@ export interface components {
             /** Duplicate */
             duplicate: boolean;
         };
+        /** Risk */
+        Risk: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Cards */
+            cards: number;
+        };
         /** SavedPassageOut */
         SavedPassageOut: {
             /**
@@ -2758,6 +3122,20 @@ export interface components {
             row: number;
             /** Reason */
             reason: string;
+        };
+        /** Slot */
+        Slot: {
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            topic: components["schemas"]["PlanTopicOut"];
         };
         /** SubjectIn */
         SubjectIn: {
@@ -2912,6 +3290,40 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /** Version */
+        Version: {
+            /**
+             * Subject Id
+             * Format: uuid
+             */
+            subject_id: string;
+            /** Title */
+            title: string;
+            /** Body */
+            body: string;
+            /**
+             * Links
+             * @default []
+             */
+            links: string[];
+            /** Resource Id */
+            resource_id?: string | null;
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+            /**
+             * Revision
+             * @default 0
+             */
+            revision: number;
+            /**
+             * Saved
+             * Format: date-time
+             */
+            saved: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -2921,6 +3333,284 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    notes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Notebook"][];
+                };
+            };
+        };
+    };
+    create_note: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Notebook"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_note: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Notebook"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_note: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Notebook"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_note: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Hit"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    guide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuideIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuideOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recall_forecast: {
+        parameters: {
+            query?: {
+                tz?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Outlook"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    emergency: {
+        parameters: {
+            query?: {
+                tz?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmergencyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmergencyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     app_config: {
         parameters: {
             query?: never;
@@ -4759,6 +5449,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ConceptIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConceptDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    define_concept: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                concept_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefinitionIn"];
             };
         };
         responses: {
