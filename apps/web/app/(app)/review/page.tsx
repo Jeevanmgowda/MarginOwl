@@ -144,7 +144,7 @@ function Review() {
     <div className="mx-auto flex max-w-2xl flex-col">
       <h1 className="sr-only">Review flashcards</h1>
       <p className="mb-4 text-sm text-muted tabular-nums">{plural(session.remaining - index, "card")} left</p>
-      <div className="min-h-56 rounded-md border border-border bg-surface p-5 sm:p-8">
+      <div className="min-h-56 rounded-xl border border-border border-l-4 border-l-rule bg-surface p-5 sm:p-8">
         <Markdown>{card.kind === "cloze" ? hideBlanks(card.front) : card.front}</Markdown>
         {!!card.options.length && !shown && (
           <div role="group" aria-label="Choices" className="mt-5 grid gap-2">
@@ -174,7 +174,7 @@ function Review() {
           </div>
         )}
         {shown && (
-          <div ref={answer} tabIndex={-1} role="group" aria-label="Answer" className="mt-6 border-t border-border pt-6 outline-none">
+          <div ref={answer} tabIndex={-1} role="group" aria-label="Answer" className="owl-answer mt-6 border-t border-border pt-6 outline-none">
             {picked !== null && (
               <p className="mb-3 text-sm font-medium">
                 {picked === card.back ? "You chose the correct answer." : "Not this time. You chose:"}
@@ -228,7 +228,7 @@ function Review() {
                 key={value}
                 disabled={save.isPending}
                 onClick={() => save.mutate(value)}
-                className="min-h-14 flex-col gap-0! px-1"
+                className="min-h-14 flex-col gap-0! px-1!"
                 aria-keyshortcuts={String(value)}
               >
                 {label}

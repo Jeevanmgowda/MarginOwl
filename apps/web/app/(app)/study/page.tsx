@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { ArrowUpRight, BookOpenCheck, CalendarClock, ChartNoAxesCombined, ClipboardList, GitCompare, NotebookPen, Search, Waypoints } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
@@ -21,7 +22,17 @@ const tools = [
   ["search", "Search everything", "Find notes, passages, cards and conversations."],
 ] as const;
 
-function Search() {
+const toolIcons = {
+  teach: BookOpenCheck,
+  compare: GitCompare,
+  exam: ClipboardList,
+  emergency: CalendarClock,
+  forecast: ChartNoAxesCombined,
+  notes: NotebookPen,
+  search: Search,
+};
+
+function SearchForm() {
   const results = useMutation({ meta: { quiet: true }, mutationFn: (q: string) =>
     unwrap(api.GET("/api/v1/study/search", { params: { query: { q } } })) });
   return <>
@@ -63,13 +74,23 @@ function Workspace() {
     {area && <Link href="/study" className="text-primary underline">All study tools</Link>}
     <h1 className="font-serif text-3xl font-semibold">{area?.[1] ?? "Study tools"}</h1>
     {!area ? <div className="grid gap-4 sm:grid-cols-2">
-      {tools.map(([key,title,description]) => <Link key={key} className="border-l-2 border-rule p-4 hover:bg-sunken" href={`/study?tool=${key}`}>
-        <h2 className="font-semibold text-primary">{title}</h2><p className="mt-1 text-sm text-muted">{description}</p>
-      </Link>)}
-      <LinkButton href="/progress/map">Knowledge Map</LinkButton>
+      {[...tools, ["map", "Knowledge Map", "Explore concepts and see which topics to study first."] as const].map(([key, title, description]) => {
+        const Icon = key === "map" ? Waypoints : toolIcons[key];
+        return (
+          <Link key={key} href={key === "map" ? "/progress/map" : `/study?tool=${key}`}
+            className="owl-tool group flex gap-3 rounded-r-md border-l-2 border-rule bg-surface p-4 transition-colors hover:bg-primary-soft">
+            <Icon aria-hidden className="mt-0.5 size-5 shrink-0 text-primary" />
+            <div className="flex-1">
+              <h2 className="font-semibold group-hover:underline">{title}</h2>
+              <p className="mt-1 text-sm leading-relaxed text-muted">{description}</p>
+            </div>
+            <ArrowUpRight aria-hidden className="size-4 shrink-0 text-muted group-hover:text-primary" />
+          </Link>
+        );
+      })}
     </div> : <>
       {guided && provider === "demo" && <p className="bg-sunken p-3 text-sm">Demo mode uses examples. Feedback is illustrative.</p>}
-      {tool === "forecast" ? <Forecast /> : tool === "search" ? <Search /> :
+      {tool === "forecast" ? <Forecast /> : tool === "search" ? <SearchForm /> :
         !subjects.data.length ? <LinkButton href="/library">Create a subject first</LinkButton> :
         tool === "notes" ? <Notebook subjects={subjects.data} docs={docs} /> :
         docs.length < (tool === "compare" ? 2 : 1) ? <LinkButton href="/library">{tool === "compare" ? "Add two documents to compare" : "Add a document first"}</LinkButton> :

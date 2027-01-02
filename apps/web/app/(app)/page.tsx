@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { BookOpen, Brain, CalendarDays, ChevronRight, Sun } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ConceptQuiz, MakeQuiz } from "@/components/make-quiz";
@@ -63,6 +64,7 @@ export default function Today() {
 
   // One recommendation, always with its reason. Memory fades on a schedule, so due cards come first.
   let step: { title: string; reason: string; action: React.ReactNode };
+  let recommendedDocument: string | undefined;
   const task = today?.tasks[0];
   if (today && task) {
     step = {
@@ -115,8 +117,9 @@ export default function Today() {
       action: <ConceptQuiz concept={fading} label="Make a short quiz" />,
     };
   } else if (next) {
+    recommendedDocument = next.id;
     step = {
-      title: `${next.last_opened_at ? "Continue" : "Start"} ${next.title.replace(/\.pdf$/i, "")}`,
+      title: `${next.last_opened_at ? "Continue" : "Start"} ${next.title.replace(/\.(pdf|docx|pptx)$/i, "")}`,
       reason: next.last_opened_at
         ? `No flashcards are due. You stopped on page ${next.last_page} of ${next.page_count}.`
         : "It has been read and is ready for your questions.",
@@ -129,7 +132,7 @@ export default function Today() {
   } else if (firstSubject) {
     const working = resources.data.some((r) => isPending(r.status));
     step = {
-      title: working ? "Your document is being read" : "Upload your first PDF",
+      title: working ? "Your document is being read" : "Upload your first document",
       reason: working
         ? "This usually takes under a minute. You can ask questions as soon as it finishes."
         : "Lecture notes or a textbook chapter both work well. Owl answers from what you upload.",
@@ -156,15 +159,19 @@ export default function Today() {
     };
   }
 
+  const otherReading = opened.filter((r) => r.id !== recommendedDocument);
   return (
-    <div className="space-y-10">
-      <Margin note="Next">
-        {me.data.display_name && <p className="mb-1 text-muted">{greeting(me.data.display_name)}</p>}
-        <h1 className="font-serif text-3xl leading-tight font-semibold sm:text-4xl">{step.title}</h1>
-        <p className="mt-2 max-w-prose text-muted">{step.reason}</p>
+    <div className="space-y-8">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-4">
+        <span className="flex items-center gap-2 font-semibold"><Sun aria-hidden className="size-5 text-primary" /> Today</span>
+        {me.data.display_name && <p className="text-sm wrap-anywhere text-muted">{greeting(me.data.display_name)}</p>}
+      </div>
+      <Margin note="Up next">
+        <h1 className="font-serif text-3xl leading-tight font-semibold sm:text-4xl lg:text-[2.625rem]">{step.title}</h1>
+        <p className="mt-3 max-w-prose leading-relaxed text-muted">{step.reason}</p>
         <div className="mt-5">{step.action}</div>
-        <Link href="/study" className="inline-flex min-h-11 items-center text-primary underline">Study tools</Link>
-        <div className="mt-3">{done.notice}</div>
+
+        <div className="mt-3 empty:hidden">{done.notice}</div>
         {plan.isPending && (
           <p role="status" className="mt-2 text-sm text-muted">
             Loading study plan...
@@ -175,24 +182,34 @@ export default function Today() {
             <ErrorNotice onRetry={() => void plan.refetch()}>{plan.error.message}</ErrorNotice>
           </div>
         )}
-        {!!subjects.data.length && !plan.isPending && !(plan.error && !plan.data) && (
-          <Link href="/plan" className="mt-2 inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4">
-            {today ? "See the whole study plan" : "Make a study plan"}
-          </Link>
-        )}
         {sample.error && <ErrorNotice>{sample.error.message}</ErrorNotice>}
       </Margin>
-      {!!opened.length && (
+      <Margin note="Shortcuts">
+        <div className="flex flex-wrap gap-x-6 gap-y-1">
+          <Link href="/study" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline">
+            <Brain aria-hidden className="size-4" /> Study tools
+          </Link>
+          {!!subjects.data.length && !plan.isPending && !(plan.error && !plan.data) && (
+            <Link href="/plan" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline">
+              <CalendarDays aria-hidden className="size-4" />
+              {today ? "See the whole study plan" : "Make a study plan"}
+            </Link>
+          )}
+        </div>
+      </Margin>
+      {!!otherReading.length && (
         <Margin note="Reading">
           <h2 className="sr-only">Continue reading</h2>
           <ul className="divide-y divide-border">
-            {opened.slice(0, 4).map((r) => (
+            {otherReading.slice(0, 4).map((r) => (
               <li key={r.id}>
-                <Link href={`/read/${r.id}`} className="flex min-h-12 items-center justify-between gap-4 py-2 hover:text-primary">
-                  <span className="truncate font-medium">{r.title}</span>
+                <Link href={`/read/${r.id}`} className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 rounded-md py-3 hover:bg-sunken hover:text-primary sm:px-2">
+                  <BookOpen aria-hidden className="hidden size-5 text-accent sm:block" />
+                  <span className="min-w-0 flex-auto basis-40 font-medium wrap-anywhere">{r.title}</span>
                   <span className="shrink-0 text-sm text-muted tabular-nums">
                     Page {r.last_page} of {r.page_count}
                   </span>
+                  <ChevronRight aria-hidden className="ml-auto size-4 text-muted" />
                 </Link>
               </li>
             ))}
@@ -205,11 +222,12 @@ export default function Today() {
           <ul className="divide-y divide-border">
             {exams.map((s) => (
               <li key={s.id}>
-                <Link href={`/library/${s.id}`} className="flex min-h-12 items-center justify-between gap-4 py-2 hover:text-primary">
-                  <span className="truncate font-medium">{s.name}</span>
+                <Link href={`/library/${s.id}`} className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 rounded-md py-3 hover:bg-sunken hover:text-primary sm:px-2">
+                  <span className="min-w-0 flex-auto basis-40 font-medium wrap-anywhere">{s.name}</span>
                   <span className="shrink-0 text-sm text-muted">
                     {inDays(daysUntil(s.exam_date!))} · {shortDate(s.exam_date!)}
                   </span>
+                  <ChevronRight aria-hidden className="ml-auto size-4 text-muted" />
                 </Link>
               </li>
             ))}

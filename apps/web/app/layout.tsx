@@ -12,6 +12,7 @@ const devanagari = Noto_Sans_Devanagari({ subsets: ["devanagari"], variable: "--
 export const metadata: Metadata = {
   title: { default: "MarginOwl", template: "%s · MarginOwl" },
   description: "Understand anything. Remember what matters.",
+  icons: "/icons/192.png", // without it browsers ask for /favicon.ico
 };
 
 export const viewport: Viewport = {

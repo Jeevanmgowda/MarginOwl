@@ -1,10 +1,11 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { CircleCheck, Download, FileText, Loader2, Pencil, Trash2, Upload } from "lucide-react";
+import { Camera, CircleCheck, Download, FileText, Loader2, Pencil, Trash2, Upload } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { PhotoDialog } from "@/components/photo-dialog";
 import { SavedPassages } from "@/components/saved-passages";
 import { SubjectDialog } from "@/components/subject-dialog";
 import { Button, ConfirmDelete, ErrorNotice, IconButton, LinkButton, Skeleton } from "@/components/ui";
@@ -51,9 +52,9 @@ function ResourceRow({ resource: r }: { resource: Resource }) {
         {r.status_detail && <p className="mt-1 text-sm">{r.status_detail}</p>}
         {keep.error && <p role="alert" className="mt-1 text-sm text-error">{keep.error.message}</p>}
         {retry.error && <p className="mt-1 text-sm text-error">{retry.error.message}</p>}
-        {r.status === "failed" && (
+        {r.can_retry && (
           <Button className="mt-2" busy={retry.isPending} onClick={() => retry.mutate()}>
-            Try again
+            {r.waiting_pages ? "Read more pages" : "Try again"}
           </Button>
         )}
       </div>
@@ -95,6 +96,7 @@ export default function SubjectPage() {
   const { data: config } = useQuery(configQuery);
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [photographing, setPhotographing] = useState(false);
   const [dragging, setDragging] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const subject = subjects.data?.find((s) => s.id === id);
@@ -182,7 +184,7 @@ export default function SubjectPage() {
         <input
           ref={input}
           type="file"
-          accept="application/pdf,.pdf"
+          accept=".pdf,.docx,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation"
           multiple
           hidden
           onChange={(e) => {
@@ -192,11 +194,16 @@ export default function SubjectPage() {
         />
         <Button variant="primary" busy={upload.isPending} onClick={() => input.current?.click()}>
           {!upload.isPending && <Upload aria-hidden className="size-4" />}
-          {upload.isPending ? "Uploading" : "Upload PDF"}
+          {upload.isPending ? "Uploading" : "Upload files"}
         </Button>
+        {config?.text_recognition && (
+          <Button onClick={() => setPhotographing(true)}>
+            <Camera aria-hidden className="size-4" /> Add photos
+          </Button>
+        )}
         <p className="text-sm text-muted">
           <span className="hidden md:inline">Or drop files here. </span>
-          PDFs with selectable text, up to {fileSize(config?.max_upload_bytes ?? 25 * 1024 * 1024)}.
+          PDF, Word (.docx) or PowerPoint (.pptx), up to {fileSize(config?.max_upload_bytes ?? 25 * 1024 * 1024)}.
         </p>
       </section>
       {upload.error && <ErrorNotice>{upload.error.message}</ErrorNotice>}
@@ -209,11 +216,12 @@ export default function SubjectPage() {
           ))}
         </ul>
       ) : (
-        <p className="mt-2 text-muted">Nothing here yet. Upload a PDF to start asking questions about it.</p>
+        <p className="mt-2 text-muted">Nothing here yet. Upload a document to start asking questions about it.</p>
       )}
 
       <SavedPassages subjectId={id} />
 
+      <PhotoDialog subjectId={id} open={photographing} onClose={() => setPhotographing(false)} />
       <SubjectDialog open={editing} onClose={() => setEditing(false)} subject={subject} />
       <ConfirmDelete
         open={confirming}

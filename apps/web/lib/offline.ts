@@ -13,22 +13,24 @@ type Saved = {
   unsent?: number;
   positionRev?: number;
   bookmarkRev?: number;
+  refreshRev?: number;
   pending?: Record<number, boolean>;
 };
 
-type Meta = { notes?: {title: string; body: string}[]; key: "notes" | "plan" | "user" | "revision" | "cleanup"; id?: string; value?: number; plan?: Plan; savedAt?: number };
+type Meta = { notes?: { title: string; body: string }[]; key: "notes" | "plan" | "user" | "revision" | "cleanup"; id?: string; value?: number; plan?: Plan; savedAt?: number };
 
 const db = new Dexie("marginowl") as Dexie & {
   cards: EntityTable<Card, "id">;
   outbox: EntityTable<Pending, "operation_id">;
   owner: EntityTable<Meta, "key">;
   documents: EntityTable<Saved, "id">;
-  files: EntityTable<{ id: string; file: Blob }, "id">; // apart, so that a list never loads them
+  files: EntityTable<{ id: string; file: Blob; version?: string }, "id">; // apart, so that a list never loads them
 };
 db.version(1).stores({ cards: "id", outbox: "operation_id, user_id", owner: "key" });
 db.version(2).stores({ documents: "id", files: "id" });
 
 const WAIT = 8000;
+const DOWNLOAD = 180_000; // a whole document on a slow connection
 const BATCH = 50; // like the server
 
 /** A weak connection can hang for minutes. A late reply does no harm, because every review has its own id. */
@@ -246,7 +248,7 @@ export async function loadNotes() {
   if (me && epoch !== undefined) {
     const notes = all.map(n => {
       const { title, body } = n.versions[n.versions.length - 1]!;
-      return {title, body};
+      return { title, body };
     });
     await db.transaction("rw", db.owner, async () => {
       if (epoch !== await cleanup()) return;
@@ -373,7 +375,7 @@ export async function keepDocument(resource: Resource) {
     await db.transaction("rw", db.documents, db.files, db.owner, async () => {
       // The student may have signed out during the download.
       if (!user || (await owner()) !== user || (await cleanup()) !== startCleanup) throw new Error("Sign in again to save this document.");
-      await db.files.put({ id, file });
+      await db.files.put({ id, file, version: resource.file_version });
       await db.documents.put({ id, resource, marks });
     });
   } catch (error) {
@@ -394,7 +396,7 @@ export async function savedDocuments(): Promise<Resource[]> {
   return (await db.documents.toArray()).map((d) => d.resource);
 }
 
-/** The file never changes, so a saved one is used without asking the server. */
+/** The pages never change, so a saved file is used without asking the server. */
 export async function documentFile(id: string, signal?: AbortSignal): Promise<Blob> {
   const saved = (await owner().catch(() => undefined)) && (await db.files.get(id));
   return saved ? saved.file : downloadFile(id, signal);
@@ -472,8 +474,21 @@ export async function keepPosition(id: string, last_page: number, sent = false) 
   });
 }
 
+let documentSync: Promise<void> | null = null;
+
 /** Sends pages reached offline, and brings the saved copies up to date. */
-export async function syncDocuments() {
+export function syncDocuments(): Promise<void> {
+  const previous = documentSync;
+  const next = (previous ? previous.catch(() => undefined) : Promise.resolve())
+    .then(() => runSyncDocuments())
+    .finally(() => {
+      if (documentSync === next) documentSync = null;
+    });
+  documentSync = next;
+  return next;
+}
+
+async function runSyncDocuments(retries = 1): Promise<void> {
   const [user, startCleanup] = await db.transaction("r", db.owner, async () => [await owner(), await cleanup()]);
   if (!user || !(await db.documents.count())) return;
   const stillSame = async () => (await owner()) === user && (await cleanup()) === startCleanup;
@@ -495,7 +510,9 @@ export async function syncDocuments() {
     if (!ok) return;
   }
   if (!(await stillSame())) return;
-  const startRevs = new Map((await db.documents.toArray()).map((d) => [d.id, d.positionRev ?? 0]));
+  const startDocs = await db.documents.toArray();
+  const startRevs = new Map(startDocs.map((d) => [d.id, d.positionRev ?? 0]));
+  const startRefreshRevs = new Map(startDocs.map((d) => [d.id, d.refreshRev ?? 0]));
   const listed = new Map((await soon(unwrap(api.GET("/api/v1/resources")))).map((r) => [r.id, r]));
   if (!(await stillSame())) return;
   for (const { id } of await db.documents.toArray()) {
@@ -511,23 +528,50 @@ export async function syncDocuments() {
       if (!ok) return;
     } else {
       const startBookmarkRev = (await db.documents.get(id))?.bookmarkRev ?? 0;
+      const startRefreshRev = startRefreshRevs.get(id) ?? 0;
       const marks = await soon(loadMarks(id));
-      const ok = await db.transaction("rw", db.documents, db.owner, async () => {
-        if (!(await stillSame())) return false;
-        const current = await db.documents.get(id);
-        if (!current) return true;
-        const changed = current.unsent !== undefined || (current.positionRev ?? 0) !== (startRevs.get(id) ?? 0);
-        const next = changed
-          ? { ...resource, last_page: current.unsent !== undefined ? current.unsent : current.resource.last_page }
-          : resource;
-        const nextMarks =
-          (current.bookmarkRev ?? 0) !== startBookmarkRev
-            ? { ...marks, bookmarks: current.marks.bookmarks }
-            : localMarks(marks, current.pending);
-        await db.documents.update(id, { resource: next, marks: nextMarks });
-        return true;
-      });
-      if (!ok) return;
+      // Recognising more pages of a scan gives the server a new file (and file_version).
+      const old = await db.files.get(id);
+      const readable = resource.status === "ready" || resource.status === "partial";
+      const stale = resource.file_version
+        ? old?.version !== resource.file_version
+        : old?.file.size !== resource.size_bytes;
+      const file =
+        readable && stale
+          ? await downloadFile(id, AbortSignal.timeout(DOWNLOAD)).catch(() => undefined) // the next sync tries again
+          : undefined;
+      const commit = (withFile: boolean) =>
+        db.transaction("rw", db.documents, db.files, db.owner, async (): Promise<"ok" | "stopped" | "conflict"> => {
+          if (!(await stillSame())) return "stopped";
+          const current = await db.documents.get(id);
+          if (!current) return "ok";
+          if ((current.refreshRev ?? 0) !== startRefreshRev) return "conflict";
+          if (withFile && file && (await db.files.get(id))) {
+            await db.files.put({ id, file, version: resource.file_version });
+          }
+          const changed = current.unsent !== undefined || (current.positionRev ?? 0) !== (startRevs.get(id) ?? 0);
+          const next = changed
+            ? { ...resource, last_page: current.unsent !== undefined ? current.unsent : current.resource.last_page }
+            : resource;
+          const nextMarks =
+            (current.bookmarkRev ?? 0) !== startBookmarkRev
+              ? { ...marks, bookmarks: current.marks.bookmarks }
+              : localMarks(marks, current.pending);
+          await db.documents.update(id, { resource: next, marks: nextMarks, refreshRev: startRefreshRev + 1 });
+          return "ok";
+        });
+      let result: "ok" | "stopped" | "conflict" = "ok";
+      try {
+        result = await commit(true);
+      } catch (error) {
+        if (!file || !/quota/i.test(`${(error as Error).name} ${(error as { inner?: Error }).inner?.name}`)) throw error;
+        result = await commit(false);
+      }
+      if (result === "stopped") return;
+      if (result === "conflict") {
+        if (retries > 0) return runSyncDocuments(retries - 1);
+        throw new ApiError("Document sync conflicted with another update. Try again.", 409);
+      }
     }
   }
 }
@@ -550,8 +594,10 @@ async function practiceBatch(deckId: string | null): Promise<Due> {
   const cards = (await db.cards.toArray()).filter((c) => latest.has(c.id) && (!deckId || c.deck_id === deckId));
   if (!cards.length) throw new Error("No pending reviews in this deck. Switch to all cards to practise another deck.");
   cards.sort((a, b) => latest.get(a.id)! - latest.get(b.id)!);
-  return { total: Math.min(BATCH, cards.length), next_due_at: null, offline: true,
-    cards: cards.slice(0, BATCH).map((c) => ({ ...c, next_intervals: {} })) };
+  return {
+    total: Math.min(BATCH, cards.length), next_due_at: null, offline: true,
+    cards: cards.slice(0, BATCH).map((c) => ({ ...c, next_intervals: {} }))
+  };
 }
 
 async function savedDue(deckId: string | null): Promise<Due> {

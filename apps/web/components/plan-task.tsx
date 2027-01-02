@@ -8,7 +8,7 @@ import { followUp } from "@/lib/queries";
 import { MakeQuiz } from "./make-quiz";
 import { Button, ErrorNotice, LinkButton } from "./ui";
 
-export const topicName = (t: PlanTopic) => t.chapter || t.resource_title.replace(/\.pdf$/i, "");
+export const topicName = (t: PlanTopic) => t.chapter || t.resource_title.replace(/\.(pdf|docx|pptx)$/i, "");
 
 export function taskTitle({ kind, cards, topic }: PlanTask) {
   if (!topic) return `Review ${plural(cards, "flashcard")}`;

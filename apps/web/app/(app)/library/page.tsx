@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { ChevronRight, FolderOpen, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -14,9 +14,12 @@ export default function Library() {
   const router = useRouter();
   const { data, error, refetch } = useQuery(subjectsQuery);
   const [creating, setCreating] = useState(false);
+  const [query, setQuery] = useState("");
+  const term = query.trim().toLowerCase();
+  const matches = data?.filter((subject) => subject.name.toLowerCase().includes(term));
   return (
     <>
-      <div className="mb-6 flex items-center justify-between gap-4">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <h1 className="font-serif text-3xl font-semibold">Library</h1>
         <Button variant="primary" onClick={() => setCreating(true)}>
           <Plus aria-hidden className="size-4" /> New subject
@@ -27,16 +30,34 @@ export default function Library() {
       {data?.length === 0 && (
         <p className="text-muted">No subjects yet. Create one for each course, then upload its notes.</p>
       )}
+      {!!data?.length && (data.length > 1 || query) && (
+        <div className="mb-5">
+          <label className="relative block">
+            <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
+            <input type="search" className="control pl-10!" aria-label="Filter subjects" placeholder="Filter subjects by name"
+              value={query} onChange={(event) => setQuery(event.target.value)} />
+          </label>
+          <p role="status" className="mt-2 text-sm text-muted empty:hidden">
+            {term && (matches?.length ? plural(matches.length, "subject") : "No matching subjects. Try a shorter name.")}
+          </p>
+        </div>
+      )}
       <ul className="divide-y divide-border border-y border-border empty:border-0">
-        {data?.map((s) => (
+        {matches?.map((s) => (
           <li key={s.id}>
-            <Link href={`/library/${s.id}`} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-4 hover:text-primary">
-              <span className="min-w-0 text-lg font-medium break-words">{s.name}</span>
+            <Link href={`/library/${s.id}`} className="group flex items-center gap-3 rounded-md py-4 hover:bg-sunken sm:px-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-md bg-primary-soft text-primary">
+                <FolderOpen aria-hidden className="size-5" />
+              </span>
+              <div className="min-w-0 flex-1">
+              <span className="block text-lg font-medium wrap-anywhere group-hover:text-primary">{s.name}</span>
               <span className="text-sm text-muted">
                 {plural(s.resource_count, "document")}, {plural(s.card_count, "flashcard")}
                 {s.due_count > 0 && `, ${s.due_count} due`}
                 {s.exam_date && daysUntil(s.exam_date) >= 0 && `. Exam: ${inDays(daysUntil(s.exam_date)).toLowerCase()}`}
               </span>
+              </div>
+              <ChevronRight aria-hidden className="size-4 shrink-0 text-muted group-hover:text-primary" />
             </Link>
           </li>
         ))}

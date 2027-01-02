@@ -3,17 +3,17 @@
 import { AlertCircle, Loader2, X } from "lucide-react";
 import Link from "next/link";
 import { Dialog as RadixDialog } from "radix-ui";
-import type { ComponentProps, ReactNode } from "react";
+import { useRef, type ComponentProps, type ReactNode } from "react";
 
 const variants = {
   primary: "bg-primary text-on-primary hover:bg-primary-hover",
-  secondary: "border border-strong bg-surface text-text hover:bg-sunken",
-  ghost: "text-text hover:bg-sunken",
-  danger: "border border-error text-error hover:bg-sunken",
+  secondary: "border border-strong bg-surface text-text hover:bg-sunken active:bg-primary-soft",
+  ghost: "text-text hover:bg-sunken active:bg-primary-soft",
+  danger: "border border-error text-error hover:bg-error/10",
 };
 
 export const buttonClass = (variant: keyof typeof variants = "secondary", extra = "") =>
-  `inline-flex min-h-11 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium transition-colors duration-150 disabled:opacity-55 ${variants[variant]} ${extra}`;
+  `owl-press inline-flex min-h-11 max-w-full wrap-anywhere py-2 [&>svg]:shrink-0 items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold transition-colors duration-150 disabled:opacity-55 ${variants[variant]} ${extra}`;
 
 export function Button({
   variant,
@@ -37,7 +37,7 @@ export function IconButton({ label, className = "", ...props }: ComponentProps<"
       aria-label={label}
       title={label}
       {...props}
-      className={`inline-flex size-11 shrink-0 items-center justify-center rounded-md transition-colors duration-150 hover:bg-sunken disabled:opacity-45 ${className}`}
+      className={`owl-press inline-flex size-11 shrink-0 items-center justify-center rounded-md transition-colors duration-150 hover:bg-sunken active:bg-primary-soft disabled:opacity-45 ${className}`}
     />
   );
 }
@@ -58,11 +58,11 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 
 export function ErrorNotice({ children, onRetry }: { children: ReactNode; onRetry?: () => void }) {
   return (
-    <div role="alert" className="flex items-start gap-2 rounded-md border border-error bg-surface p-3 text-sm">
+    <div role="alert" className="flex flex-wrap items-start gap-2 rounded-md border-l-4 border-error bg-error/5 p-3 text-sm">
       <AlertCircle aria-hidden className="mt-0.5 size-4 shrink-0 text-error" />
-      <div className="flex-1">{children}</div>
+      <div className="min-w-32 flex-1 wrap-anywhere">{children}</div>
       {onRetry && (
-        <button type="button" onClick={onRetry} className="-my-2 min-h-9 px-2 font-medium text-primary underline-offset-4 hover:underline">
+        <button type="button" onClick={onRetry} className="-my-2 min-h-11 px-2 font-medium text-primary underline-offset-4 hover:underline">
           Try again
         </button>
       )}
@@ -94,17 +94,28 @@ export function Dialog({
   description?: string;
   children: ReactNode;
 }) {
+  const opener = useRef<HTMLElement | null>(null);
   return (
     <RadixDialog.Root open={open} onOpenChange={(next) => !next && onClose()}>
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
+        <RadixDialog.Overlay className="owl-overlay fixed inset-0 z-50 bg-black/45 backdrop-blur-xs" />
         <RadixDialog.Content
+          onOpenAutoFocus={() => {
+            // Shared dialogs are controlled externally, without a Radix Trigger.
+            opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+          }}
+          onCloseAutoFocus={(event) => {
+            const target = opener.current;
+            if (!target?.isConnected || target === document.body) return;
+            event.preventDefault();
+            if (document.activeElement === document.body) target.focus({ preventScroll: true });
+          }}
           {...(description ? {} : { "aria-describedby": undefined })}
-          className="fixed inset-x-0 bottom-0 z-50 max-h-[92dvh] overflow-y-auto rounded-t-xl bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-raised sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:w-full sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl"
+          className="owl-dialog fixed inset-x-0 bottom-0 z-50 max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-xl bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-raised sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:w-full sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl"
         >
-          <div className="mb-4 flex items-start justify-between gap-3">
+          <div className="mb-5 flex items-start justify-between gap-3 border-b border-border pb-4">
             <div>
-              <RadixDialog.Title className="text-lg font-semibold">{title}</RadixDialog.Title>
+              <RadixDialog.Title className="font-serif text-2xl font-semibold">{title}</RadixDialog.Title>
               {description && (
                 <RadixDialog.Description className="mt-1 text-sm text-muted">{description}</RadixDialog.Description>
               )}
@@ -141,7 +152,7 @@ export function ConfirmDelete({
   return (
     <Dialog open={open} onClose={onClose} title={title} description={description}>
       {mutation.error && <ErrorNotice>{mutation.error.message}</ErrorNotice>}
-      <div className="mt-4 flex justify-end gap-2">
+      <div className="mt-4 flex flex-wrap justify-end gap-2">
         <Button onClick={onClose}>Keep it</Button>
         <Button variant="danger" busy={mutation.isPending} onClick={() => mutation.mutate()}>
           {action}
@@ -154,8 +165,8 @@ export function ConfirmDelete({
 /** The signature layout: a fact in the margin, a teal rule, then the content. */
 export function Margin({ note, children }: { note: ReactNode; children: ReactNode }) {
   return (
-    <section className="grid gap-x-6 md:grid-cols-[8rem_1fr]">
-      <div className="pb-2 text-sm text-muted tabular-nums md:pt-1 md:text-right">{note}</div>
+    <section className="grid min-w-0 gap-x-5 lg:grid-cols-[8rem_minmax(0,1fr)]">
+      <div className="pb-2 text-sm font-medium text-muted tabular-nums lg:pt-1 lg:text-right">{note}</div>
       <div className="min-w-0 border-l-2 border-rule pl-4 md:pl-6">{children}</div>
     </section>
   );

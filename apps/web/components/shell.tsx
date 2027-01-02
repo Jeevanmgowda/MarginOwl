@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { BarChart3, BookOpen, Brain, CalendarDays, Check, Layers, ListChecks, LogOut, Settings, Sun, UserRound, type LucideIcon } from "lucide-react";
+import { BarChart3, BookOpen, Brain, CalendarDays, Check, ChevronsUpDown, Folder, Search, Layers, ListChecks, LogOut, Settings, Sun, UserRound, type LucideIcon } from "lucide-react";
 import { useTheme } from "next-themes";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -40,15 +40,18 @@ function AccountMenu({ compact }: { compact?: boolean }) {
       <DropdownMenu.Trigger
         className={`flex min-h-11 items-center gap-2 rounded-md px-3 text-sm hover:bg-sunken ${compact ? "" : "w-full"}`}
       >
-        <UserRound aria-hidden className="size-5 shrink-0" />
+        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-soft text-primary">
+          <UserRound aria-hidden className="size-4" />
+        </span>
         <span className="sr-only">Account and settings</span>
         {!compact && <span className="truncate text-muted">{me?.email}</span>}
+        {!compact && <ChevronsUpDown aria-hidden className="ml-auto size-4 shrink-0 text-muted" />}
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
           align={compact ? "end" : "start"}
           sideOffset={6}
-          className="z-50 w-60 rounded-md border border-border bg-surface p-1 shadow-raised"
+          className="owl-menu z-50 w-60 rounded-md border border-border bg-surface p-1 shadow-raised"
         >
           {compact && <DropdownMenu.Label className="truncate px-3 py-2 text-sm text-muted">{me?.email}</DropdownMenu.Label>}
           <DropdownMenu.RadioGroup value={theme} onValueChange={setTheme} aria-label="Theme">
@@ -84,7 +87,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const { data: due } = useQuery(dueQuery);
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
   return (
-    <div data-shell className="min-h-dvh md:grid md:grid-cols-[15rem_1fr]">
+    <div data-shell className="min-h-dvh md:grid md:grid-cols-[15rem_minmax(0,1fr)]">
       <a
         href="#main"
         className="sr-only z-50 rounded-md bg-primary px-4 py-3 text-on-primary focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
@@ -92,29 +95,37 @@ export function Shell({ children }: { children: React.ReactNode }) {
         Skip to content
       </a>
 
-      <header className="flex items-center justify-between border-b border-border px-4 pt-[env(safe-area-inset-top)] md:hidden">
+      <header className="flex items-center justify-between bg-surface border-b border-border px-4 pt-[env(safe-area-inset-top)] md:hidden">
         <Link href="/" className="flex min-h-14 items-center gap-2 font-semibold">
-          <Owl /> MarginOwl
+          <Owl className="size-8 text-primary" /> MarginOwl
         </Link>
-        <AccountMenu compact />
+        <div className="flex items-center">
+          <Link href="/study?tool=search" aria-label="Find study material" className="grid size-11 place-items-center rounded-md hover:bg-sunken">
+            <Search aria-hidden className="size-5" />
+          </Link>
+          <AccountMenu compact />
+        </div>
       </header>
 
-      <aside className="sticky top-0 hidden h-dvh flex-col border-r border-border p-3 md:flex">
-        <Link href="/" className="mb-4 flex min-h-11 items-center gap-2 px-3 font-semibold">
-          <Owl /> MarginOwl
+      <aside className="sticky top-0 hidden h-dvh flex-col overflow-y-auto bg-surface border-r border-border p-3 md:flex">
+        <Link href="/" className="mb-4 flex min-h-14 items-center gap-2 px-3 text-xl font-semibold tracking-tight">
+          <Owl className="size-8 text-primary" /> MarginOwl
+        </Link>
+        <Link href="/study?tool=search" className="mb-4 flex min-h-11 shrink-0 items-center gap-3 rounded-md border border-border bg-background px-3 text-sm text-muted hover:border-strong hover:text-text">
+          <Search aria-hidden className="size-4" /> Find study material
         </Link>
         <nav aria-label="Main">
-          <ul className="space-y-0.5">
+          <ul className="space-y-1">
             {NAV.map(({ href, label, icon: Icon }) => (
               <li key={href}>
                 <Link
                   href={href}
                   aria-current={isActive(href) ? "page" : undefined}
-                  className="flex min-h-11 items-center gap-3 rounded-md px-3 text-sm hover:bg-sunken aria-[current=page]:bg-primary-soft aria-[current=page]:font-medium"
+                  className="flex min-h-11 items-center gap-3 rounded-md px-3 text-sm transition-colors hover:bg-sunken aria-[current=page]:bg-primary-soft aria-[current=page]:font-semibold aria-[current=page]:text-primary"
                 >
                   <Icon aria-hidden className="size-5" /> {label}
                   {href === "/cards" && !!due?.total && (
-                    <span className="ml-auto text-xs text-muted tabular-nums">{due.total} due</span>
+                    <span className="ml-auto rounded-full bg-background px-2 py-1 text-xs text-muted tabular-nums">{due.total} due</span>
                   )}
                 </Link>
               </li>
@@ -122,8 +133,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </ul>
         </nav>
         {!!subjects?.length && (
-          <nav aria-labelledby="subjects-heading" className="mt-6 min-h-0 flex-1 overflow-y-auto">
-            <h2 id="subjects-heading" className="px-3 pb-1 text-xs font-medium text-muted">
+          <nav aria-labelledby="subjects-heading" className="mt-5 min-h-32 flex-1 overflow-y-auto border-t border-border pt-4">
+            <h2 id="subjects-heading" className="px-3 pb-2 text-xs font-semibold tracking-widest text-muted uppercase">
               Subjects
             </h2>
             <ul>
@@ -132,8 +143,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   <Link
                     href={`/library/${s.id}`}
                     aria-current={pathname === `/library/${s.id}` ? "page" : undefined}
-                    className="flex min-h-10 items-center rounded-md px-3 text-sm hover:bg-sunken aria-[current=page]:font-medium"
+                    className="flex min-h-11 items-center gap-3 rounded-md px-3 text-sm hover:bg-sunken aria-[current=page]:bg-sunken aria-[current=page]:font-medium"
                   >
+                    <Folder aria-hidden className="size-4 shrink-0 text-muted" />
                     <span className="truncate">{s.name}</span>
                   </Link>
                 </li>
@@ -141,7 +153,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </ul>
           </nav>
         )}
-        <div className="mt-auto pt-2">
+        <div className="mt-auto border-t border-border pt-2">
           <AccountMenu />
         </div>
       </aside>
@@ -165,7 +177,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <Link
                 href={href}
                 aria-current={isActive(href) ? "page" : undefined}
-                className="flex min-h-14 flex-col items-center justify-center gap-1 text-xs text-muted aria-[current=page]:font-medium aria-[current=page]:text-primary"
+                className="flex min-h-14 flex-col border-t-2 border-transparent aria-[current=page]:border-primary aria-[current=page]:bg-primary-soft items-center justify-center gap-1 text-xs tracking-tight text-muted aria-[current=page]:font-medium aria-[current=page]:text-primary"
               >
                 <Icon aria-hidden className="size-5" /> {label}
               </Link>

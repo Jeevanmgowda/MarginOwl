@@ -38,7 +38,7 @@ function Choice<K extends string>({
       aria-label={label}
       value={value}
       onChange={(e) => onChange(e.target.value as K)}
-      className="min-h-11 min-w-0 flex-1 rounded-md border border-border bg-surface px-2 text-sm lg:min-h-9"
+      className="min-h-11 min-w-0 flex-1 rounded-md border border-strong bg-surface px-2 text-base lg:text-sm"
     >
       {(Object.entries(options) as [K, string][]).map(([key, text]) => (
         <option key={key} value={key}>
@@ -281,7 +281,7 @@ export function Copilot({
                 submit();
               }
             }}
-            placeholder={selection ? "Ask about the selected text" : "Explain deadlocks from this PDF"}
+            placeholder={selection ? "Ask about the selected text" : "Explain deadlocks from this document"}
             className="control resize-none"
           />
           {live ? (

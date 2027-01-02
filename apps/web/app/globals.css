@@ -44,12 +44,55 @@
   h2,
   h3 {
     text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  h1 {
+    letter-spacing: -0.025em;
+  }
+  :where(button, a, summary) {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  :where(button, a, input, textarea, select, summary) {
+    scroll-margin-block: 5rem;
+  }
+  :where(input, progress) {
+    accent-color: var(--primary);
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  button[aria-busy="true"] {
+    cursor: progress;
+  }
+  @media (pointer: coarse) {
+    :where(summary) {
+      min-height: 44px;
+      padding-block: 10px;
+    }
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--primary) 22%, transparent);
   }
 }
 
 /* Form controls. 16px text stops iOS from zooming in on focus. */
 @utility control {
-  @apply min-h-11 w-full rounded-md border border-strong bg-surface px-3 py-2 text-base text-text placeholder:text-muted;
+  @apply min-h-11 w-full rounded-md border border-strong bg-surface px-3 py-2 text-base text-text placeholder:text-muted transition-colors duration-150;
+  &:enabled:hover {
+    border-color: var(--primary);
+  }
+  &:focus {
+    border-color: var(--primary);
+    outline: 3px solid color-mix(in srgb, var(--primary) 24%, transparent);
+    outline-offset: 1px;
+  }
+  &:disabled {
+    @apply cursor-not-allowed bg-sunken text-muted;
+  }
+  &[aria-invalid="true"] {
+    border-color: var(--error);
+  }
 }
 
 /* Rendered Markdown from answers and flashcards. */
@@ -104,6 +147,80 @@
 }
 .pdf-page mark.saved {
   background: var(--highlight-saved);
+}
+
+/* Keep motion opt-in. Radix waits for distinct exit animations before unmount. */
+@media (prefers-reduced-motion: no-preference) {
+  .owl-press {
+    transition-property: color, background-color, border-color, scale;
+  }
+  .owl-press:active:not(:disabled) {
+    scale: 0.98;
+  }
+
+  .owl-tool > svg:last-child {
+    transition: translate 180ms ease-out;
+  }
+  .owl-tool:focus-visible > svg:last-child {
+    translate: 2px -2px;
+  }
+  @media (hover: hover) {
+    .owl-tool:hover > svg:last-child {
+      translate: 2px -2px;
+    }
+  }
+
+  .owl-menu {
+    transform-origin: var(--radix-dropdown-menu-content-transform-origin);
+  }
+  .owl-dialog {
+    --owl-offset: 24px;
+    --owl-scale: 1;
+  }
+  @media (min-width: 40rem) {
+    .owl-dialog {
+      --owl-offset: 6px;
+      --owl-scale: 0.98;
+    }
+  }
+
+  .owl-overlay[data-state="open"] {
+    animation: owl-fade 180ms ease-out;
+  }
+  .owl-menu[data-state="open"],
+  .owl-dialog[data-state="open"] {
+    animation: owl-open 210ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .owl-menu[data-state="closed"],
+  .owl-dialog[data-state="closed"] {
+    animation: owl-close 150ms ease-in forwards;
+  }
+  .owl-overlay[data-state="closed"] {
+    animation: owl-dismiss 150ms ease-in forwards;
+  }
+  .owl-answer {
+    animation: owl-fade 180ms ease-out;
+  }
+}
+
+@keyframes owl-fade {
+  from { opacity: 0; }
+}
+@keyframes owl-dismiss {
+  to { opacity: 0; }
+}
+/* Use transform independently of Tailwind's translate for centered dialogs. */
+@keyframes owl-open {
+  from {
+    opacity: 0;
+    transform: translateY(var(--owl-offset, 0px)) scale(var(--owl-scale, 0.96));
+  }
+}
+@keyframes owl-close {
+  to {
+    opacity: 0;
+    transform: translateY(var(--owl-offset, 0px)) scale(var(--owl-scale, 0.96));
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

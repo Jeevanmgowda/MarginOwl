@@ -128,7 +128,6 @@ function Reader({ resource }: { resource: Resource }) {
     if (last_page === null) return;
     unsavedPage.current = null;
     queryClient.setQueryData(resourceQuery(resource.id).queryKey, (r) => r && { ...r, last_page });
-    void keepPosition(resource.id, last_page).catch(() => undefined);
     void api
       .PUT("/api/v1/resources/{resource_id}/position", {
         params: { path: { resource_id: resource.id } },
@@ -145,9 +144,11 @@ function Reader({ resource }: { resource: Resource }) {
   useEffect(() => {
     if (returnTo !== null) return;
     unsavedPage.current = page;
+    // At once, because a page that is closing cannot finish a write.
+    void keepPosition(resource.id, page).catch(() => undefined);
     const timer = setTimeout(savePosition, 500);
     return () => clearTimeout(timer);
-  }, [page, returnTo, savePosition]);
+  }, [page, resource.id, returnTo, savePosition]);
 
   useEffect(() => {
     window.addEventListener("pagehide", savePosition);
