@@ -1,4 +1,4 @@
-"""Hybrid retrieval: PostgreSQL full-text search plus pgvector, merged with reciprocal rank fusion."""
+"""Hybrid retrieval: full-text search plus vector search, merged with reciprocal rank fusion."""
 
 import logging
 import math
@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from app import ai
 from app.config import get_settings
 from app.models import Resource, ResourceChunk
+from app.vectors import Scope, nearest
 
 log = logging.getLogger(__name__)
 
@@ -209,14 +210,9 @@ def retrieve(
     if settings.embedding_model and settings.embedding_api_key:
         try:
             vector = ai._embed([question])[0]
-            distance = chunk.embedding.cosine_distance(vector)
-            nearest = db.execute(
-                select(chunk.id, distance)
-                .where(*where, chunk.embedding_model == settings.embedding_model)
-                .order_by(distance)
-                .limit(CANDIDATES)
-            ).all()
-            close = [cid for cid, d in nearest if 1 - d >= settings.min_vector_similarity]
+            scope = Scope(user_id, tuple(resource_ids), tuple(where[2:]))
+            found = nearest(db, scope, vector, CANDIDATES)
+            close = [cid for cid, similarity in found if similarity >= settings.min_vector_similarity]
             semantic_match = bool(close)
             for rank, chunk_id in enumerate(close, start=1):
                 scores[chunk_id] = scores.get(chunk_id, 0) + 1 / (RRF_K + rank)

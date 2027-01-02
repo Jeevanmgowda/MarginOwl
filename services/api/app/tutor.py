@@ -37,7 +37,7 @@ def used_today(db: Db, user_id: uuid.UUID) -> tuple[int, int, int]:
     answers, cards, quizzes = db.execute(
         select(
             func.count().filter(UsageEvent.kind == "answer"),
-            func.coalesce(func.sum(UsageEvent.card_count), 0),
+            func.coalesce(func.sum(UsageEvent.card_count).filter(UsageEvent.kind == "cards"), 0),
             func.count().filter(UsageEvent.kind == "quiz"),
         ).where(UsageEvent.user_id == user_id, UsageEvent.created_at >= start_of_today())
     ).one()

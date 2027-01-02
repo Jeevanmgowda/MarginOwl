@@ -1,24 +1,61 @@
 """Background jobs. Run with: dramatiq app.worker"""
 
 import logging
+import threading
+import time
 import uuid
 
 import dramatiq
 from dramatiq.brokers.redis import RedisBroker
-from sqlalchemy import select
+from sqlalchemy import select, update
 
-from app import ingest
+from app import ingest, vector_index
 from app.config import get_settings
 from app.db import SessionLocal
 from app.models import Resource
 
 log = logging.getLogger(__name__)
-dramatiq.set_broker(RedisBroker(url=get_settings().redis_url))
+broker = RedisBroker(url=get_settings().redis_url)
+dramatiq.set_broker(broker)
+SWEEP = 60  # seconds
+
+
+class IndexSweep(dramatiq.Middleware):
+    """Looks for index work now and then, because a message can get lost and a failed job has to wait its turn."""
+
+    def after_worker_boot(self, broker: dramatiq.Broker, worker: dramatiq.Worker) -> None:
+        if vector_index.enabled():
+            threading.Thread(target=self.sweep, daemon=True).start()
+
+    def sweep(self) -> None:
+        while True:
+            enqueue_index()
+            time.sleep(SWEEP)
+
+
+broker.add_middleware(IndexSweep())
 
 
 @dramatiq.actor(max_retries=0, time_limit=10 * 60 * 1000)
 def process_resource(resource_id: str) -> None:
     ingest.process(uuid.UUID(resource_id))
+    enqueue_index()
+
+
+@dramatiq.actor(max_retries=0, time_limit=10 * 60 * 1000)
+def update_index() -> None:
+    if vector_index.drain():
+        enqueue_index()  # there may be more, and an upload gets its turn in between
+
+
+def enqueue_index() -> None:
+    """PostgreSQL remembers the work, so a lost message only delays it until the next sweep."""
+    if not vector_index.enabled():
+        return
+    try:
+        update_index.send()
+    except dramatiq.errors.ConnectionError:
+        log.warning("Could not reach the job queue for the search index")
 
 
 def enqueue(resource_id: uuid.UUID) -> bool:
@@ -34,5 +71,8 @@ def enqueue(resource_id: uuid.UUID) -> bool:
 def requeue_unfinished() -> None:
     """The local queue lives in memory, so the dev launcher re-sends unfinished work on start."""
     with SessionLocal() as db:
-        for resource_id in db.scalars(select(Resource.id).where(Resource.status.in_(["queued", "processing"]))):
+        # Whoever was reading these is gone, and only queued documents are taken.
+        db.execute(update(Resource).where(Resource.status == "processing").values(status="queued"))
+        db.commit()
+        for resource_id in db.scalars(select(Resource.id).where(Resource.status == "queued")):
             enqueue(resource_id)

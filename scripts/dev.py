@@ -54,6 +54,7 @@ def main() -> None:
     parser.add_argument("--redis-port", type=int, default=6399)
     parser.add_argument("--no-web", action="store_true")
     parser.add_argument("--web-command", choices=["dev", "start"], default="dev")
+    parser.add_argument("--index", nargs=argparse.REMAINDER, help="run a command of app.vector_index on this data")
     args = parser.parse_args()
 
     HOME.mkdir(parents=True, exist_ok=True)
@@ -61,6 +62,15 @@ def main() -> None:
     database_url = os.environ.get("MARGINOWL_DATABASE_URL")
     if database_url is None:
         server, database_url = start_database()
+    if args.index is not None:
+        env = os.environ | {"MARGINOWL_DATABASE_URL": database_url, "MARGINOWL_DEV_AUTH_SECRET": dev_secret()}
+        try:
+            sys.exit(
+                subprocess.run([sys.executable, "-m", "app.vector_index", *args.index], cwd=API, env=env).returncode
+            )
+        finally:
+            if server is not None:
+                server.cleanup()  # stops PostgreSQL only when nobody else uses it
     queue = TcpFakeServer(("127.0.0.1", args.redis_port), server_type="redis")
     queue.daemon_threads = True
     threading.Thread(target=queue.serve_forever, daemon=True).start()

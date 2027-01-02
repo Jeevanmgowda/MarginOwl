@@ -37,7 +37,7 @@ from app.models import (
 
 # Derived from files the student already has, or only secrets. A test fails when a new table is neither exported nor
 # listed here.
-NOT_EXPORTED = {"resource_pages", "resource_chunks", "extension_sessions"}
+NOT_EXPORTED = {"resource_pages", "resource_chunks", "extension_sessions", "index_jobs"}
 INTERNAL_COLUMNS = {"user_id", "storage_key", "chunk_id"}
 
 

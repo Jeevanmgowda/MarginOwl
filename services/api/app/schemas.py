@@ -38,6 +38,7 @@ class AppConfigOut(BaseModel):
     ai_model: str
     semantic_search: bool
     max_upload_bytes: int
+    text_recognition: bool  # for scans and photos
 
 
 Password = Annotated[str, Field(min_length=8, max_length=200)]
@@ -111,7 +112,10 @@ class ResourceOut(Out):
     status: Literal["queued", "processing", "ready", "partial", "failed"]
     status_detail: str
     size_bytes: int
+    file_version: str
     page_count: int | None
+    waiting_pages: int = 0  # still to be recognised on another day
+    can_retry: bool = False
     last_page: int
     last_opened_at: datetime | None
     created_at: datetime

@@ -1,3 +1,4 @@
+import hashlib
 import uuid
 from datetime import date, datetime
 from typing import Any
@@ -99,6 +100,10 @@ class Resource(Base):
     last_opened_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = created()
 
+    @property
+    def file_version(self) -> str:
+        return hashlib.sha256(self.storage_key.encode()).hexdigest()[:16]
+
 
 class ResourcePage(Base):
     __tablename__ = "resource_pages"
@@ -157,6 +162,23 @@ class ResourceChunk(Base):
     )
     embedding: Mapped[Any | None] = mapped_column(Vector(EMBEDDING_DIMENSIONS))
     embedding_model: Mapped[str | None]
+
+
+class IndexJob(Base):
+    """A document whose passages changed or went away, for the optional second search index. Triggers write it."""
+
+    __tablename__ = "index_jobs"
+    resource_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)  # it has to outlive the document
+    generation: Mapped[int] = mapped_column(BigInteger)  # a new one with every change
+    done_generation: Mapped[int | None] = mapped_column(BigInteger)
+    collection: Mapped[str | None]
+    sent: Mapped[bool] = mapped_column(server_default="false")  # something may be there that has to be removed
+    attempts: Mapped[int] = mapped_column(server_default="0")
+    next_try_at: Mapped[datetime] = mapped_column(server_default=func.now(), index=True)
+    lease: Mapped[uuid.UUID | None]
+    lease_until: Mapped[datetime | None]
+    purged_at: Mapped[datetime | None]
+    changed_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
 class Conversation(Base):

@@ -22,7 +22,7 @@ def save(key: str, data: bytes) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
         return
-    headers = _headers() | {"Content-Type": "application/pdf"}
+    headers = _headers() | {"Content-Type": "application/pdf" if key.endswith(".pdf") else "application/octet-stream"}
     httpx.post(_object_url(key), content=data, headers=headers, timeout=60).raise_for_status()
 
 

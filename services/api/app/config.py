@@ -1,6 +1,8 @@
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal, Self
+from urllib.parse import urlsplit
 
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -42,12 +44,21 @@ class Settings(BaseSettings):
     embedding_base_url: str = "https://api.openai.com/v1"
     embedding_model: str = ""
 
+    # Where passages close in meaning are looked up. "shadow" answers from PostgreSQL and only compares with Qdrant.
+    vector_backend: Literal["pgvector", "shadow", "qdrant"] = "pgvector"
+    qdrant_url: str = ""
+    qdrant_api_key: str = ""
+    qdrant_prefix: str = "marginowl"  # its own for each database that shares a Qdrant server
+
+    tesseract_cmd: str = ""  # found by itself when it is installed. "off" turns text recognition off
+
     max_upload_bytes: int = 25 * 1024 * 1024
     max_storage_bytes: int = 500 * 1024 * 1024
     max_pages: int = 1500
     daily_ai_responses: int = 30
     daily_ai_cards: int = 100
     daily_ai_quizzes: int = 5
+    daily_ocr_pages: int = 30
     monthly_token_ceiling: int = 5_000_000
     # shortcut: uncalibrated cosine cut-off, tune it once the evaluation set in docs/TESTING.md exists
     min_vector_similarity: float = 0.35
@@ -69,6 +80,20 @@ class Settings(BaseSettings):
             raise ValueError("MARGINOWL_AI_API_KEY is required for the selected AI provider")
         if self.ai_provider == "openai" and not self.ai_model:
             raise ValueError("MARGINOWL_AI_MODEL is required for OpenAI-compatible providers")
+        if self.qdrant_url:
+            url = urlsplit(self.qdrant_url)
+            if url.scheme != "https" and (url.scheme, url.hostname) not in (
+                ("http", "127.0.0.1"),
+                ("http", "localhost"),
+                ("http", "::1"),
+            ):
+                raise ValueError("MARGINOWL_QDRANT_URL must use https, except on this computer")
+            if not re.fullmatch(r"[a-z0-9_]{1,40}", self.qdrant_prefix):
+                raise ValueError("MARGINOWL_QDRANT_PREFIX can only have small letters, digits and _")
+        elif self.vector_backend != "pgvector":
+            raise ValueError("MARGINOWL_QDRANT_URL is required for this vector backend")
+        if self.vector_backend != "pgvector" and not self.embedding_model:
+            raise ValueError("MARGINOWL_EMBEDDING_MODEL is required for this vector backend")
         return self
 
 

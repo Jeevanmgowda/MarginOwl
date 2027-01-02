@@ -30,6 +30,7 @@ os.environ |= {
     "MARGINOWL_DEV_AUTH_SECRET": secrets.token_hex(32),
     "MARGINOWL_STORAGE_DIR": tempfile.mkdtemp(prefix="marginowl-test-"),
     "MARGINOWL_AI_PROVIDER": "none",
+    "MARGINOWL_TESSERACT_CMD": "off",  # the tests that need it turn it on
 }
 
 from alembic import command  # noqa: E402

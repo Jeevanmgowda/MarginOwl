@@ -8,6 +8,7 @@
     "start": "uv run --project services/api python scripts/dev.py --web-command start",
     "dev": "uv run --project services/api python scripts/dev.py",
     "api:generate": "uv run --project services/api python scripts/openapi.py && pnpm --filter @marginowl/api-client generate",
+    "index": "uv run --project services/api python scripts/dev.py --index",
     "build": "turbo run build",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",

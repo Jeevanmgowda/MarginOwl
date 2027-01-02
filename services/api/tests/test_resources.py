@@ -1,10 +1,14 @@
 import io
+import uuid
 
 import pytest
 from pypdf import PdfReader, PdfWriter
+from sqlalchemy import update
 
 from app import worker
+from app.db import SessionLocal
 from app.ingest import chunk_pages
+from app.models import Resource
 from tests.conftest import new_subject, upload
 from tests.pdfs import make_pdf
 
@@ -17,7 +21,7 @@ def test_scanned_pdf_fails_with_a_reason(client):
     r = upload(client, new_subject(client), make_pdf([[], []]))
     resource = client.get(f"resources/{r.json()['id']}").json()
     assert resource["status"] == "failed"
-    assert "scanned" in resource["status_detail"]
+    assert "not set up" in resource["status_detail"]
 
 
 def test_pdf_with_some_blank_pages_is_partial(client):
@@ -86,3 +90,12 @@ def test_chunks_cover_the_whole_page(length):
 def test_headings_follow_the_text():
     chunks = chunk_pages(["Contents\nChapter 2 Paging ..... 9", "Chapter 1 Basics\nIntro text.", "More intro text."])
     assert [c.chapter for c in chunks] == ["", "Chapter 1 Basics", "Chapter 1 Basics"]
+
+
+def test_a_document_goes_on_after_a_crash(client):
+    resource = upload(client, new_subject(client), make_pdf([["Paging divides memory."]])).json()["id"]
+    with SessionLocal() as db:
+        db.execute(update(Resource).where(Resource.id == uuid.UUID(resource)).values(status="processing"))
+        db.commit()
+    worker.requeue_unfinished()
+    assert client.get(f"resources/{resource}").json()["status"] == "ready"

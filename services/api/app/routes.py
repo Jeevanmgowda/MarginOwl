@@ -17,7 +17,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import account, ai, scheduling, storage, worker
+from app import account, ai, convert, ocr, scheduling, storage, worker
 from app import schemas as s
 from app.auth import (
     RECOVERY_COOKIE,
@@ -34,6 +34,7 @@ from app.auth import (
 )
 from app.config import get_settings
 from app.extension import AnyUser
+from app.ingest import WAITING
 from app.models import (
     Bookmark,
     Card,
@@ -54,6 +55,7 @@ router = APIRouter()
 
 STUCK_AFTER = timedelta(minutes=15)
 MAX_HITS = 100
+MAX_PHOTOS = 30
 
 
 # --- Configuration and session ---
@@ -68,6 +70,7 @@ def app_config() -> s.AppConfigOut:
         ai_model=ai.model_name() if ai.configured() else "",
         semantic_search=bool(c.embedding_model and c.embedding_api_key),
         max_upload_bytes=c.max_upload_bytes,
+        text_recognition=ocr.available(),
     )
 
 
@@ -184,7 +187,7 @@ def delete_account(body: s.DeleteAccount, user: User, db: Db, response: Response
         log.error("Account deletion needs MARGINOWL_SUPABASE_SERVICE_ROLE_KEY")
         raise HTTPException(503, "Accounts cannot be deleted on this server yet. Nothing was deleted.")
     db.execute(select(Profile.id).where(Profile.id == user.id).with_for_update())
-    keys = list(db.scalars(select(Resource.storage_key).where(Resource.user_id == user.id)))
+    keys = list(db.scalars(select(Resource.storage_key).where(Resource.user_id == user.id).with_for_update()))
     # The sign-in account goes last. While it exists the student can sign in and try again.
     db.execute(delete(Profile).where(Profile.id == user.id))
     try:
@@ -277,7 +280,7 @@ def _delete_files(keys: list[str]) -> None:
 @router.delete("/subjects/{subject_id}", status_code=204, tags=["subjects"])
 def delete_subject(subject_id: uuid.UUID, user: User, db: Db) -> None:
     subject = owned(db, Subject, subject_id, user.id)
-    keys = list(db.scalars(select(Resource.storage_key).where(Resource.subject_id == subject.id)))
+    keys = list(db.scalars(select(Resource.storage_key).where(Resource.subject_id == subject.id).with_for_update()))
     db.delete(subject)
     db.commit()
     _delete_files(keys)
@@ -286,50 +289,117 @@ def delete_subject(subject_id: uuid.UUID, user: User, db: Db) -> None:
 # --- Resources ---
 
 
+def _resources_out(db: Db, resources: list[Resource]) -> list[s.ResourceOut]:
+    """With the number of pages that still wait for text recognition and retry eligibility."""
+    partial = [r.id for r in resources if r.status == "partial"]
+    waiting = select(ResourcePage.resource_id, func.count()).where(
+        ResourcePage.resource_id.in_(partial), ResourcePage.warning == WAITING
+    )
+    counts = {r: n for r, n in db.execute(waiting.group_by(ResourcePage.resource_id))} if partial else {}
+    ocr_ready = bool(partial) and ocr.available()
+    warned = (
+        set(
+            db.scalars(
+                select(ResourcePage.resource_id)
+                .where(ResourcePage.resource_id.in_(partial), ResourcePage.warning.is_not(None))
+                .distinct()
+            )
+        )
+        if ocr_ready
+        else set()
+    )
+    cutoff = datetime.now(UTC) - STUCK_AFTER
+    out: list[s.ResourceOut] = []
+    for r in resources:
+        waiting_pages = counts.get(r.id, 0)
+        unreadable = (
+            r.status == "partial"
+            and ocr_ready
+            and "recognised from pictures" not in r.status_detail
+            and r.id in warned
+        )
+        can_retry = (
+            r.status == "failed"
+            or waiting_pages > 0
+            or unreadable
+            or (r.status == "partial" and r.status_detail == ENQUEUE_FAILED)
+            or (r.status in ("queued", "processing") and r.status_changed_at < cutoff)
+        )
+        out.append(
+            s.ResourceOut.model_validate(r).model_copy(
+                update={"waiting_pages": waiting_pages, "can_retry": can_retry}
+            )
+        )
+    return out
+
+
 @router.get("/resources", tags=["resources"])
 def list_resources(user: User, db: Db, subject_id: uuid.UUID | None = None) -> list[s.ResourceOut]:
     query = select(Resource).where(Resource.user_id == user.id).order_by(Resource.created_at.desc())
     if subject_id:
         query = query.where(Resource.subject_id == subject_id)
-    return [s.ResourceOut.model_validate(r) for r in db.scalars(query)]
+    return _resources_out(db, list(db.scalars(query)))
+
+
+ENQUEUE_FAILED = "The file is saved, but processing could not start. Try again in a minute."
 
 
 def _enqueue(db: Db, resource: Resource) -> None:
     if not worker.enqueue(resource.id):
-        resource.status = "failed"
-        resource.status_detail = "The file is saved, but processing could not start. Try again in a minute."
+        # What was read on an earlier day is still there.
+        resource.status = "partial" if resource.page_count else "failed"
+        resource.status_detail = ENQUEUE_FAILED
         db.commit()
 
 
 @router.post("/resources", status_code=201, tags=["resources"])
 def upload_resource(
-    user: AnyUser, db: Db, subject_id: Annotated[uuid.UUID, Form()], file: Annotated[UploadFile, File()]
+    user: AnyUser, db: Db, subject_id: Annotated[uuid.UUID, Form()], file: Annotated[list[UploadFile], File()]
 ) -> s.ResourceOut:
+    """One document, or several photos that become one."""
     c = get_settings()
     subject = owned(db, Subject, subject_id, user.id)
-    data = file.file.read(c.max_upload_bytes + 1)
+    if len(file) > MAX_PHOTOS:
+        raise HTTPException(413, f"Add up to {MAX_PHOTOS} photos at a time.")
+    parts: list[bytes] = []
+    for part in file:
+        parts.append(part.file.read(c.max_upload_bytes + 1 - sum(map(len, parts))))
+    data = b"".join(parts)
     if len(data) > c.max_upload_bytes:
         raise HTTPException(413, f"That file is over the {c.max_upload_bytes // 1024**2} MB limit.")
-    if b"%PDF-" not in data[:1024]:  # the content decides, not the file name or the browser's type
-        raise HTTPException(415, "Only PDF files are supported for now.")
+    digest = hashlib.sha256(data).hexdigest()
+    try:
+        kinds = {convert.kind_of(part) for part in parts}
+        if None in kinds or not kinds:
+            raise HTTPException(
+                415, "Add a PDF, a Word file (.docx), a presentation (.pptx), or JPEG, PNG or WebP photos."
+            )
+        if len(parts) > 1 and kinds != {"image"}:
+            raise HTTPException(415, "Only photos can be put together into one document.")
+        kind = kinds.pop()
+        if kind == "image":
+            if not ocr.available():
+                raise HTTPException(409, "Photos need text recognition, which is not set up on this server.")
+            data, kind = convert.photos_to_pdf(parts), "pdf"
+    except convert.UnreadableDocument as e:
+        raise HTTPException(415, str(e)) from e
     # The lock makes the storage limit hold when several uploads arrive at once.
     db.execute(select(Profile.id).where(Profile.id == user.id).with_for_update())
     stored = db.scalar(select(func.sum(Resource.size_bytes)).where(Resource.user_id == user.id)) or 0
     if stored + len(data) > c.max_storage_bytes:
         raise HTTPException(413, "This upload would go over your storage limit. Delete a file first.")
-    digest = hashlib.sha256(data).hexdigest()
     existing = db.scalar(select(Resource).where(Resource.user_id == user.id, Resource.sha256 == digest))
     if existing:
         raise HTTPException(409, f"You already uploaded this file as “{existing.title}”.")
 
     resource_id = uuid.uuid4()
-    title = (file.filename or "").replace("\\", "/").rsplit("/", 1)[-1].strip()[:200] or "Untitled.pdf"
+    title = (file[0].filename or "").replace("\\", "/").rsplit("/", 1)[-1].strip()[:200] or f"Untitled.{kind}"
     resource = Resource(
         id=resource_id,
         user_id=user.id,
         subject_id=subject.id,
         title=title,
-        storage_key=f"{user.id}/{resource_id}.pdf",
+        storage_key=f"{user.id}/{resource_id}.{kind}",
         size_bytes=len(data),
         sha256=digest,
     )
@@ -342,17 +412,19 @@ def upload_resource(
         _delete_files([resource.storage_key])
         raise
     _enqueue(db, resource)
-    return s.ResourceOut.model_validate(resource)
+    return _resources_out(db, [resource])[0]
 
 
 @router.get("/resources/{resource_id}", tags=["resources"])
 def get_resource(resource_id: uuid.UUID, user: User, db: Db) -> s.ResourceOut:
-    return s.ResourceOut.model_validate(owned(db, Resource, resource_id, user.id))
+    return _resources_out(db, [owned(db, Resource, resource_id, user.id)])[0]
 
 
 @router.get("/resources/{resource_id}/file", tags=["resources"], response_class=Response)
 def get_file(resource_id: uuid.UUID, user: User, db: Db) -> Response:
     resource = owned(db, Resource, resource_id, user.id)
+    if not resource.storage_key.endswith(".pdf"):
+        raise HTTPException(409, "This document is still being prepared.")
     headers = {
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
@@ -364,13 +436,12 @@ def get_file(resource_id: uuid.UUID, user: User, db: Db) -> Response:
 @router.post("/resources/{resource_id}/retry", tags=["resources"])
 def retry_resource(resource_id: uuid.UUID, user: User, db: Db) -> s.ResourceOut:
     resource = owned(db, Resource, resource_id, user.id, lock=True)
-    stuck = resource.status_changed_at < datetime.now(UTC) - STUCK_AFTER
-    if resource.status != "failed" and not (resource.status in ("queued", "processing") and stuck):
+    if not _resources_out(db, [resource])[0].can_retry:
         raise HTTPException(409, "This file does not need another attempt.")
     resource.status, resource.status_detail, resource.status_changed_at = "queued", "", datetime.now(UTC)
     db.commit()
     _enqueue(db, resource)
-    return s.ResourceOut.model_validate(resource)
+    return _resources_out(db, [resource])[0]
 
 
 @router.put("/resources/{resource_id}/position", status_code=204, tags=["resources"])
@@ -472,7 +543,8 @@ def delete_highlight(highlight_id: uuid.UUID, user: User, db: Db) -> None:
 
 @router.delete("/resources/{resource_id}", status_code=204, tags=["resources"])
 def delete_resource(resource_id: uuid.UUID, user: User, db: Db) -> None:
-    resource = owned(db, Resource, resource_id, user.id)
+    # The lock waits for a worker that is just putting a converted file in place.
+    resource = owned(db, Resource, resource_id, user.id, lock=True)
     key = resource.storage_key
     db.delete(resource)
     db.commit()
