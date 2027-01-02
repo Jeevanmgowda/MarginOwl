@@ -4,7 +4,7 @@ Phases follow [PRODUCT_SPEC.md](PRODUCT_SPEC.md), section 14.
 
 ## Phase 0: Foundation. Built
 
-The CI workflow and `compose.yaml` are written but have never run.
+CI runs on every push. `compose.yaml` is written but has never run.
 
 ## Phase 1: First complete study experience. Built, not proven
 
@@ -44,7 +44,7 @@ Study tools now includes text teach-back, practice exams, emergency revision, fo
 
 Built: Word files, presentations and photos of pages as documents, and text recognition for scans. Handwriting in page photos is often not recognized; charts in slides and the layout of the original are not kept.
 
-Also built: picture cards, Anki import, past papers, exams with both kinds of questions, measured reading time, the weekly replay, voice, focus sessions, reminders, a formula workspace, an admin page with AI controls, request limits, a script policy with nonces, a weekly dependency audit, and a list of files without a document.
+Also built: picture cards, Anki import, past papers, exams with both kinds of questions, measured reading time, the weekly replay, voice, focus sessions, reminders, a formula workspace, an admin page with AI controls, request limits, a script policy with nonces, a weekly dependency audit, a list of files without a document, and reading each document in a process of its own, two at a time for each student.
 
 Left out on purpose:
 
@@ -54,9 +54,8 @@ Left out on purpose:
 
 Still open, and can be built:
 
-- The performance targets of the specification have not been measured.
-- A full review of security and accessibility. New screens are checked with axe, which finds only part of the problems.
-- Reading documents in a process of their own, and a limit of two at a time for each student. Two are read at a time for everybody.
+- The first visit on a slow phone takes 3 to 6 seconds, above the target of 2.5. The other speed targets are met on the development computer; see [TESTING.md](TESTING.md). They still have to be measured on the real hosting and on real phones.
+- Highlighting a passage in the reader with the keyboard alone.
 
 Left to do, and all need you:
 

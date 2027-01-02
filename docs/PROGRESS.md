@@ -2,6 +2,32 @@
 
 Last updated: 2 January 2027
 
+## Speed, security and accessibility, 2 January 2027
+
+**Speed.** The targets of the specification are measured; the numbers are in [TESTING.md](TESTING.md). The API keeps the database connections it opened, the slowest reads load only the columns they need, the flashcard page shows 100 cards at a time, and Today and Study tools no longer load the formula library. `services/api/evals/load_bench.py` repeats the API part.
+
+**Security.** All routes, sign-in, uploads, imports, the worker, the extension and the web policy were read, and large uploads were tried against a server of its own. Four things are fixed: anybody could send files of any size without signing in; signing out left the session open at Supabase; a new password left connected extensions open; and the API documentation loaded scripts from another site in production. Browsers are also told to use https only. [SECURITY.md](SECURITY.md) lists what is left.
+
+**Accessibility.** The findings and what is still open are in [TESTING.md](TESTING.md).
+
+RESULTS
+
+## Full redesign brief, 2 January 2027
+
+Updated [the Claude Code UI master prompt](CLAUDE_UI_MASTER_PROMPT.md) with sign-in, signup, password recovery, reset states, a one-time owl animation and the UI UX Pro Max workflow. Verified the brief against 23 page routes, 41 shared web TSX files, five extension TSX files and 21 unique design references. This edit changes documentation only. The proposed redesign and logo animation have not been implemented or browser-tested in this pass.
+
+## Safer document reading, 2 January 2027
+
+The worker (`app/worker.py`) now reads each document in a process of its own and stops it after 10 minutes. A file that crashes or hangs it fails alone, with a message. One student has at most two documents read at a time (`MARGINOWL_CONCURRENT_DOCUMENTS`); the others stay "Waiting to be read" and start when one is done. The worker has four threads instead of two, so one student cannot take all of them. This is not a sandbox: see [SECURITY.md](SECURITY.md).
+
+Starting the process takes about 3 seconds on the development computer. The AI libraries are only loaded when they are used, which halved it.
+
+Checked on Windows: 486 API tests passed with 36 skipped (35 need a Qdrant server, one needs Linux), and after two small later fixes the worker, document, upload and vector tests again; ruff and mypy. In the full browser run 75 of 76 tests passed. One review test ran out of time while other tests kept the computer busy, and then passed three times out of three. The document and journey tests passed again with the final code. Eight PDFs uploaded at once to the real worker were never read more than two at a time, and all were ready after 12 seconds.
+
+CI failed for `cf50e3e` because the made-up Anki file of a test had no column for the note type, which the import now reads. The test is fixed.
+
+Not checked: the memory limit together with real documents, because it only works on Linux.
+
 ## Study interface update, 2 January 2027
 
 Grouped and filtered 12 study destinations. Updated the formula editor and preview, focus setup, past paper picker, weekly comparison and week navigation, voice controls, import guidance and admin usage layout. Updated the study design notes and Claude UI prompt.

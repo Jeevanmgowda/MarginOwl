@@ -12,7 +12,7 @@ The browser only talks to the web origin. Next.js forwards `/api/v1`, so the ses
 
 ## Main flows
 
-**Upload.** The API checks the file, stores it, inserts a `queued` resource and sends a job. The worker extracts text page by page, detects headings, splits chunks and marks the resource `ready`, `partial` or `failed`. The web app polls while anything is unfinished. Unfinished work is requeued on start.
+**Upload.** The API checks the file, stores it, inserts a `queued` resource and sends a job. The worker reads each document in a process of its own, and at most two at a time for one student; the others stay `queued` until one is done. It extracts text page by page, detects headings, splits chunks and marks the resource `ready`, `partial` or `failed`. The web app polls while anything is unfinished. Unfinished work is requeued on start.
 
 **Ask.** See [AI_PIPELINE.md](AI_PIPELINE.md). The answer streams as server-sent events: `start`, `delta`, then `done` or `error`.
 
