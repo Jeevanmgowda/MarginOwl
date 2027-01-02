@@ -17,6 +17,7 @@ from app.main import app
 from app.models import Base, Paper, Profile, Suggestion
 from tests.conftest import new_subject
 from tests.test_card_images import add_picture
+from tests.test_extension import connect
 from tests.test_quizzes import add_quiz, submit
 
 SECRET = "s" * 40
@@ -177,6 +178,46 @@ def test_password_reset(supabase):
     assert client.put("auth/password", json=new).status_code == 204
     assert calls[-1] == ("PUT", "user", new, f"Bearer {token}")
     assert client.put("auth/password", json=new).status_code == 401
+
+
+def test_a_new_password_disconnects_the_extensions(supabase):
+    client, _, _, _ = supabase
+    assert client.post("auth/session", json={"email": "a@b.co", "password": "correct-horse"}).status_code == 204
+    extension = connect(client)
+    assert extension.get("extension/account").status_code == 200
+    client.post("auth/recover/verify", json={"token_hash": "abc"})
+    assert client.put("auth/password", json={"password": "a-new-password"}).status_code == 204
+    assert extension.get("extension/account").status_code == 401
+
+
+def test_signing_out_ends_the_session_at_supabase(supabase):
+    client, calls, replies, token = supabase
+    client.post("auth/session", json={"email": "a@b.co", "password": "correct-horse"})
+    replies["logout"] = 500  # the cookies go in any case
+    assert client.post("auth/signout").status_code == 204
+    assert calls[-1] == ("POST", "logout", None, f"Bearer {token}")
+    assert client.get("me").status_code == 401
+    client.cookies.set("mo_access", "made-up")
+    assert client.post("auth/signout").status_code == 204
+    assert len([c for c in calls if c[1] == "logout"]) == 1
+
+
+def test_signing_out_calls_local_logout_and_handles_empty_204(supabase, monkeypatch):
+    client, _, _, token = supabase
+    real_request = auth.httpx.request
+    seen: list[tuple[str, str, str]] = []
+
+    def request(method, url, *, headers, timeout, json=None):
+        seen.append((method, url, headers.get("Authorization", "")))
+        if "/auth/v1/logout" in url:
+            return httpx.Response(204, content=b"", request=httpx.Request(method, url))
+        return real_request(method, url, headers=headers, timeout=timeout, json=json)
+
+    monkeypatch.setattr(auth.httpx, "request", request)
+    assert client.post("auth/session", json={"email": "a@b.co", "password": "correct-horse"}).status_code == 204
+    assert client.post("auth/signout").status_code == 204
+    assert seen[-1] == ("POST", f"{URL}/auth/v1/logout?scope=local", f"Bearer {token}")
+    assert client.get("me").status_code == 401
 
 
 def test_a_session_cannot_change_the_password(supabase):

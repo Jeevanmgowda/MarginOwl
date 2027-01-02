@@ -4,6 +4,7 @@ import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from functools import lru_cache
 from math import exp, lgamma, log
 
 from fastapi import APIRouter, HTTPException
@@ -78,6 +79,7 @@ def weigh(answers: Iterable[Answer]) -> Evidence:
     return out
 
 
+@lru_cache(4096)  # the same few counts come back for every concept
 def beta_quantile(p: float, a: int, b: int) -> float:
     """For whole a and b, the Beta distribution is a sum of binomial terms, so no statistics library is needed."""
     n = a + b - 1
@@ -129,7 +131,18 @@ def answers_by_concept(
 ) -> dict[uuid.UUID, tuple[Concept, list[Answer]]]:
     """Only concepts with a submitted answer. The name of another one could give away a quiz not taken yet."""
     query = (
-        select(Concept, QuizAnswer, QuizAttempt, QuizQuestion.prompt, Quiz.source_resource_id)
+        # Columns and not whole rows, because this runs on most screens.
+        select(
+            Concept,
+            QuizAttempt.quiz_id,
+            QuizAttempt.id,
+            QuizAttempt.submitted_at,
+            QuizAnswer.question_id,
+            QuizQuestion.prompt,
+            QuizAnswer.choice,
+            QuizAnswer.correct,
+            Quiz.source_resource_id,
+        )
         .join(QuizQuestion, QuizQuestion.concept_id == Concept.id)
         .join(QuizAnswer, QuizAnswer.question_id == QuizQuestion.id)
         .join(QuizAttempt, QuizAttempt.id == QuizAnswer.attempt_id)
@@ -141,16 +154,18 @@ def answers_by_concept(
     if concept_id:
         query = query.where(Concept.id == concept_id)
     concepts: dict[uuid.UUID, tuple[Concept, list[Answer]]] = {}
-    for concept, answer, attempt, prompt, resource_id in db.execute(query):
+    for concept, quiz_id, attempt_id, submitted_at, question_id, prompt, choice, correct, resource_id in db.execute(
+        query
+    ):
         concepts.setdefault(concept.id, (concept, []))[1].append(
             Answer(
-                quiz_id=attempt.quiz_id,
-                attempt_id=attempt.id,
-                submitted_at=attempt.submitted_at,
-                question_id=answer.question_id,
+                quiz_id=quiz_id,
+                attempt_id=attempt_id,
+                submitted_at=submitted_at,
+                question_id=question_id,
                 prompt=prompt,
-                choice=answer.choice,
-                correct=bool(answer.correct),
+                choice=choice,
+                correct=bool(correct),
                 resource_id=resource_id,
             )
         )

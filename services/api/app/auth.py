@@ -78,7 +78,7 @@ def supabase_auth(
         raise HTTPException(502, "The sign-in service had a problem. Try again shortly.")
     if r.is_error:
         raise HTTPException(401, refused)
-    return r.json()
+    return r.json() if r.content else {}
 
 
 def delete_auth_user(user_id: uuid.UUID) -> None:
@@ -117,6 +117,30 @@ def set_session(response: Response, access: str, refresh: str | None = None) -> 
             samesite="lax",
             path=REFRESH_PATH,
         )
+
+
+def end_session(token: str | None, refresh_token: str | None = None) -> None:
+    """Without this a copied refresh token would go on working after signing out."""
+    if get_settings().auth_mode != "supabase" or not (token or refresh_token):
+        return
+    try:
+        if token:
+            try:
+                decode_token(token)  # only for our own sessions, so that nobody can make us call Supabase without one
+                supabase_auth("logout?scope=local", token=token)
+                return
+            except jwt.ExpiredSignatureError:
+                if not refresh_token:
+                    raise
+            except HTTPException as e:
+                if e.status_code != 401 or not refresh_token:
+                    raise
+        if refresh_token:
+            data = supabase_auth("token?grant_type=refresh_token", {"refresh_token": refresh_token})
+            if fresh := data.get("access_token"):
+                supabase_auth("logout?scope=local", token=fresh)
+    except (jwt.PyJWTError, HTTPException) as e:
+        log.warning("The session could not be ended at the sign-in service: %s", type(e).__name__)
 
 
 def clear_session(response: Response) -> None:

@@ -22,12 +22,16 @@ def package(**files: bytes) -> bytes:
     return out.getvalue()
 
 
-def collection(*notes: str, schema: str = "create table notes (id integer, flds text)") -> bytes:
+def collection(*notes: str, schema: str = "create table notes (id integer, mid integer, flds text)") -> bytes:
     db = sqlite3.connect(":memory:")
     db.execute(schema)
     db.execute("create table cards (nid integer, ord integer)")
     if "table notes" in schema:
-        db.executemany("insert into notes values (?, ?)", enumerate(notes))
+        cols = [row[1] for row in db.execute("pragma table_info(notes)")]
+        if "mid" in cols:
+            db.executemany("insert into notes (id, mid, flds) values (?, 1, ?)", enumerate(notes))
+        else:
+            db.executemany("insert into notes (id, flds) values (?, ?)", enumerate(notes))
     db.commit()
     return db.serialize()
 
@@ -65,7 +69,7 @@ def test_packages_that_cannot_be_used(client, monkeypatch):
     assert send(client, subject, package(collection_anki21b=b"not compressed")).status_code == 415
     assert send(client, subject, package(collection_anki2=collection())).status_code == 422
     # A view could make reading it endless.
-    view = collection(schema="create view notes as select 1 as id, 'Q' as flds")
+    view = collection(schema="create view notes as select 1 as id, 1 as mid, 'Q' as flds")
     assert send(client, subject, package(collection_anki2=view)).status_code == 415
     monkeypatch.setattr(anki, "MAX_UNPACKED", 1000)
     assert send(client, subject, package(collection_anki2=collection("Q\x1fA"))).status_code == 413

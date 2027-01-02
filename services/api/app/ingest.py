@@ -3,9 +3,16 @@
 import gc
 import io
 import logging
+import os
 import re
+import signal
+import subprocess  # noqa: S404, used only to terminate this reader's own process tree on timeout
+import sys
+import threading
 import uuid
 from dataclasses import dataclass
+from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 from pypdf import PdfReader
@@ -28,6 +35,7 @@ CHAPTER = re.compile(r"^(chapter|unit|module|part|lecture)\s+([0-9]+|[ivxlc]+)\b
 SECTION = re.compile(r"^\d+(\.\d+)+\.?\s+[A-Z].{2,80}$")
 
 
+STUCK_AFTER = timedelta(minutes=15)  # longer than the worker lets one document take
 WAITING = "Waiting for text recognition"
 UNPRINTED = "No readable text on this page"
 
@@ -149,13 +157,14 @@ def _set_status(
     db.commit()
 
 
-def mark_interrupted(resource_id: uuid.UUID, detail: str) -> None:
+def mark_interrupted(resource_id: uuid.UUID, detail: str, claimed_at: datetime | None = None) -> None:
     """Marks a still-processing resource failed or partial with a fresh session after memory is freed."""
+    query = update(Resource).where(Resource.id == resource_id, Resource.status == "processing")
+    if claimed_at is not None:
+        query = query.where(Resource.status_changed_at == claimed_at)
     with SessionLocal() as db:
         db.execute(
-            update(Resource)
-            .where(Resource.id == resource_id, Resource.status == "processing")
-            .values(
+            query.values(
                 status=case((Resource.page_count.is_not(None), "partial"), else_="failed"),
                 status_detail=detail,
                 status_changed_at=func.now(),
@@ -192,23 +201,77 @@ def _abandon(db: Session, resource_id: uuid.UUID, new_key: str) -> None:
         _delete_file(new_key)
 
 
+def _staged_path(resource_id: uuid.UUID, attempt: str = "") -> Path:
+    name = f"{resource_id}.{attempt}" if attempt else str(resource_id)
+    return get_settings().storage_dir.parent / "staged" / name
+
+
+def _record_staged(resource_id: uuid.UUID, key: str, attempt: str = "") -> None:
+    path = _staged_path(resource_id, attempt)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(key, encoding="utf-8")
+    except OSError:
+        log.warning("Could not record staged file %s for %s", key, resource_id)
+
+
+def cleanup_staged(resource_id: uuid.UUID, attempt: str = "") -> None:
+    """Removes a staged replacement file if the database never committed it (e.g. after SIGKILL)."""
+    path = _staged_path(resource_id, attempt)
+    try:
+        key = path.read_text(encoding="utf-8").strip()
+    except FileNotFoundError:
+        return
+    except OSError:
+        log.warning("Could not read staged record for %s", resource_id)
+        return
+    try:
+        if key:
+            with SessionLocal() as db:
+                if db.scalar(select(Resource.storage_key).where(Resource.id == resource_id)) != key:
+                    _delete_file(key)
+    finally:
+        path.unlink(missing_ok=True)
+
+
+def claim(resource_id: uuid.UUID) -> tuple[uuid.UUID, datetime] | None:
+    """Takes a queued document and returns its owner and claim timestamp, unless enough of theirs are being read."""
+    with SessionLocal() as db:
+        owner_id = db.scalar(select(Resource.user_id).where(Resource.id == resource_id))
+        # Two jobs of one student must not count at the same time.
+        db.execute(select(Profile.id).where(Profile.id == owner_id).with_for_update())
+        busy = select(func.count()).where(
+            Resource.user_id == owner_id,
+            Resource.status == "processing",
+            Resource.status_changed_at > func.now() - STUCK_AFTER,  # the worker that read older ones is gone
+        )
+        if (db.scalar(busy) or 0) >= get_settings().concurrent_documents:
+            return None
+        row = db.execute(
+            update(Resource)
+            .where(Resource.id == resource_id, Resource.status == "queued")
+            .values(status="processing", status_detail="", status_changed_at=func.now())
+            .returning(Resource.user_id, Resource.status_changed_at)
+        ).one_or_none()
+        db.commit()
+        return (row[0], row[1]) if row is not None else None
+
+
 def process(resource_id: uuid.UUID) -> None:
-    """Safe to run twice: it replaces whatever an earlier attempt stored."""
+    if claim(resource_id):
+        read(resource_id)
+
+
+def read(resource_id: uuid.UUID, attempt: str = "") -> None:
+    """Reads a claimed document. Safe to run twice: it replaces whatever an earlier attempt stored."""
     with SessionLocal() as db:
         resource = db.get(Resource, resource_id)
         if resource is None:
-            return  # deleted while it was queued
+            return  # deleted in the meantime
         old_key, new_key = resource.storage_key, ""
         owner_id = resource.user_id
         read_before = resource.page_count is not None
-        claimed = db.execute(
-            update(Resource)
-            .where(Resource.id == resource_id, Resource.status == "queued", Resource.storage_key == old_key)
-            .values(status="processing", status_detail="", status_changed_at=func.now())
-        )
-        db.commit()
-        if not claimed.rowcount:  # type: ignore[attr-defined]
-            return
+        db.commit()  # reading can take minutes, and must not hold a transaction open
         try:
             data = original = storage.read(old_key)
             if not old_key.endswith(".pdf"):
@@ -232,6 +295,7 @@ def process(resource_id: uuid.UUID) -> None:
             if data is not original:
                 # A new name, because a store may refuse to replace a file.
                 new_key = f"{old_key.rsplit('/', 1)[0]}/{uuid.uuid4()}.pdf"
+                _record_staged(resource_id, new_key, attempt)
                 storage.save(new_key, data)
             # Lock Profile before Resource to match account deletion and upload storage checks.
             db.execute(select(Profile.id).where(Profile.id == owner_id).with_for_update())
@@ -332,3 +396,35 @@ def process(resource_id: uuid.UUID) -> None:
                 expected_key=old_key,
             )
             raise
+
+
+READ_LIMIT = 10 * 60  # seconds
+
+
+def _kill_self_tree() -> None:
+    if os.name == "nt":
+        subprocess.run(  # noqa: S603
+            ["taskkill", "/T", "/F", "/PID", str(os.getpid())],  # noqa: S607
+            capture_output=True,
+            check=False,
+        )
+    else:
+        os.killpg(0, signal.SIGKILL)  # type: ignore[attr-defined]
+
+
+if __name__ == "__main__":  # the worker starts this, see app/worker.py
+    # It waits here with everything loaded. Without a line, the worker is gone.
+    if not (line := sys.stdin.readline().strip()):
+        sys.exit()
+    parts = line.split()
+    rid = uuid.UUID(parts[0])
+    attempt = parts[1] if len(parts) > 1 else ""
+    limit = float(sys.argv[1]) if len(sys.argv) > 1 else READ_LIMIT
+    # Bounds this reader's lifetime even if the worker itself is killed with SIGKILL.
+    watchdog = threading.Timer(limit, _kill_self_tree)
+    watchdog.daemon = True
+    watchdog.start()
+    try:
+        read(rid, attempt)
+    finally:
+        watchdog.cancel()

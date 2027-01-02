@@ -59,6 +59,7 @@ class Settings(BaseSettings):
     daily_ai_cards: int = 100
     daily_ai_quizzes: int = 5
     daily_ocr_pages: int = 30
+    concurrent_documents: int = 2  # read at the same time for one student
     monthly_token_ceiling: int = 5_000_000  # an admin can set another one while the app runs
     # What the provider charges for a million tokens, for the estimate on the admin page. Without them it shows none.
     ai_input_price: float = 0
@@ -68,7 +69,7 @@ class Settings(BaseSettings):
     # shortcut: counted in each API process, move the counts to Redis when there are several
     requests_per_minute: int = 600  # for each student
     sign_ins_per_minute: int = 100  # for each address, and a proxy that hides addresses makes that everybody
-    worker_memory_mb: int = 0  # the most the worker may use, on Linux only. 0 means no limit
+    worker_memory_mb: int = 0  # the most that reading one document may use, on Linux only. 0 means no limit
     # shortcut: uncalibrated cosine cut-off, tune it once the evaluation set in docs/TESTING.md exists
     min_vector_similarity: float = 0.35
 
@@ -107,6 +108,8 @@ class Settings(BaseSettings):
             raise ValueError("MARGINOWL_QDRANT_URL is required for this vector backend")
         if self.vector_backend != "pgvector" and not self.embedding_model:
             raise ValueError("MARGINOWL_EMBEDDING_MODEL is required for this vector backend")
+        if self.concurrent_documents < 1:
+            raise ValueError("MARGINOWL_CONCURRENT_DOCUMENTS must be at least 1")
         return self
 
 

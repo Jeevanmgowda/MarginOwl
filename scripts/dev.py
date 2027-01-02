@@ -7,6 +7,7 @@ import argparse
 import os
 import secrets
 import shutil
+import signal
 import subprocess
 import sys
 import threading
@@ -41,10 +42,127 @@ def stop(process: subprocess.Popen) -> None:
     if process.poll() is not None:
         return
     if os.name == "nt":  # terminate() would leave the grandchildren of pnpm and dramatiq running
-        subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True)
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True, check=False)
     else:
         process.terminate()
     process.wait(timeout=15)
+
+
+def _process_start(pid: int) -> str | None:
+    """Returns a stable start-time identity for `pid`, or None if the process is gone."""
+    try:
+        if sys.platform == "linux":
+            stat = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8")
+            return stat.rsplit(")", 1)[1].split()[19]
+        if os.name == "nt":
+            out = subprocess.run(
+                [
+                    "powershell",
+                    "-NoProfile",
+                    "-Command",
+                    f"(Get-Process -Id {pid} -ErrorAction Stop).StartTime.ToFileTimeUtc()",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=5,
+            )
+            return out.stdout.strip() or None if out.returncode == 0 else None
+        out = subprocess.run(
+            ["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True, check=False, timeout=5
+        )
+        return out.stdout.strip() or None if out.returncode == 0 else None
+    except (OSError, IndexError, subprocess.SubprocessError):
+        return None
+
+
+def _is_reader(pid: int) -> bool:
+    """Checks whether `pid` is a legacy MarginOwl reader process (`python -m app.ingest`)."""
+    try:
+        if sys.platform == "linux":
+            args = Path(f"/proc/{pid}/cmdline").read_bytes().decode("utf-8", errors="ignore").split("\0")
+            return "-m" in args and "app.ingest" in args
+        if os.name == "nt":
+            out = subprocess.run(
+                [
+                    "powershell",
+                    "-NoProfile",
+                    "-Command",
+                    f"(Get-CimInstance Win32_Process -Filter 'ProcessId={pid}').CommandLine",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=5,
+            )
+            line = out.stdout.strip() if out.returncode == 0 else ""
+            return "-m" in line and "app.ingest" in line
+        out = subprocess.run(
+            ["ps", "-o", "args=", "-p", str(pid)], capture_output=True, text=True, check=False, timeout=5
+        )
+        line = out.stdout.strip() if out.returncode == 0 else ""
+        return "-m" in line and "app.ingest" in line
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def _group_alive(pgid: int) -> bool:
+    if os.name == "nt":
+        return False
+    try:
+        os.killpg(pgid, 0)  # type: ignore[attr-defined]
+        return True
+    except ProcessLookupError:
+        return False
+
+
+def stop_readers() -> None:
+    """Stops any detached document reader process groups left from an earlier run."""
+    readers = HOME / "readers"
+    if not readers.is_dir():
+        return
+    for marker in readers.iterdir():
+        if not marker.name.isdigit():
+            continue
+        pid = int(marker.name)
+        try:
+            recorded = marker.read_text(encoding="utf-8").strip()
+        except OSError:
+            marker.unlink(missing_ok=True)
+            continue
+        if recorded:
+            current = _process_start(pid)
+            if current is not None and current != recorded:
+                # Leader PID was reused by an unrelated process; never signal it.
+                marker.unlink(missing_ok=True)
+                continue
+            if current is None and (os.name == "nt" or not _group_alive(pid)):
+                marker.unlink(missing_ok=True)
+                continue
+        elif not _is_reader(pid):
+            marker.unlink(missing_ok=True)
+            continue
+        stopped = True
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(pid)], capture_output=True, check=False)
+            stopped = _process_start(pid) is None
+        else:
+            try:
+                os.killpg(pid, signal.SIGKILL)  # type: ignore[attr-defined]
+            except ProcessLookupError:
+                pass
+            stopped = False
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline:
+                try:
+                    os.killpg(pid, 0)  # type: ignore[attr-defined]
+                except ProcessLookupError:
+                    stopped = True
+                    break
+                time.sleep(0.05)
+        if not stopped:
+            sys.exit(f"Could not stop earlier reader process {pid}.")
+        marker.unlink(missing_ok=True)
 
 
 def main() -> None:
@@ -71,7 +189,7 @@ def main() -> None:
             "MARGINOWL_STORAGE_DIR": str(HOME / "files"),
         }
         try:
-            sys.exit(subprocess.run([sys.executable, "-m", *command], cwd=API, env=env).returncode)
+            sys.exit(subprocess.run([sys.executable, "-m", *command], cwd=API, env=env, check=False).returncode)
         finally:
             if server is not None:
                 server.cleanup()  # stops PostgreSQL only when nobody else uses it
@@ -91,13 +209,14 @@ def main() -> None:
     try:
         python = [sys.executable, "-m"]
         subprocess.run([*python, "alembic", "upgrade", "head"], cwd=API, env=env, check=True)
+        stop_readers()
         requeue = "from app.worker import requeue_unfinished; requeue_unfinished()"
         subprocess.run([sys.executable, "-c", requeue], cwd=API, env=env, check=True)
         uvicorn = ["uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", args.api_port]
         # The default of 5 seconds equals the web server's own, so it could reuse a connection that was just closed.
         uvicorn += ["--timeout-keep-alive", "75"]
         processes.append(subprocess.Popen([*python, *uvicorn], cwd=API, env=env))
-        worker = ["dramatiq", "app.worker", "--processes", "1", "--threads", "2"]
+        worker = ["dramatiq", "app.worker", "--processes", "1", "--threads", "4"]
         processes.append(subprocess.Popen([*python, *worker], cwd=API, env=env))
         if not args.no_web:
             node = shutil.which("node") or "node"
@@ -116,6 +235,7 @@ def main() -> None:
     finally:
         for process in reversed(processes):
             stop(process)
+        stop_readers()
         if server is not None:
             server.cleanup()
 

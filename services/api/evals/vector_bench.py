@@ -15,7 +15,6 @@ import time
 import uuid
 from pathlib import Path
 
-import numpy as np  # type: ignore[import-not-found]  # pyrefly: ignore[missing-import]
 import psycopg
 
 DIMENSIONS = 1536
@@ -61,6 +60,7 @@ def main() -> None:
 
 
 def run(args: argparse.Namespace, url: str, with_qdrant: bool) -> None:
+    import numpy as np  # type: ignore[import-not-found]  # pyrefly: ignore[missing-import]
     from alembic import command
     from alembic.config import Config
     from sqlalchemy import event

@@ -10,6 +10,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import httpx
+import openai
 import pytest
 from sqlalchemy import func, select, text, update
 
@@ -495,7 +496,7 @@ def test_without_embeddings_keywords_still_work(client, index, monkeypatch):
     drain()
 
     def down(_):
-        raise ai.openai.OpenAIError("down")
+        raise openai.OpenAIError("down")
 
     monkeypatch.setattr(ai, "_embed", down)
     with SessionLocal() as db:

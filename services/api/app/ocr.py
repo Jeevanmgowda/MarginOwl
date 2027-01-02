@@ -4,7 +4,6 @@ import io
 import logging
 import shutil
 import subprocess  # noqa: S404, the program and its options are fixed, and the picture goes in as bytes
-import threading
 import time
 import uuid
 from collections.abc import Callable
@@ -25,10 +24,9 @@ log = logging.getLogger(__name__)
 READ = "/MarginOwlRecognised"  # in the PDF itself: the pages whose text came from here
 FAILED = "/MarginOwlOcrDeferred"  # pages that timed out or failed, tried after fresh pages
 LONG_SIDE = 3500
-BUDGET = 7 * 60  # seconds. The job itself is stopped after 10 minutes
+BUDGET = 7 * 60  # seconds. Reading is stopped after 10 minutes
 WINDOWS = Path("C:/Program Files/Tesseract-OCR/tesseract.exe")
 EXTRA = {"kn": "kan", "hi": "hin"}
-_pdfium = threading.Lock()  # PDFium is not made for threads, and the worker has two
 
 
 def command() -> str | None:
@@ -102,17 +100,17 @@ def add_text(data: bytes, pages: list[int], language: str, may_read: Callable[[]
             continue
         picture = None
         scale = 1.0
-        with _pdfium:
+        # PDFium is not made for threads. Each document is read in its own process, so there are none.
+        try:
+            document = pdfium.PdfDocument(data)
             try:
-                document = pdfium.PdfDocument(data)
-                try:
-                    page = document[number - 1]
-                    scale = min(300 / 72, LONG_SIDE / max(page.get_size()))
-                    picture = page.render(scale=scale).to_pil().convert("L")
-                finally:
-                    document.close()
-            except (pdfium.PdfiumError, IndexError, ValueError, RuntimeError):
-                log.warning("PDFium could not render page %s", number)
+                page = document[number - 1]
+                scale = min(300 / 72, LONG_SIDE / max(page.get_size()))
+                picture = page.render(scale=scale).to_pil().convert("L")
+            finally:
+                document.close()
+        except (pdfium.PdfiumError, IndexError, ValueError, RuntimeError):
+            log.warning("PDFium could not render page %s", number)
         if picture is None:
             waiting.add(number)
             failed_now.append(number)

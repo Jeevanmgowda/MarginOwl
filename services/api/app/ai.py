@@ -7,9 +7,6 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any, Literal
 
-import anthropic
-import openai
-
 from app.config import get_settings
 from app.models import EMBEDDING_DIMENSIONS
 from app.prompts import CARDS, FOLLOW_UP, MARK, PAPER, QUIZ, REASON, WRITTEN_QUIZ
@@ -74,6 +71,8 @@ def stream_answer(system: str, messages: list[Any], usage: Usage) -> Iterator[st
 
 
 def _anthropic(system: str, messages: list[Any], usage: Usage) -> Iterator[str]:
+    import anthropic  # here, because it is slow to load and each document is read in a new process
+
     s = get_settings()
     model = model_name()
     client = anthropic.Anthropic(
@@ -112,6 +111,8 @@ def _anthropic(system: str, messages: list[Any], usage: Usage) -> Iterator[str]:
 
 
 def _openai(system: str, messages: list[Any], usage: Usage) -> Iterator[str]:
+    import openai
+
     s = get_settings()
     client = openai.OpenAI(
         api_key=s.ai_api_key,
@@ -248,6 +249,8 @@ def _demo_cards(messages: list[Any], kinds: tuple[str, ...]) -> Iterator[str]:
 
 
 def _embed(texts: list[str]) -> list[list[float]]:
+    import openai
+
     s = get_settings()
     client = openai.OpenAI(api_key=s.embedding_api_key, base_url=s.embedding_base_url, timeout=60, max_retries=2)
     vectors: list[list[float]] = []
@@ -264,6 +267,8 @@ def embed_chunks(texts: list[str]) -> tuple[list[list[float]] | None, bool]:
     s = get_settings()
     if not (s.embedding_model and s.embedding_api_key) or not texts:
         return None, False
+    import openai
+
     try:
         return _embed(texts), False
     except openai.OpenAIError:

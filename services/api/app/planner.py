@@ -338,27 +338,38 @@ def _load(db: Session, user_id: uuid.UUID, usual: int, pace: Pace, now: datetime
 
     pages: dict[uuid.UUID, int] = {}
     answers = (
-        select(QuizAnswer, QuizAttempt, QuizQuestion, Quiz.source_resource_id)
+        select(
+            QuizAttempt.quiz_id,
+            QuizAttempt.id,
+            QuizAttempt.submitted_at,
+            QuizQuestion.id,
+            QuizQuestion.prompt,
+            QuizQuestion.source_page,
+            QuizQuestion.concept_id,
+            QuizAnswer.choice,
+            QuizAnswer.correct,
+            Quiz.source_resource_id,
+        )
         .join(QuizAttempt, QuizAttempt.id == QuizAnswer.attempt_id)
         .join(QuizQuestion, QuizQuestion.id == QuizAnswer.question_id)
         .join(Quiz, Quiz.id == QuizAttempt.quiz_id)
         .where(QuizAnswer.user_id == user_id, CHOSEN)
         .order_by(QuizAttempt.submitted_at, QuizAttempt.id, QuizQuestion.position)
     )
-    for answer, attempt, question, resource_id in db.execute(answers):
-        pages[question.id] = question.source_page
-        if topic := topic_at(resource_id, question.source_page):
-            if question.concept_id:
-                topic.concepts.add(question.concept_id)
+    for quiz, attempt, at, question, prompt, page, concept, chosen, right, resource_id in db.execute(answers):
+        pages[question] = page
+        if topic := topic_at(resource_id, page):
+            if concept:
+                topic.concepts.add(concept)
             topic.answers.append(
                 Answer(
-                    quiz_id=attempt.quiz_id,
-                    attempt_id=attempt.id,
-                    submitted_at=attempt.submitted_at,
-                    question_id=question.id,
-                    prompt=question.prompt,
-                    choice=answer.choice,
-                    correct=bool(answer.correct),
+                    quiz_id=quiz,
+                    attempt_id=attempt,
+                    submitted_at=at,
+                    question_id=question,
+                    prompt=prompt,
+                    choice=chosen,
+                    correct=bool(right),
                     resource_id=resource_id,
                 )
             )

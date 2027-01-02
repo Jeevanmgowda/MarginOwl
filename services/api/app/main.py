@@ -9,6 +9,7 @@ from app import (
     card_import,
     concepts,
     extension,
+    limits,
     mastery,
     misconceptions,
     papers,
@@ -23,6 +24,7 @@ from app import (
     tutor,
 )
 from app.auth import Db
+from app.config import get_settings
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 # Request URLs of outgoing calls are noise at best and leak identifiers at worst.
@@ -32,10 +34,13 @@ for name in ("httpx", "httpx2"):
 app = FastAPI(
     title="MarginOwl API",
     version="0.1.0",
-    openapi_url="/api/v1/openapi.json",
+    # The page with the documentation loads scripts from another site, on the address that holds the session.
+    openapi_url="/api/v1/openapi.json" if get_settings().env == "development" else None,
     docs_url="/api/v1/docs",
+    redoc_url=None,
     generate_unique_id_function=lambda route: route.name,
 )
+app.add_middleware(limits.BodyLimit)
 app.include_router(admin.router, prefix="/api/v1")
 app.include_router(study.router, prefix="/api/v1")
 app.include_router(routes.router, prefix="/api/v1")

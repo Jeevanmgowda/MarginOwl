@@ -8,6 +8,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
 from sqlalchemy import func, select
+from sqlalchemy.orm import load_only
 
 from app import ai, planner, scheduling
 from app import schemas as s
@@ -343,7 +344,8 @@ def recall_forecast(user: User, db: Db, tz: TimeZone = "UTC") -> Outlook:
     }
     low: dict[tuple[uuid.UUID, int], int] = {}
     sparse = 0
-    for card in db.scalars(select(Card).where(Card.user_id == user.id)):
+    used = load_only(Card.fsrs_state, Card.source_resource_id, Card.source_page)
+    for card in db.scalars(select(Card).options(used).where(Card.user_id == user.id)):
         if history.get(card.id, 0) < 3:
             sparse += 1
         elif (

@@ -1,4 +1,7 @@
+import os
 import re
+import subprocess
+import sys
 import uuid
 
 import httpx
@@ -240,3 +243,55 @@ def test_supabase_storage_requests(settings, monkeypatch):
     storage.delete("u/r.pdf")
     path = "/storage/v1/object/resources/u/r.pdf"
     assert seen == [(m, path, "Bearer svc") for m in ("POST", "GET", "DELETE")]
+
+
+def test_large_bodies_are_refused_before_they_are_read(settings):
+    client = TestClient(app)
+    settings(max_upload_bytes=1024 * 1024)
+    large = b"x" * (3 * 1024 * 1024 + 1)
+    r = client.post("/api/v1/resources", files={"file": ("a.pdf", large)})
+    assert r.status_code == 413 and "1 MB" in r.json()["detail"]
+    assert client.post("/api/v1/notes", content=large).status_code == 413
+    assert client.post("/api/v1/notes", content=iter([b"{}"])).status_code == 411  # without a length
+    assert client.post("/api/v1/resources", files={"file": ("a.pdf", b"x")}).status_code == 401
+    # Neither Content-Length nor Transfer-Encoding: streamed ASGI frames still hit 413.
+    sent: list[dict] = []
+    chunks = iter([b"x" * (2 * 1024 * 1024), b"x" * (1024 * 1024 + 1)])
+
+    async def receive():
+        body = next(chunks, None)
+        if body is None:
+            return {"type": "http.request", "body": b"", "more_body": False}
+        return {"type": "http.request", "body": body, "more_body": True}
+
+    async def send(message):
+        sent.append(message)
+
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "2",
+        "method": "POST",
+        "scheme": "https",
+        "path": "/api/v1/notes",
+        "raw_path": b"/api/v1/notes",
+        "query_string": b"",
+        "headers": [(b"content-type", b"application/json")],
+        "server": ("testserver", 443),
+        "client": ("127.0.0.1", 12345),
+    }
+    import asyncio
+    import json
+
+    asyncio.run(app(scope, receive, send))
+    start = next(m for m in sent if m["type"] == "http.response.start")
+    body = b"".join(m.get("body", b"") for m in sent if m["type"] == "http.response.body")
+    assert start["status"] == 413 and "2 MB" in json.loads(body)["detail"]
+
+
+def test_the_documentation_page_is_only_for_development():
+    code = "from app.main import app; print(app.openapi_url)"
+    env = os.environ | {"MARGINOWL_AUTH_MODE": "supabase", "MARGINOWL_SUPABASE_URL": "https://x.supabase.co"}
+    env |= {"MARGINOWL_ENV": "production", "MARGINOWL_SUPABASE_ANON_KEY": "x"}
+    run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env, timeout=60)
+    assert run.stdout.strip() == "None", run.stderr  # without it there is no page either

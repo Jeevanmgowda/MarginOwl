@@ -10,23 +10,27 @@ from typing import Annotated
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import httpx
+import jwt
 from fastapi import APIRouter, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.encoders import jsonable_encoder
 from sqlalchemy import case, delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 from app import account, ai, convert, limits, ocr, scheduling, storage, worker
 from app import schemas as s
 from app.auth import (
+    ACCESS_COOKIE,
     RECOVERY_COOKIE,
     REFRESH_COOKIE,
     REFRESH_PATH,
     Db,
     User,
     clear_session,
+    decode_token,
     delete_auth_user,
+    end_session,
     issue_dev_token,
     set_session,
     start_session,
@@ -34,12 +38,13 @@ from app.auth import (
 )
 from app.config import get_settings
 from app.extension import AnyUser
-from app.ingest import WAITING
+from app.ingest import STUCK_AFTER, WAITING
 from app.models import (
     Bookmark,
     Card,
     CardImage,
     Deck,
+    ExtensionSession,
     Highlight,
     Profile,
     ReadingEvent,
@@ -55,7 +60,6 @@ from app.tutor import used_today
 log = logging.getLogger(__name__)
 router = APIRouter()
 
-STUCK_AFTER = timedelta(minutes=15)
 MAX_HITS = 100
 MAX_PHOTOS = 30
 
@@ -134,14 +138,23 @@ def verify_password_reset(body: s.RecoveryToken, response: Response) -> None:
 
 
 @router.put("/auth/password", status_code=204, tags=["session"], dependencies=[limits.SignIn])
-def set_new_password(body: s.NewPassword, request: Request, response: Response) -> None:
-    """Needs the cookie from the emailed link. An ordinary session is not enough to change a password."""
+def set_new_password(body: s.NewPassword, request: Request, response: Response, db: Db) -> None:
+    """Needs the cookie from the emailed link. An ordinary session is not enough to change a password.
+
+    It disconnects every browser extension, because a new password is what people choose after a break-in.
+    """
     _require_supabase()
     token = request.cookies.get(RECOVERY_COOKIE)
     if not token:
         raise HTTPException(401, "This link has expired or was already used. Ask for a new one.")
+    try:
+        user_id = uuid.UUID(decode_token(token)["sub"])
+    except (jwt.PyJWTError, KeyError, ValueError) as e:
+        raise HTTPException(401, "This link has expired or was already used. Ask for a new one.") from e
     refused = "That password was not accepted. Choose a longer one that you have not used here before."
     supabase_auth("user", {"password": body.password}, method="PUT", token=token, refused=refused)
+    db.execute(delete(ExtensionSession).where(ExtensionSession.user_id == user_id))
+    db.commit()
     response.delete_cookie(RECOVERY_COOKIE, path=REFRESH_PATH)
 
 
@@ -154,8 +167,9 @@ def refresh(request: Request, response: Response) -> None:
     set_session(response, data["access_token"], data["refresh_token"])
 
 
-@router.post("/auth/signout", status_code=204, tags=["session"])
-def sign_out(response: Response) -> None:
+@router.post("/auth/signout", status_code=204, tags=["session"], dependencies=[limits.Refresh])
+def sign_out(request: Request, response: Response) -> None:
+    end_session(request.cookies.get(ACCESS_COOKIE), request.cookies.get(REFRESH_COOKIE))
     clear_session(response)
 
 
@@ -608,7 +622,7 @@ def check_deck(db: Db, deck_id: uuid.UUID | None, subject_id: uuid.UUID, user_id
 
 @router.get("/cards", tags=["cards"])
 def list_cards(user: User, db: Db, subject_id: uuid.UUID | None = None) -> list[s.CardOut]:
-    query = select(Card).where(Card.user_id == user.id).order_by(Card.created_at.desc())
+    query = select(Card).options(defer(Card.fsrs_state)).where(Card.user_id == user.id).order_by(Card.created_at.desc())
     if subject_id:
         query = query.where(Card.subject_id == subject_id)
     return [s.CardOut.model_validate(c) for c in db.scalars(query)]
