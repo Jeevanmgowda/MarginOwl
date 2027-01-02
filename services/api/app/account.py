@@ -17,6 +17,7 @@ from app.models import (
     MessageCitation,
     Misconception,
     Note,
+    Paper,
     PlanDay,
     PlanTopic,
     PlanWeekday,
@@ -27,6 +28,7 @@ from app.models import (
     QuizDraft,
     QuizQuestion,
     QuizTrap,
+    ReadingEvent,
     Resource,
     ReviewEvent,
     SavedPassage,
@@ -35,9 +37,9 @@ from app.models import (
     UsageEvent,
 )
 
-# Derived from files the student already has, or only secrets. A test fails when a new table is neither exported nor
-# listed here.
-NOT_EXPORTED = {"resource_pages", "resource_chunks", "extension_sessions", "index_jobs"}
+# Files and what is derived from them, secrets, or nothing about a student. A test fails when a new table is neither
+# exported nor listed here.
+NOT_EXPORTED = {"ai_controls", "card_images", "resource_pages", "resource_chunks", "extension_sessions", "index_jobs"}
 INTERNAL_COLUMNS = {"user_id", "storage_key", "chunk_id"}
 
 
@@ -46,7 +48,7 @@ def export(db: Session, user: Profile) -> dict[str, Any]:
         *(Subject, Note, Resource, Highlight, Bookmark, Conversation),
         *(Deck, Card, Suggestion, SavedPassage, ReviewEvent, UsageEvent),
         *(Concept, ConceptNeed, Quiz, QuizQuestion, QuizAttempt, QuizAnswer, QuizDraft),
-        *(Misconception, QuizTrap, PlanTopic, PlanDay, PlanWeekday),
+        *(Misconception, QuizTrap, PlanTopic, PlanDay, PlanWeekday, Paper, ReadingEvent),
     )
     queries: dict[str, Select[Any]] = {"profiles": select(Profile).where(Profile.id == user.id)}
     for model in owned_tables:

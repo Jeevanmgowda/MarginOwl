@@ -10,6 +10,7 @@ from fastapi import Depends, HTTPException, Request, Response
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app import limits
 from app.config import get_settings
 from app.db import MAX_SESSIONS, get_db
 from app.models import Profile
@@ -138,6 +139,7 @@ def current_user(request: Request, db: Db) -> Profile:
     profile = db.get(Profile, user_id)
     if profile is None:
         raise HTTPException(401, "Sign in to continue.")
+    limits.by_student(profile.id)
     return profile
 
 

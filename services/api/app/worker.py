@@ -1,6 +1,8 @@
 """Background jobs. Run with: dramatiq app.worker"""
 
+import gc
 import logging
+import sys
 import threading
 import time
 import uuid
@@ -33,12 +35,29 @@ class IndexSweep(dramatiq.Middleware):
             time.sleep(SWEEP)
 
 
+class MemoryLimit(dramatiq.Middleware):
+    """A hostile file can unpack to far more than its size. Then one job fails, and not the whole machine."""
+
+    def after_process_boot(self, broker: dramatiq.Broker) -> None:
+        if (megabytes := get_settings().worker_memory_mb) and sys.platform == "linux":
+            import resource
+
+            resource.setrlimit(resource.RLIMIT_AS, (megabytes * 1024**2,) * 2)
+
+
 broker.add_middleware(IndexSweep())
+broker.add_middleware(MemoryLimit())
 
 
 @dramatiq.actor(max_retries=0, time_limit=10 * 60 * 1000)
 def process_resource(resource_id: str) -> None:
-    ingest.process(uuid.UUID(resource_id))
+    rid = uuid.UUID(resource_id)
+    try:
+        ingest.process(rid)
+    except MemoryError:
+        gc.collect()
+        ingest.mark_interrupted(rid, "This file needed too much memory to read. Try a smaller file.")
+        raise
     enqueue_index()
 
 

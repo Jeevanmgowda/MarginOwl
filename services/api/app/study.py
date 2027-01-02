@@ -144,7 +144,7 @@ def search(q: s.Name, user: User, db: Db) -> list[Hit]:
 
 
 class GuideIn(BaseModel):
-    mode: Literal["teach", "compare", "link"]
+    mode: Literal["teach", "compare", "link", "derive"]
     topic: s.Name
     resources: Annotated[list[uuid.UUID], Field(min_length=1, max_length=4)]
     language: s.Language
@@ -168,6 +168,8 @@ def guide(body: GuideIn, user: User, db: Db) -> GuideOut:
         raise HTTPException(422, "Choose at least two different documents.")
     if body.mode == "teach" and not body.explanation:
         raise HTTPException(422, "Explain the idea in your own words first.")
+    if body.mode == "derive" and not body.explanation:
+        raise HTTPException(422, "Write your first step.")
     choices = {}
     if body.mode == "link":
         concepts = get_mastery(user, db).concepts
@@ -213,6 +215,14 @@ def guide(body: GuideIn, user: User, db: Db) -> GuideOut:
         instruction = (
             "Compare the documents separately, citing passage labels. Distinguish disagreement from omitted material."
         )
+    elif body.mode == "derive":
+        keys = ["check", "next"]
+        instruction = (
+            "The student derives a formula step by step. Standard algebra and calculus are allowed besides the "
+            "evidence. In check, name the first step that is wrong and why, or say that the steps hold. In next, give "
+            "one hint for the following step, without writing that step or the result. Write maths as LaTeX between "
+            "$ signs."
+        )
     elif not body.clarification:
         keys = ["question"]
         instruction = (
@@ -251,6 +261,8 @@ def guide(body: GuideIn, user: User, db: Db) -> GuideOut:
                 "application": "Walk through an example.",
                 "gaps": "Check which details you left out.",
                 "revision": "Close the source and explain it again.",
+                "check": "Compare each step with P1.",
+                "next": "What does the definition in P1 let you replace, such as $E = mc^2$?",
                 "agreement": "Look for repeated claims across the excerpts.",
                 "differences": "Compare the examples and assumptions.",
             }

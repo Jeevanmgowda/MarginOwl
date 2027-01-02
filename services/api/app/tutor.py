@@ -17,7 +17,7 @@ from app.auth import Db, User
 from app.citations import MARKER, CitationFilter
 from app.config import get_settings
 from app.db import SessionLocal
-from app.models import Conversation, Message, MessageCitation, Profile, Resource, UsageEvent
+from app.models import AiControl, Conversation, Message, MessageCitation, Profile, Resource, UsageEvent
 from app.owned import owned
 from app.prompts import GENERAL, LANGUAGES, MODES, SYSTEM
 from app.retrieval import Evidence, Passage, retrieve
@@ -56,12 +56,22 @@ def passages_block(passages: list[Passage]) -> str:
     return f"<passages>\n{items}\n</passages>"
 
 
+def token_ceiling(control: AiControl | None) -> int:
+    if control and control.monthly_token_ceiling is not None:
+        return control.monthly_token_ceiling
+    return get_settings().monthly_token_ceiling
+
+
 def reserve_ai(
     db: Db, user_id: uuid.UUID, kind: Literal["answer", "cards", "quiz"] = "answer", cards: int = 0
 ) -> uuid.UUID:
     """Count an answer, some cards or a quiz before calling the provider, so parallel requests cannot pass the limit."""
     s = get_settings()
-    db.execute(select(Profile.id).where(Profile.id == user_id).with_for_update())
+    blocked = db.scalar(select(Profile.ai_blocked).where(Profile.id == user_id).with_for_update())
+    control = db.get(AiControl, 1)
+    if blocked or (control and control.paused):
+        who = "for your account" if blocked else "for everyone"
+        raise HTTPException(403, f"AI is paused {who} right now. Your documents and flashcards still work.")
     today = start_of_today()
     answers, suggested, quizzes = used_today(db, user_id)
     if kind == "cards" and suggested + cards > s.daily_ai_cards:
@@ -81,7 +91,7 @@ def reserve_ai(
             UsageEvent.created_at >= today.replace(day=1)
         )
     )
-    if (tokens or 0) >= s.monthly_token_ceiling:
+    if (tokens or 0) >= token_ceiling(control):
         raise HTTPException(429, "MarginOwl has reached its AI budget for this month.")
     event = UsageEvent(
         user_id=user_id,

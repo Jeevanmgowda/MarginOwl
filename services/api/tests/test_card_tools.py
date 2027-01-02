@@ -75,7 +75,7 @@ def test_files_that_cannot_be_used(client):
     assert send(client, subject, "").status_code == 422
     assert send(client, subject, "front,back\n").status_code == 422
     assert send(client, subject, b"PK\x03\x04\x00\x00").status_code == 415
-    assert send(client, subject, "a,b\n" * 2001).status_code == 422
+    assert send(client, subject, "a,b\n" * 5001).status_code == 422
     assert send(client, subject, b"x" * (2 * 1024 * 1024 + 1)).status_code == 413
     long = send(client, subject, f"{'x' * 2001},A\n").json()
     assert long["skipped"][0]["reason"] == "The question is longer than 2000 characters."

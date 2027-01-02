@@ -11,6 +11,7 @@ from app import auth, storage
 from app.config import Settings
 from app.main import app
 from tests.conftest import new_subject, upload
+from tests.test_card_images import add_picture
 from tests.test_extension import connect
 from tests.test_quizzes import add_quiz, submit
 
@@ -68,7 +69,12 @@ def test_another_student_gets_404_everywhere(client, other_client, book, textboo
     my_card = other_client.post("cards", json={**text, "subject_id": theirs}).json()["id"]
     mark = {"page_number": 85, "start": 0, "quote": "Deadlocks"}
     highlight = client.post(f"resources/{rid}/highlights", json=mark).json()
+    image = add_picture(client, sid).json()[0]["picture"]["id"]
     attempts = [
+        ("GET", f"card-images/{image}", None),
+        ("POST", f"papers/{rid}", None),
+        ("POST", f"resources/{rid}/reading", {"page": 1, "seconds": 5}),
+        ("DELETE", f"papers/{rid}", None),
         ("GET", f"resources/{rid}", None),
         ("GET", f"resources/{rid}/file", None),
         ("GET", f"resources/{rid}/conversation", None),

@@ -12,7 +12,7 @@ import openai
 
 from app.config import get_settings
 from app.models import EMBEDDING_DIMENSIONS
-from app.prompts import CARDS, FOLLOW_UP, MARK, QUIZ, REASON, WRITTEN_QUIZ
+from app.prompts import CARDS, FOLLOW_UP, MARK, PAPER, QUIZ, REASON, WRITTEN_QUIZ
 
 log = logging.getLogger(__name__)
 
@@ -63,6 +63,8 @@ def stream_answer(system: str, messages: list[Any], usage: Usage) -> Iterator[st
             yield from _demo_written(messages)
         elif system == MARK:
             yield from _demo_mark(messages)
+        elif system == PAPER:
+            yield from _demo_paper(messages)
         elif system == REASON:
             yield from _demo_reason(messages)
         else:
@@ -203,6 +205,16 @@ def _demo_mark(messages: list[Any]) -> Iterator[str]:
             met = word.casefold() in text.casefold()
             marks.append({"met": met, "comment": f"“{word}” is {'there' if met else 'missing'}."})
         yield json.dumps({"question": label, "points": marks, "feedback": "Demo marks. No AI model was used."}) + "\n"
+
+
+def _demo_paper(messages: list[Any]) -> Iterator[str]:
+    """The first sentence of each page stands for a question. Its longest word is the topic."""
+    pages = re.findall(r'<page number="(\d+)">\n(.*?)\n</page>', messages[-1]["content"], re.S)
+    for number, (page, text) in enumerate(pages[:10], start=1):
+        sentence = re.split(r"(?<=[.!?])\s", " ".join(text.split()))[0][:200]
+        if words := _long_words(sentence):
+            item = {"page": int(page), "number": str(number), "quote": sentence, "marks": None, "kind": "short"}
+            yield json.dumps(item | {"topic": words[0]}) + "\n"
 
 
 def _demo_reason(messages: list[Any]) -> Iterator[str]:

@@ -1,0 +1,27 @@
+# Apart from CI, because a newly published weakness says nothing about the commit that is being tested.
+name: Dependency audit
+on:
+  schedule:
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: astral-sh/setup-uv@v5
+      - run: corepack enable
+      - run: pnpm audit --prod --audit-level moderate
+      - name: Python packages
+        if: always()
+        working-directory: services/api
+        # CVE-2026-137940 needs ImageMath and a TIFF file. MarginOwl uses neither, and refuses TIFF.
+        run: |
+          uv export --locked --no-dev --no-hashes -q > "$RUNNER_TEMP/requirements.txt"
+          uvx pip-audit -r "$RUNNER_TEMP/requirements.txt" --no-deps --disable-pip --ignore-vuln CVE-2026-137940

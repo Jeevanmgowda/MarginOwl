@@ -59,9 +59,22 @@ class Settings(BaseSettings):
     daily_ai_cards: int = 100
     daily_ai_quizzes: int = 5
     daily_ocr_pages: int = 30
-    monthly_token_ceiling: int = 5_000_000
+    monthly_token_ceiling: int = 5_000_000  # an admin can set another one while the app runs
+    # What the provider charges for a million tokens, for the estimate on the admin page. Without them it shows none.
+    ai_input_price: float = 0
+    ai_output_price: float = 0
+    # Comma-separated ids of the accounts that may open /admin. Ids, because an email address can be unconfirmed.
+    admin_ids: str = ""
+    # shortcut: counted in each API process, move the counts to Redis when there are several
+    requests_per_minute: int = 600  # for each student
+    sign_ins_per_minute: int = 100  # for each address, and a proxy that hides addresses makes that everybody
+    worker_memory_mb: int = 0  # the most the worker may use, on Linux only. 0 means no limit
     # shortcut: uncalibrated cosine cut-off, tune it once the evaluation set in docs/TESTING.md exists
     min_vector_similarity: float = 0.35
+
+    @property
+    def admins(self) -> set[str]:
+        return {i.strip().lower() for i in self.admin_ids.split(",") if i.strip()}
 
     @model_validator(mode="after")
     def check(self) -> Self:

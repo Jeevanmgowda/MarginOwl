@@ -1,5 +1,6 @@
 import io
 import shutil
+import threading
 import uuid
 from datetime import timedelta
 
@@ -12,7 +13,7 @@ from PIL import Image, ImageDraw, ImageFont
 from pypdf import PdfReader, PdfWriter
 from sqlalchemy import select, update
 
-from app import convert, ingest, ocr, storage
+from app import convert, ingest, ocr, orphans, storage
 from app.config import get_settings
 from app.db import SessionLocal
 from app.models import Resource, UsageEvent
@@ -277,3 +278,47 @@ def test_a_later_failure_keeps_what_was_read(client, recognition, settings, monk
         client.post(f"resources/{resource['id']}/retry")
     assert client.get(f"resources/{resource['id']}").json()["status"] == "partial"
     assert "one" in pages_of(client, resource)[0]
+
+
+def test_replacement_pdf_survives_orphan_cleanup_before_commit(client, monkeypatch):
+    subject = new_subject(client)
+    data = word_file()
+    saved, resume = threading.Event(), threading.Event()
+    new_keys: list[str] = []
+    real_save = storage.save
+
+    def pause_on_replacement(key, content):
+        real_save(key, content)
+        if key.endswith(".pdf"):
+            new_keys.append(key)
+            saved.set()
+            assert resume.wait(timeout=10)
+
+    monkeypatch.setattr(storage, "save", pause_on_replacement)
+    worker_error: list[BaseException] = []
+
+    def run_upload():
+        try:
+            r = upload(client, subject, data, "notes.docx")
+            assert r.status_code == 201, r.text
+        except BaseException as exc:
+            worker_error.append(exc)
+
+    thread = threading.Thread(target=run_upload)
+    thread.start()
+    try:
+        assert saved.wait(timeout=10)
+        assert len(new_keys) == 1
+        with SessionLocal() as db:
+            lost = orphans.find(db)
+        for key in lost:
+            storage.delete(key)
+        assert new_keys[0] not in lost
+    finally:
+        resume.set()
+        thread.join(timeout=10)
+    assert not thread.is_alive()
+    assert not worker_error
+    [resource] = client.get("resources", params={"subject_id": subject}).json()
+    assert resource["status"] == "ready"
+    assert "deadlock" in " ".join(pages_of(client, resource)).lower()

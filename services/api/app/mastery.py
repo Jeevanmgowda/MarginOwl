@@ -21,6 +21,8 @@ MODEL = "beta-1"  # change this name whenever the rules or numbers below change
 NEEDED = 3
 DELAY = timedelta(hours=24)
 COUNTED: tuple[s.EvidenceKind, ...] = ("first", "delayed")
+# Questions with options are graded by comparing. An exam can have them next to written ones, which AI marks.
+CHOSEN = QuizQuestion.correct_option.is_not(None)
 
 
 @dataclass
@@ -133,7 +135,7 @@ def answers_by_concept(
         .join(QuizAttempt, QuizAttempt.id == QuizAnswer.attempt_id)
         .join(Quiz, Quiz.id == QuizAttempt.quiz_id)
         # AI marks written answers. That is an opinion, so it never counts towards an estimate.
-        .where(Concept.user_id == user_id, QuizAnswer.user_id == user_id, Quiz.kind == "multiple_choice")
+        .where(Concept.user_id == user_id, QuizAnswer.user_id == user_id, CHOSEN)
         .order_by(QuizAttempt.submitted_at, QuizAttempt.id, QuizQuestion.position)
     )
     if concept_id:
@@ -214,7 +216,7 @@ def concept_detail(db: Session, user_id: uuid.UUID, concept_id: uuid.UUID) -> s.
             q.user_id == user_id,
             Quiz.user_id == user_id,
             Resource.user_id == user_id,
-            Quiz.kind == "multiple_choice",
+            CHOSEN,
             select(QuizAnswer).where(QuizAnswer.question_id == q.id, QuizAnswer.user_id == user_id).exists(),
         )
         .distinct()

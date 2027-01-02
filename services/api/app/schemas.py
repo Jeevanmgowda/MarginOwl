@@ -73,6 +73,7 @@ class MeOut(ProfileIn):
     id: uuid.UUID
     email: str
     onboarded_at: datetime | None
+    is_admin: bool
 
 
 class RecoverIn(BaseModel):
@@ -123,6 +124,11 @@ class ResourceOut(Out):
 
 class PositionIn(BaseModel):
     page: Annotated[int, Field(ge=1)]
+
+
+class ReadingIn(BaseModel):
+    page: Annotated[int, Field(ge=1)]
+    seconds: Annotated[int, Field(ge=1, le=600)]  # the reader sends long visits in parts
 
 
 class HighlightIn(BaseModel):
@@ -238,7 +244,7 @@ class CardContent(BaseModel):
         if self.kind == "cloze":
             if not BLANK.search(self.front):
                 raise ValueError("Put double square brackets around at least one word to hide, such as [[deadlock]].")
-        elif not self.back:
+        elif not self.back and self.kind != "image":  # there the picture is the answer
             raise ValueError("Write an answer.")
         if self.kind == "multiple_choice":
             self.choices = [" ".join(c.split()) for c in self.choices]
@@ -282,9 +288,36 @@ class CardIn(CardContent):
         return self
 
 
+class Box(BaseModel):
+    """A part of a picture, as shares of its width and height."""
+
+    x: Annotated[float, Field(ge=0, le=1)]
+    y: Annotated[float, Field(ge=0, le=1)]
+    w: Annotated[float, Field(ge=0.01, le=1)]
+    h: Annotated[float, Field(ge=0.01, le=1)]
+
+    @model_validator(mode="after")
+    def check_inside(self) -> Self:
+        if self.x + self.w > 1.001 or self.y + self.h > 1.001:
+            raise ValueError("Every box has to be inside the picture.")
+        return self
+
+
+class LabelledBox(Box):
+    label: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] = ""
+
+
+class Picture(BaseModel):
+    id: uuid.UUID
+    width: int
+    height: int
+    boxes: list[Box]  # all of them are covered
+    box: int  # the one this card asks about
+
+
 class CardEdit(CardContent):
     # Required, so an edit that leaves one out cannot reset it.
-    kind: CardKind
+    kind: CardKind | Literal["image"]  # type: ignore[assignment]
     hint: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
     choices: Annotated[list[Annotated[str, _limit(500)]], Field(max_length=5)]
     deck_id: uuid.UUID | None
@@ -333,6 +366,8 @@ class SuggestOut(BaseModel):
 
 
 class CardOut(SuggestionOut):
+    kind: CardKind | Literal["image"]  # type: ignore[assignment]
+    picture: Picture | None
     source_url: str
     due_at: datetime
 
@@ -384,6 +419,7 @@ class ImportOut(BaseModel):
     count: int  # cards added, or that would be
     first: list[CardContent]
     skipped: list[SkippedRow]
+    note: str  # what an Anki package loses
 
 
 class ReviewOut(BaseModel):
@@ -393,7 +429,7 @@ class ReviewOut(BaseModel):
     duplicate: bool
 
 
-QuizKind = Literal["multiple_choice", "written"]
+QuizKind = Literal["multiple_choice", "written", "mixed"]
 
 
 class Exam(BaseModel):
@@ -409,6 +445,7 @@ class QuizIn(PartIn):
     exam: Exam | None = None
     count: Annotated[int, Field(ge=1, le=15)] = 10
     kind: QuizKind = "multiple_choice"
+    written: Annotated[int, Field(ge=1, le=5)] | None = None  # how many of a mixed quiz need a written answer
     time_limit: Annotated[int, Field(ge=1, le=180)] | None = None  # in minutes
 
     @model_validator(mode="after")
@@ -417,6 +454,8 @@ class QuizIn(PartIn):
             raise ValueError("Exams need a time limit. Negative marking is for multiple choice only.")
         if self.kind == "written" and self.count > 5:
             raise ValueError("A quiz with written answers has at most 5 questions.")
+        if (self.kind == "mixed") != (self.written is not None) or (self.written or 0) >= self.count:
+            raise ValueError("A mixed exam needs at least one question of each kind.")
         return self
 
 
@@ -721,8 +760,10 @@ class PaceOut(BaseModel):
 
     card_seconds: int
     question_minutes: int
+    page_seconds: int  # only means something once it was measured
     cards_measured: bool
     questions_measured: bool
+    pages_measured: bool
 
 
 class PlanOut(BaseModel):

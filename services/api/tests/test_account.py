@@ -14,8 +14,9 @@ from app import account, auth, storage
 from app.config import get_settings
 from app.db import SessionLocal
 from app.main import app
-from app.models import Base, Profile, Suggestion
+from app.models import Base, Paper, Profile, Suggestion
 from tests.conftest import new_subject
+from tests.test_card_images import add_picture
 from tests.test_quizzes import add_quiz, submit
 
 SECRET = "s" * 40
@@ -55,6 +56,12 @@ def fill(client, book):
     client.put("plan/days/2027-01-02", json={"minutes": 0, "every_week": True})
     card = client.post("cards", json={"subject_id": book["subject_id"], "front": "Q", "back": "ಉತ್ತರ"}).json()
     client.post("reviews", json={"operation_id": str(uuid.uuid4()), "card_id": card["id"], "rating": 3})
+    add_picture(client, book["subject_id"]).raise_for_status()
+    client.post(f"resources/{rid}/reading", json={"page": 3, "seconds": 40}).raise_for_status()
+    with SessionLocal() as db:
+        me = uuid.UUID(client.get("me").json()["id"])
+        db.add(Paper(resource_id=uuid.UUID(rid), user_id=me, questions=[], left_out=0, pages_read=1))
+        db.commit()
 
 
 def rows(user_id):
@@ -92,7 +99,7 @@ def test_export_holds_everything_except_derived_text(client, other_client, book)
     assert set(data) | account.NOT_EXPORTED == set(Base.metadata.tables)
     empty = [name for name, items in data.items() if not items]
     assert empty == ["usage_events"]  # no AI provider in tests
-    assert data["cards"][0]["back"] == "ಉತ್ತರ" and "ಉತ್ತರ" in r.text
+    assert "ಉತ್ತರ" in [c["back"] for c in data["cards"]] and "ಉತ್ತರ" in r.text
     assert "Somebody else" not in r.text and "storage_key" not in r.text
 
 

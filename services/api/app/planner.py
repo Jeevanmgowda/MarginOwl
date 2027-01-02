@@ -20,7 +20,7 @@ from app import ai
 from app import schemas as s
 from app.auth import Db, User
 from app.config import get_settings
-from app.mastery import COUNTED, DELAY, NEEDED, Answer, weigh
+from app.mastery import CHOSEN, COUNTED, DELAY, NEEDED, Answer, weigh
 from app.misconceptions import ORDER, find
 from app.models import (
     ConceptNeed,
@@ -33,6 +33,7 @@ from app.models import (
     QuizAttempt,
     QuizQuestion,
     QuizTrap,
+    ReadingEvent,
     Resource,
     ResourceChunk,
     ReviewEvent,
@@ -48,9 +49,10 @@ SHOWN_DAYS = 7
 HORIZON = 60  # days looked ahead to see whether everything fits before an exam
 QUESTIONS = 5
 FEWEST = 3  # the questions of a follow-up on a mix-up, and the least that any session gets
-# shortcut: reading time is the same guess for everybody, because the reader does not measure it
-READING_MINUTES = 15
-ENOUGH_REVIEWS, ENOUGH_QUIZZES = 30, 5  # before the student's own pace is used
+READING_MINUTES = 15  # for any chapter, until the student's own pace is known
+SHORTEST_READ, LONGEST_READ = 5, 60  # minutes. A longer chapter takes more than one session
+ENOUGH_REVIEWS, ENOUGH_QUIZZES, ENOUGH_PAGES = 30, 5, 20  # before the student's own pace is used
+LEAFED = 5  # seconds. A page that was open for less was not read
 KNOWN = 0.75  # from this estimate on, a topic with a later check rests
 REST = timedelta(days=14)
 READ_AGAIN = timedelta(days=7)
@@ -64,17 +66,19 @@ class Pace:
 
     card_seconds: int = 30
     question_minutes: int = 2
+    page_seconds: int = 0
     cards_measured: bool = False
     questions_measured: bool = False
+    pages_measured: bool = False
 
     @property
     def shortest(self) -> int:
         return FEWEST * self.question_minutes
 
-    @property
-    def study(self) -> int:
-        """Reading, and with AI the quiz after it. Shorter when the day has less room."""
-        return READING_MINUTES + QUESTIONS * self.question_minutes
+    def reading(self, pages: int) -> int:
+        if not self.pages_measured:
+            return READING_MINUTES
+        return min(LONGEST_READ, max(SHORTEST_READ, ceil(pages * self.page_seconds / 60)))
 
     def cards_in(self, minutes: int) -> int:
         return minutes * 60 // self.card_seconds
@@ -95,13 +99,26 @@ def measure_pace(db: Session, user_id: uuid.UUID) -> Pace:
         .join(QuizAnswer, QuizAnswer.attempt_id == QuizAttempt.id)
         .join(Quiz, Quiz.id == QuizAttempt.quiz_id)
         # Writing takes longer, and the plan only makes multiple-choice quizzes.
-        .where(QuizAttempt.user_id == user_id, QuizAttempt.started_at.is_not(None), Quiz.kind != "written")
+        .where(QuizAttempt.user_id == user_id, QuizAttempt.started_at.is_not(None), Quiz.kind == "multiple_choice")
         .group_by(QuizAttempt.id)
         .order_by(QuizAttempt.submitted_at.desc())
         .limit(20)
     )
     quizzes = [(end - start).total_seconds() / 60 / n for start, end, n in db.execute(attempts) if n and start]
+    open_for = func.sum(ReadingEvent.seconds)
+    read = (
+        select(open_for)
+        .where(ReadingEvent.user_id == user_id)
+        # By day as well, because reading a page again is not reading it more slowly.
+        .group_by(ReadingEvent.resource_id, ReadingEvent.page_number, func.date(ReadingEvent.read_at))
+        .having(open_for >= LEAFED)
+        .order_by(func.max(ReadingEvent.read_at).desc())
+        .limit(200)
+    )
+    pages = list(db.scalars(read))
     pace = Pace()
+    if len(pages) >= ENOUGH_PAGES:
+        pace = replace(pace, page_seconds=min(600, ceil(median(pages))), pages_measured=True)
     if len(cards) >= ENOUGH_REVIEWS:
         pace = replace(pace, card_seconds=min(120, max(5, ceil(median(cards)))), cards_measured=True)
     if len(quizzes) >= ENOUGH_QUIZZES:
@@ -130,6 +147,15 @@ class Topic:
         return max(self.pace.shortest, self.quiz_questions * self.pace.question_minutes)
 
     @property
+    def reading(self) -> int:
+        return self.pace.reading(self.out.last_page - self.out.first_page + 1)
+
+    @property
+    def study(self) -> int:
+        """Reading, and with AI the quiz after it. Shorter when the day has less room."""
+        return self.reading + QUESTIONS * self.pace.question_minutes
+
+    @property
     def makes_quiz(self) -> bool:
         return self.kind != "read" and self.quiz_id is None
 
@@ -141,7 +167,7 @@ class Topic:
             return self.least
         if self.kind == "test":
             return min(QUESTIONS, room // self.pace.question_minutes) * self.pace.question_minutes
-        return max(self.least, min(self.pace.study, room))
+        return max(self.least, min(self.study, room))
 
     def score(self, day: date) -> float:
         exam, last = self.out.exam_date, self.out.last_answered_on
@@ -239,7 +265,7 @@ def schedule(
     end = today + timedelta(days=ahead)
     for t in waiting:
         if t.out.exam_date and t.out.exam_date <= end:
-            need = max(t.least, t.minutes(pace.study))
+            need = max(t.least, t.minutes(t.study))
             plan.left_out.append(
                 s.LeftOutOut(topic=t.out, reason="quiz_limit" if t.limited else "no_room", minutes=need)
             )
@@ -316,7 +342,7 @@ def _load(db: Session, user_id: uuid.UUID, usual: int, pace: Pace, now: datetime
         .join(QuizAttempt, QuizAttempt.id == QuizAnswer.attempt_id)
         .join(QuizQuestion, QuizQuestion.id == QuizAnswer.question_id)
         .join(Quiz, Quiz.id == QuizAttempt.quiz_id)
-        .where(QuizAnswer.user_id == user_id, Quiz.kind == "multiple_choice")
+        .where(QuizAnswer.user_id == user_id, CHOSEN)
         .order_by(QuizAttempt.submitted_at, QuizAttempt.id, QuizQuestion.position)
     )
     for answer, attempt, question, resource_id in db.execute(answers):
@@ -446,14 +472,14 @@ def _used_minutes(
     reading = 0
     for t in topics:
         if t.out.done_on == since.date():
-            reading += min(pace.study, minutes)
+            reading += min(t.study, minutes)
         elif t.answers and t.answers[-1].submitted_at >= since:
             before = weigh(a for a in t.answers if a.submitted_at < since)
             answered, correct = before.count(*COUNTED), before.count(*COUNTED, correct=True)
             if (
                 answered >= NEEDED and _estimate(answered, correct) < KNOWN
             ):  # it was planned with reading before the quiz
-                reading += READING_MINUTES
+                reading += t.reading
     cards = pace.minutes_for(db.scalar(reviews) or 0)
     return cards + (db.scalar(answers) or 0) * pace.question_minutes + reading
 

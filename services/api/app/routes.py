@@ -17,7 +17,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import account, ai, convert, ocr, scheduling, storage, worker
+from app import account, ai, convert, limits, ocr, scheduling, storage, worker
 from app import schemas as s
 from app.auth import (
     RECOVERY_COOKIE,
@@ -38,9 +38,11 @@ from app.ingest import WAITING
 from app.models import (
     Bookmark,
     Card,
+    CardImage,
     Deck,
     Highlight,
     Profile,
+    ReadingEvent,
     Resource,
     ResourcePage,
     ReviewEvent,
@@ -74,7 +76,7 @@ def app_config() -> s.AppConfigOut:
     )
 
 
-@router.post("/auth/dev", status_code=204, tags=["session"])
+@router.post("/auth/dev", status_code=204, tags=["session"], dependencies=[limits.SignIn])
 def dev_sign_in(body: s.DevSignIn, response: Response, db: Db) -> None:
     start_session(db, response, issue_dev_token(body.email.lower()))
 
@@ -84,14 +86,14 @@ def _require_supabase() -> None:
         raise HTTPException(404)
 
 
-@router.post("/auth/session", status_code=204, tags=["session"])
+@router.post("/auth/session", status_code=204, tags=["session"], dependencies=[limits.SignIn])
 def sign_in(body: s.Credentials, response: Response, db: Db) -> None:
     _require_supabase()
     data = supabase_auth("token?grant_type=password", {"email": body.email, "password": body.password})
     start_session(db, response, data["access_token"], data["refresh_token"])
 
 
-@router.post("/auth/signup", tags=["session"])
+@router.post("/auth/signup", tags=["session"], dependencies=[limits.SignIn])
 def sign_up(body: s.Credentials, response: Response, db: Db) -> s.SignUpOut:
     _require_supabase()
     data = supabase_auth("signup", {"email": body.email, "password": body.password})
@@ -101,7 +103,7 @@ def sign_up(body: s.Credentials, response: Response, db: Db) -> s.SignUpOut:
     return s.SignUpOut(signed_in=True)
 
 
-@router.post("/auth/recover", status_code=204, tags=["session"])
+@router.post("/auth/recover", status_code=204, tags=["session"], dependencies=[limits.SignIn])
 def request_password_reset(body: s.RecoverIn) -> None:
     """The reply is the same whether or not the account exists."""
     _require_supabase()
@@ -114,7 +116,7 @@ def request_password_reset(body: s.RecoverIn) -> None:
         log.warning("Password reset email was not sent: %s", e.status_code)
 
 
-@router.post("/auth/recover/verify", status_code=204, tags=["session"])
+@router.post("/auth/recover/verify", status_code=204, tags=["session"], dependencies=[limits.SignIn])
 def verify_password_reset(body: s.RecoveryToken, response: Response) -> None:
     """Trade the emailed link, which works once, for ten minutes in which to choose a password."""
     _require_supabase()
@@ -131,7 +133,7 @@ def verify_password_reset(body: s.RecoveryToken, response: Response) -> None:
     )
 
 
-@router.put("/auth/password", status_code=204, tags=["session"])
+@router.put("/auth/password", status_code=204, tags=["session"], dependencies=[limits.SignIn])
 def set_new_password(body: s.NewPassword, request: Request, response: Response) -> None:
     """Needs the cookie from the emailed link. An ordinary session is not enough to change a password."""
     _require_supabase()
@@ -143,7 +145,7 @@ def set_new_password(body: s.NewPassword, request: Request, response: Response) 
     response.delete_cookie(RECOVERY_COOKIE, path=REFRESH_PATH)
 
 
-@router.post("/auth/refresh", status_code=204, tags=["session"])
+@router.post("/auth/refresh", status_code=204, tags=["session"], dependencies=[limits.Refresh])
 def refresh(request: Request, response: Response) -> None:
     token = request.cookies.get(REFRESH_COOKIE)
     if get_settings().auth_mode != "supabase" or not token:
@@ -207,7 +209,6 @@ def delete_account(body: s.DeleteAccount, user: User, db: Db, response: Response
 def usage(user: User, db: Db) -> s.UsageOut:
     c = get_settings()
     answers, cards, quizzes = used_today(db, user.id)
-    stored = select(func.coalesce(func.sum(Resource.size_bytes), 0)).where(Resource.user_id == user.id)
     return s.UsageOut(
         ai_responses_today=answers,
         ai_responses_limit=c.daily_ai_responses,
@@ -215,7 +216,7 @@ def usage(user: User, db: Db) -> s.UsageOut:
         ai_cards_limit=c.daily_ai_cards,
         ai_quizzes_today=quizzes,
         ai_quizzes_limit=c.daily_ai_quizzes,
-        storage_bytes=db.scalar(stored) or 0,
+        storage_bytes=storage.used(db, user.id),
         storage_limit=c.max_storage_bytes,
     )
 
@@ -313,10 +314,7 @@ def _resources_out(db: Db, resources: list[Resource]) -> list[s.ResourceOut]:
     for r in resources:
         waiting_pages = counts.get(r.id, 0)
         unreadable = (
-            r.status == "partial"
-            and ocr_ready
-            and "recognised from pictures" not in r.status_detail
-            and r.id in warned
+            r.status == "partial" and ocr_ready and "recognised from pictures" not in r.status_detail and r.id in warned
         )
         can_retry = (
             r.status == "failed"
@@ -326,9 +324,7 @@ def _resources_out(db: Db, resources: list[Resource]) -> list[s.ResourceOut]:
             or (r.status in ("queued", "processing") and r.status_changed_at < cutoff)
         )
         out.append(
-            s.ResourceOut.model_validate(r).model_copy(
-                update={"waiting_pages": waiting_pages, "can_retry": can_retry}
-            )
+            s.ResourceOut.model_validate(r).model_copy(update={"waiting_pages": waiting_pages, "can_retry": can_retry})
         )
     return out
 
@@ -385,8 +381,7 @@ def upload_resource(
         raise HTTPException(415, str(e)) from e
     # The lock makes the storage limit hold when several uploads arrive at once.
     db.execute(select(Profile.id).where(Profile.id == user.id).with_for_update())
-    stored = db.scalar(select(func.sum(Resource.size_bytes)).where(Resource.user_id == user.id)) or 0
-    if stored + len(data) > c.max_storage_bytes:
+    if storage.used(db, user.id) + len(data) > c.max_storage_bytes:
         raise HTTPException(413, "This upload would go over your storage limit. Delete a file first.")
     existing = db.scalar(select(Resource).where(Resource.user_id == user.id, Resource.sha256 == digest))
     if existing:
@@ -449,6 +444,14 @@ def save_position(resource_id: uuid.UUID, body: s.PositionIn, user: User, db: Db
     resource = owned(db, Resource, resource_id, user.id)
     resource.last_page = min(body.page, resource.page_count or body.page)
     resource.last_opened_at = datetime.now(UTC)
+    db.commit()
+
+
+@router.post("/resources/{resource_id}/reading", status_code=204, tags=["resources"])
+def add_reading_time(resource_id: uuid.UUID, body: s.ReadingIn, user: User, db: Db) -> None:
+    resource = owned(db, Resource, resource_id, user.id)
+    _check_page(resource, body.page)
+    db.add(ReadingEvent(user_id=user.id, resource_id=resource.id, page_number=body.page, seconds=body.seconds))
     db.commit()
 
 
@@ -649,6 +652,8 @@ def create_card(body: s.CardIn, user: AnyUser, db: Db, request: Request) -> s.Ca
 def edit_card(card_id: uuid.UUID, body: s.CardEdit, user: User, db: Db) -> s.CardOut:
     card = owned(db, Card, card_id, user.id)
     check_deck(db, body.deck_id, card.subject_id, user.id)
+    if (body.kind == "image") != (card.kind == "image"):
+        raise HTTPException(422, "A card with a picture cannot change its type.")
     for name, value in body.model_dump().items():
         setattr(card, name, value)
     db.commit()
@@ -657,7 +662,14 @@ def edit_card(card_id: uuid.UUID, body: s.CardEdit, user: User, db: Db) -> s.Car
 
 @router.delete("/cards/{card_id}", status_code=204, tags=["cards"])
 def delete_card(card_id: uuid.UUID, user: User, db: Db) -> None:
-    db.delete(owned(db, Card, card_id, user.id))
+    card = owned(db, Card, card_id, user.id)
+    if card.image_id:
+        # The lock makes two deletes wait for each other, so that the last one sees that no card is left.
+        db.get(CardImage, card.image_id, with_for_update=True)
+    db.delete(card)
+    db.flush()
+    unused = ~select(Card.id).where(Card.image_id == CardImage.id).exists()
+    db.execute(delete(CardImage).where(CardImage.id == card.image_id, unused))
     db.commit()
 
 

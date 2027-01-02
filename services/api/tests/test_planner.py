@@ -344,6 +344,8 @@ def test_the_students_own_pace_is_used_once_there_is_enough(client, book, plan):
         "question_minutes": 2,
         "cards_measured": False,
         "questions_measured": False,
+        "page_seconds": 0,
+        "pages_measured": False,
     }
     card = client.post("cards", json={"subject_id": book["subject_id"], "front": "Q", "back": "A"}).json()["id"]
     for seconds in [10] * 20 + [900] * 10:  # a phone call in the middle does not matter

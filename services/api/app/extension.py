@@ -18,7 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy import delete, select
 
-from app import ai
+from app import ai, limits
 from app import schemas as s
 from app.auth import Db, User, current_user
 from app.config import get_settings
@@ -55,6 +55,7 @@ Connection = Annotated[ExtensionSession, Depends(current_session)]
 
 
 def extension_user(connection: Connection, db: Db) -> Profile:
+    limits.by_student(connection.user_id)
     return db.get_one(Profile, connection.user_id)
 
 
@@ -112,7 +113,7 @@ def remove_extension(connection_id: uuid.UUID, user: User, db: Db) -> None:
     db.commit()
 
 
-@router.post("/extension/token")
+@router.post("/extension/token", dependencies=[limits.SignIn])
 def exchange_code(body: s.ExtensionCodeIn, db: Db) -> s.ExtensionTokenOut:
     refused = HTTPException(400, "This connection request has expired. Try again.")
     # The lock lets a code be used only once, also by two requests at the same time.

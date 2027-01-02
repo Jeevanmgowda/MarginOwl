@@ -1,4 +1,4 @@
-"""Flashcards from a CSV file, such as one saved by a spreadsheet."""
+"""Flashcards from a CSV file, such as one saved by a spreadsheet, or from an Anki package."""
 
 import csv
 import io
@@ -10,9 +10,10 @@ from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from pydantic import ValidationError
 from sqlalchemy import select
 
-from app import scheduling
+from app import anki, scheduling
 from app import schemas as s
 from app.auth import Db, User
+from app.config import get_settings
 from app.models import Card, Subject
 from app.owned import owned
 from app.routes import check_deck
@@ -20,7 +21,7 @@ from app.suggestions import same_question
 
 router = APIRouter(tags=["cards"])
 MAX_BYTES = 2 * 1024 * 1024
-MAX_ROWS = 2000
+MAX_ROWS = 5000
 SHOWN = 5
 HEADINGS = {
     "front": {"front", "question", "term"},
@@ -57,6 +58,15 @@ def find_columns(first: list[str]) -> dict[str, int] | None:
     return found if {"front", "back"} <= found.keys() else None
 
 
+def _named(rows: list[tuple[int, list[str]]]) -> list[tuple[int, dict[str, str]]]:
+    """The cells of each row by what they hold."""
+    columns = find_columns(rows[0][1]) if rows else None
+    if columns:
+        rows = rows[1:]
+    columns = columns or {"front": 0, "back": 1, "hint": 2}
+    return [(line, {field: row[i] for field, i in columns.items() if i < len(row)}) for line, row in rows]
+
+
 @router.post("/cards/import")
 def import_cards(
     user: User,
@@ -69,27 +79,34 @@ def import_cards(
     """Without `save` it only says what would happen. A question the subject already has is left out."""
     owned(db, Subject, subject_id, user.id)
     check_deck(db, deck_id, subject_id, user.id)
-    data = file.file.read(MAX_BYTES + 1)
-    if len(data) > MAX_BYTES:
-        raise HTTPException(413, "That file is over the 2 MB limit.")
-    rows = read_rows(data)
-    columns = find_columns(rows[0][1]) if rows else None
-    if columns:
-        rows = rows[1:]
-    if not rows:
+    limit = get_settings().max_upload_bytes
+    data = file.file.read(limit + 1)
+    note = ""
+    if data[:4] in (b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08"):
+        if len(data) > limit:
+            raise HTTPException(413, "That package is too large. Export it again without media.")
+        found, lost = anki.read(data)
+        note = "Review dates from Anki are not taken over, so these start as new cards."
+        if lost:
+            note += f" Pictures and sounds of {lost} {'note' if lost == 1 else 'notes'} are left out."
+    else:
+        if len(data) > MAX_BYTES:
+            raise HTTPException(413, "That file is over the 2 MB limit.")
+        if len(data) > limit:
+            raise HTTPException(413, "That file is over the upload limit.")
+        found = _named(read_rows(data))
+    if not found:
         raise HTTPException(422, "The file has no flashcards. Put a question and its answer in each row.")
-    if len(rows) > MAX_ROWS:
-        raise HTTPException(422, f"The file has more than {MAX_ROWS} rows. Split it into smaller files.")
-    columns = columns or {"front": 0, "back": 1, "hint": 2}
+    if len(found) > MAX_ROWS:
+        raise HTTPException(422, f"The file has more than {MAX_ROWS} flashcards. Split it into smaller files.")
 
     seen = {same_question(front) for front in db.scalars(select(Card.front).where(Card.subject_id == subject_id))}
     cards: list[s.CardContent] = []
     skipped: list[s.SkippedRow] = []
-    for line, row in rows:
-        values = {field: row[i] for field, i in columns.items() if i < len(row)}
+    for line, values in found:
         kind = "cloze" if s.BLANK.search(values.get("front", "")) else "basic"
         try:
-            card = s.CardContent(kind=kind, **values)  # type: ignore[arg-type]
+            card = s.CardContent.model_validate({"kind": kind, **values})
         except ValidationError as e:
             skipped.append(s.SkippedRow(row=line, reason=_reason(e)))
             continue
@@ -114,7 +131,7 @@ def import_cards(
             for card in cards
         )
         db.commit()
-    return s.ImportOut(saved=save, count=len(cards), first=cards[:SHOWN], skipped=skipped)
+    return s.ImportOut(saved=save, count=len(cards), first=cards[:SHOWN], skipped=skipped, note=note)
 
 
 def _reason(e: ValidationError) -> str:

@@ -184,3 +184,11 @@ def test_forecast_shows_low_recall_only_with_unaided_history(client, book):
         if i < 3:
             assert forecast["risks"] == []
     assert forecast["risks"][0]["name"] == "Locks"
+
+
+def test_a_derivation_gets_a_hint(client, book, settings):
+    body = {"mode": "derive", "topic": "Deadlock", "resources": [book["id"]], "language": "en", "explanation": "x = 1"}
+    settings(ai_provider="demo")
+    out = client.post("study/guide", json=body).json()
+    assert set(out["feedback"]) == {"check", "next"} and out["sources"][0]["page_number"] == 85
+    assert client.post("study/guide", json={**body, "explanation": ""}).status_code == 422

@@ -1,5 +1,6 @@
 """Text extraction and page-aware chunking. Runs in the background worker."""
 
+import gc
 import io
 import logging
 import re
@@ -9,7 +10,7 @@ from typing import Any
 
 from pypdf import PdfReader
 from pypdf.errors import PyPdfError
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import case, delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app import ai, convert, ocr, storage
@@ -148,6 +149,21 @@ def _set_status(
     db.commit()
 
 
+def mark_interrupted(resource_id: uuid.UUID, detail: str) -> None:
+    """Marks a still-processing resource failed or partial with a fresh session after memory is freed."""
+    with SessionLocal() as db:
+        db.execute(
+            update(Resource)
+            .where(Resource.id == resource_id, Resource.status == "processing")
+            .values(
+                status=case((Resource.page_count.is_not(None), "partial"), else_="failed"),
+                status_detail=detail,
+                status_changed_at=func.now(),
+            )
+        )
+        db.commit()
+
+
 def plural(pages: int) -> str:
     return "1 page" if pages == 1 else f"{pages} pages"
 
@@ -231,8 +247,7 @@ def process(resource_id: uuid.UUID) -> None:
                 _set_status(db, resource_id, "failed", _nothing_to_read(pages), expected_key=old_key)
                 return
             if new_key:
-                stored = db.scalar(select(func.sum(Resource.size_bytes)).where(Resource.user_id == owner_id)) or 0
-                if stored - locked.size_bytes + len(data) > get_settings().max_storage_bytes:
+                if storage.used(db, owner_id) - locked.size_bytes + len(data) > get_settings().max_storage_bytes:
                     message = "Updating this file would go over your storage limit. Delete a file first and try again."
                     db.rollback()
                     _abandon(db, resource_id, new_key)
@@ -287,6 +302,23 @@ def process(resource_id: uuid.UUID) -> None:
             db.rollback()
             _abandon(db, resource_id, new_key)
             _set_status(db, resource_id, "failed", str(e), expected_key=old_key)
+        except MemoryError:
+            data = original = b""
+            pages = []
+            chunks = []
+            vectors = None
+            gc.collect()
+            db.rollback()
+            _abandon(db, resource_id, new_key)
+            status = "partial" if read_before else "failed"
+            _set_status(
+                db,
+                resource_id,
+                status,
+                "This file needed too much memory to read. Try a smaller file.",
+                expected_key=old_key,
+            )
+            raise
         except BaseException:  # includes the worker's time limit, which is not an Exception
             db.rollback()
             _abandon(db, resource_id, new_key)

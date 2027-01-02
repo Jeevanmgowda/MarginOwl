@@ -114,6 +114,7 @@ def run(args: argparse.Namespace, url: str, with_qdrant: bool) -> None:
         "load and index seconds": round(time.perf_counter() - started, 1),
         "pgvector index MB": size_mb[0] if size_mb else 0,
     }
+
     def make_search(student: tuple[uuid.UUID, uuid.UUID, uuid.UUID]) -> tuple[Scope, list[float], set[uuid.UUID]]:
         user, _, resource = student
         query = topics[rng.integers(len(topics))] + rng.normal(scale=0.9, size=DIMENSIONS)

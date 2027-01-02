@@ -11,6 +11,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    LargeBinary,
     MetaData,
     Text,
     UniqueConstraint,
@@ -18,6 +19,8 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+from app.config import get_settings
 
 EMBEDDING_DIMENSIONS = 1536
 
@@ -66,7 +69,22 @@ class Profile(Base):
     daily_minutes: Mapped[int | None]
     recall_target: Mapped[float] = mapped_column(server_default="0.9")  # how likely a due card should still be known
     onboarded_at: Mapped[datetime | None]
+    ai_blocked: Mapped[bool] = mapped_column(server_default="false")  # by an admin
     created_at: Mapped[datetime] = created()
+
+    @property
+    def is_admin(self) -> bool:
+        return str(self.id) in get_settings().admins
+
+
+class AiControl(Base):
+    """What an admin decided about AI for everybody. There is at most one row."""
+
+    __tablename__ = "ai_controls"
+    __table_args__ = (CheckConstraint("id = 1", name="one_row"),)
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    paused: Mapped[bool]
+    monthly_token_ceiling: Mapped[int | None] = mapped_column(BigInteger)  # empty means the one in the settings
 
 
 class Subject(Base):
@@ -111,6 +129,19 @@ class ResourcePage(Base):
     page_number: Mapped[int] = mapped_column(primary_key=True)
     text: Mapped[str]
     warning: Mapped[str] = mapped_column(server_default="")
+
+
+class ReadingEvent(Base):
+    """Append-only: how long a page was open while the student was active."""
+
+    __tablename__ = "reading_events"
+    __table_args__ = (Index("ix_reading_events_user_time", "user_id", "read_at"),)
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"))
+    resource_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("resources.id", ondelete="CASCADE"), index=True)
+    page_number: Mapped[int]
+    seconds: Mapped[int]
+    read_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
 class Highlight(Base):
@@ -240,8 +271,8 @@ CARD_KINDS = (
 )
 
 
-def kind_check() -> CheckConstraint:
-    return CheckConstraint(f"kind in ({', '.join(repr(k) for k in CARD_KINDS)})", name="kind")
+def kind_check(*more: str) -> CheckConstraint:
+    return CheckConstraint(f"kind in ({', '.join(repr(k) for k in (*CARD_KINDS, *more))})", name="kind")
 
 
 class CardContent:
@@ -273,12 +304,26 @@ class Suggestion(CardContent, Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.clock_timestamp())
 
 
+class CardImage(Base):
+    """A picture that one or more cards ask about. In the database, so that it goes with its subject or account."""
+
+    __tablename__ = "card_images"
+    id: Mapped[uuid.UUID] = pk()
+    user_id: Mapped[uuid.UUID] = owner()
+    subject_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("subjects.id", ondelete="CASCADE"), index=True)
+    data: Mapped[bytes] = mapped_column(LargeBinary)
+    size_bytes: Mapped[int]
+    created_at: Mapped[datetime] = created()
+
+
 class Card(CardContent, Base):
     __tablename__ = "cards"
-    __table_args__ = (Index("ix_cards_due", "user_id", "due_at"), kind_check())
+    __table_args__ = (Index("ix_cards_due", "user_id", "due_at"), kind_check("image"))
     id: Mapped[uuid.UUID] = pk()
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("profiles.id", ondelete="CASCADE"))
     source_url: Mapped[str] = mapped_column(server_default="")  # a web page, saved by the extension
+    image_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("card_images.id", ondelete="CASCADE"), index=True)
+    picture: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))  # as in schemas.Picture
     fsrs_state: Mapped[dict[str, Any]]
     due_at: Mapped[datetime]
     created_at: Mapped[datetime] = created()
@@ -357,10 +402,22 @@ class Note(Base):
     versions: Mapped[list[Any]] = mapped_column(JSONB)
 
 
+class Paper(Base):
+    """A document that the student said is a past exam paper, with the questions found in it."""
+
+    __tablename__ = "papers"
+    resource_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("resources.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[uuid.UUID] = owner()
+    questions: Mapped[list[Any]] = mapped_column(JSONB)  # as in papers.PaperQuestion
+    left_out: Mapped[int]  # questions whose text was not on the page
+    pages_read: Mapped[int]
+    created_at: Mapped[datetime] = created()
+
+
 class Quiz(Base):
     exam: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     __tablename__ = "quizzes"
-    __table_args__ = (CheckConstraint("kind in ('multiple_choice','written')", name="kind"),)
+    __table_args__ = (CheckConstraint("kind in ('multiple_choice','written','mixed')", name="kind"),)
     id: Mapped[uuid.UUID] = pk()
     user_id: Mapped[uuid.UUID] = owner()
     subject_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("subjects.id", ondelete="CASCADE"), index=True)

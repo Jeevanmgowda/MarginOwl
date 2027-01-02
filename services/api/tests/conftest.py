@@ -30,6 +30,7 @@ os.environ |= {
     "MARGINOWL_DEV_AUTH_SECRET": secrets.token_hex(32),
     "MARGINOWL_STORAGE_DIR": tempfile.mkdtemp(prefix="marginowl-test-"),
     "MARGINOWL_AI_PROVIDER": "none",
+    "MARGINOWL_SIGN_INS_PER_MINUTE": "1000000",  # every test signs in from the same address
     "MARGINOWL_TESSERACT_CMD": "off",  # the tests that need it turn it on
 }
 

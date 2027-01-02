@@ -55,7 +55,7 @@ def kind_of(data: bytes) -> Kind | None:
     return None
 
 
-def _open_image(data: bytes) -> Image.Image:
+def open_image(data: bytes) -> Image.Image:
     picture: Image.Image = Image.open(io.BytesIO(data))
     if picture.width * picture.height > MAX_PIXELS:
         raise ValueError("The picture is too large")
@@ -78,7 +78,7 @@ def photos_to_pdf(photos: list[bytes]) -> bytes:
     pdf.set_creator(f"{CREATOR} photos")
     for number, data in enumerate(photos, start=1):
         try:
-            picture = _open_image(data)
+            picture = open_image(data)
         except Exception as e:  # Pillow raises many types on damaged files
             log.warning("Photo could not be opened: %s", type(e).__name__)
             raise UnreadableDocument(f"Photo {number} is damaged or too large.") from e
@@ -140,7 +140,7 @@ class Writer:
 
     def picture(self, data: bytes) -> None:
         try:
-            picture = _open_image(data)
+            picture = open_image(data)
         except Exception:  # drawings in Windows formats, and damaged pictures
             self.notes["Some pictures could not be shown."] = None
             return

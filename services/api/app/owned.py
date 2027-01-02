@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.models import (
     Card,
+    CardImage,
     Concept,
     Conversation,
     Deck,
@@ -26,6 +27,7 @@ def owned[
         Resource,
         Conversation,
         Card,
+        CardImage,
         Highlight,
         Deck,
         Suggestion,
