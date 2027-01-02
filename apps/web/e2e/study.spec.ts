@@ -95,6 +95,43 @@ test("practice exam resumes with flags, scores, and links to recovery", async ({
   await expect(page.getByRole("link",{name:"Schedule revision"})).toBeVisible();
 });
 
+test("a past paper leads to a mixed exam", async ({page}) => {
+  await signIn(page, "papers");
+  await createSubject(page, "Systems");
+  await uploadPdf(page);
+  await page.locator("input[type=file]").setInputFiles({ name: "Paper 2025.pdf", mimeType: "application/pdf",
+    buffer: Buffer.concat([readFileSync(PDF), Buffer.from("\n%paper")]) });
+  await expect(page.getByRole("link",{name:/Paper 2025/})).toBeVisible({timeout:60000});
+  await page.goto("/study?tool=papers");
+  await page.locator("select[name=paper]").selectOption({ label: "Paper 2025.pdf" });
+  await page.getByRole("button", { name: "Find its questions" }).click();
+  await expect(page.getByRole("heading", { name: "Topics in Systems" })).toBeVisible();
+  await page.locator("summary").filter({ hasText: "Paper 2025" }).click();
+  await expect(page.getByRole("link", { name: "page 1", exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 780 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  const result = await new AxeBuilder({page}).withTags(["wcag2a","wcag2aa","wcag21aa","wcag22aa"]).analyze();
+  expect(result.violations.map(v => [v.id,v.nodes[0]?.target])).toEqual([]);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole("link", { name: /Practise this/ }).first().click();
+  await expect(page.getByLabel("Syllabus topics")).not.toHaveValue("");
+  await page.getByLabel("Syllabus topics").fill("Deadlock");
+  await page.getByLabel("Exam date").fill("2029-03-01");
+  await page.getByLabel("Question pattern").selectOption({ label: "Both" });
+  await page.getByLabel("Questions", { exact: true }).fill("3");
+  await page.getByLabel("Of these, written answers").fill("1");
+  await page.getByRole("button", { name: "Generate exam" }).click();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await page.getByRole("radio").first().check();
+  await page.locator("form textarea").fill("Processes wait for each other.");
+  await page.getByRole("button", { name: "Finish", exact: true }).click();
+  const anyway = page.getByRole("button", { name: "Finish anyway" });
+  await anyway.or(page.getByRole("heading", { level: 1, name: /correct/ })).first().waitFor();
+  if (await anyway.isVisible()) await anyway.click();
+  await expect(page.getByRole("heading", { level: 1, name: /correct, \d of \d points/ })).toBeVisible({ timeout: 30000 });
+  await expect(page.getByRole("heading", { name: /\/ 20 marks/ })).toBeVisible();
+});
+
 test("study tools fit narrow screens and have accessible controls", async ({page}) => {
   await signIn(page,"study");
   await createSubject(page,"Systems");

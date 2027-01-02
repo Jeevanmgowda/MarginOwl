@@ -335,7 +335,7 @@ for (const theme of ["light", "dark"] as const) {
       await page.route(/\/api\/v1\/resources$/, async (route) => {
         if (route.request().method() !== "GET") return route.continue();
         const response = await route.fetch();
-        const more = { status: "partial", waiting_pages: 40, status_detail: "40 of 100 pages still have to be recognised. Up to 30 are read a day." };
+        const more = { status: "partial", waiting_pages: 40, can_retry: true, status_detail: "40 of 100 pages still have to be recognised. Up to 30 are read a day." };
         await route.fulfill({ response, json: (await response.json()).map((r: object) => ({ ...r, ...more })) });
       });
       await uploadPdf(page);

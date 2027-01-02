@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { fillBlanks, hideBlanks, plainFront } from "../lib/cards";
 import { daysUntil, inDays, interval } from "../lib/format";
 import { escapeHtml, locate, pageText, paint, type Place } from "../lib/highlight";
+import { untilTime } from "../lib/reminder";
+import { speakable } from "../lib/speech";
 import { readEvents } from "../lib/sse";
 
 const items = (...lines: string[]) => lines.map((str) => ({ str }));
@@ -113,4 +115,20 @@ it("formats review intervals", () => {
     "10 days",
     "3 months",
   ]);
+});
+
+describe("reading aloud", () => {
+  it("leaves out marks, sources and code", () => {
+    const text = "## Deadlock\n\nA **deadlock** [P1] blocks. It needs $x$:\n\n1. Hold *and* wait\n- [a link](http://x)\n\n```\ncode\n```\n| a | b |\n|---|---|";
+    expect(speakable(text)).toEqual(["Deadlock", "A deadlock blocks.", "It needs x :", "Hold and wait", "a link", "a b"]);
+    expect(speakable("ಇದು. यह है। ठीक")).toEqual(["ಇದು.", "यह है।", "ठीक"]);
+  });
+});
+
+describe("the reminder", () => {
+  it("waits for the same time today or tomorrow", () => {
+    const now = new Date(2027, 0, 2, 17, 30);
+    expect(untilTime("18:00", now)).toBe(30 * 60_000);
+    expect(untilTime("17:30", now)).toBe(24 * 3_600_000);
+  });
 });

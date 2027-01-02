@@ -137,7 +137,7 @@ test("written answers are kept when marking fails, and marked point by point", a
   await expect(page.getByRole("heading", { level: 1, name: "1 of 2 points" })).toBeVisible();
   await expect(page.getByText("There: ")).toHaveCount(1);
   await expect(page.getByText("Missing: ")).toHaveCount(1);
-  await expect(page.getByText("The marks are the opinion of an AI.")).toBeVisible();
+  await expect(page.getByText("The marks of written answers are the opinion of an AI.")).toBeVisible();
   await page.goto("/progress");
   await expect(page.getByText("Nothing yet.")).toBeVisible();
 });

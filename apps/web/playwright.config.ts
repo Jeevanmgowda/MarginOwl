@@ -30,6 +30,7 @@ export default defineConfig({
       // Not in the temporary folder, because cleaners remove the empty folders that PostgreSQL needs.
       MARGINOWL_HOME: path.join(homedir(), ".marginowl-e2e"),
       MARGINOWL_AI_PROVIDER: "demo",
+      MARGINOWL_ADMIN_IDS: "6fe41c0e-5dbc-5a8a-9928-1f63ca183c6e", // the development id of admin@example.com
       ...(process.env.MARGINOWL_DATABASE_URL
         ? { MARGINOWL_DATABASE_URL: process.env.MARGINOWL_DATABASE_URL }
         : {}),
