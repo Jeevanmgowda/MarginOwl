@@ -715,7 +715,7 @@
           "session"
         ],
         "summary": "Set New Password",
-        "description": "Needs the cookie from the emailed link. An ordinary session is not enough to change a password.",
+        "description": "Needs the cookie from the emailed link. An ordinary session is not enough to change a password.\n\nIt disconnects every browser extension, because a new password is what people choose after a break-in.",
         "operationId": "set_new_password",
         "requestBody": {
           "content": {

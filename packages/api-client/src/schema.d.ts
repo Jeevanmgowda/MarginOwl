@@ -282,6 +282,8 @@ export interface paths {
         /**
          * Set New Password
          * @description Needs the cookie from the emailed link. An ordinary session is not enough to change a password.
+         *
+         *     It disconnects every browser extension, because a new password is what people choose after a break-in.
          */
         put: operations["set_new_password"];
         post?: never;
