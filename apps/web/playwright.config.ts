@@ -1,4 +1,4 @@
-import { tmpdir } from "node:os";
+import { homedir } from "node:os";
 import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
@@ -27,7 +27,8 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 120_000,
     env: {
-      MARGINOWL_HOME: path.join(tmpdir(), "marginowl-e2e"),
+      // Not in the temporary folder, because cleaners remove the empty folders that PostgreSQL needs.
+      MARGINOWL_HOME: path.join(homedir(), ".marginowl-e2e"),
       MARGINOWL_AI_PROVIDER: "demo",
       ...(process.env.MARGINOWL_DATABASE_URL
         ? { MARGINOWL_DATABASE_URL: process.env.MARGINOWL_DATABASE_URL }

@@ -316,3 +316,28 @@ test("a saved plan and PDF open offline and bookmark changes survive a restart",
   await expect(page.getByText(/Open your study plan online/)).toBeVisible();
   await expect(page.getByText(/Operating Systems/)).toHaveCount(0);
 });
+
+test("a page turned just before leaving is remembered offline", async ({ page, context }) => {
+  await signIn(page, "position");
+  await createSubject(page, "Operating Systems");
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  await uploadPdf(page);
+  await page.reload();
+  await page.getByRole("button", { name: /Save .* for reading offline/ }).click();
+  await expect(page.getByRole("button", { name: /Remove .* from this device/ })).toBeVisible({ timeout: 60000 });
+  await context.setOffline(true);
+  for (const number of [2, 3, 4, 5]) {
+    await page.goto("/offline");
+    await page.getByRole("link", { name: /operating-systems.pdf/ }).click();
+    await expect(page.getByLabel("Page number")).toHaveValue(String(number - 1));
+    // Both clicks in one go, faster than any delay before saving.
+    await page.evaluate(() => {
+      document.querySelector<HTMLElement>('[aria-label="Next page"]')!.click();
+      setTimeout(() => window.location.assign("/offline"), 50);
+    });
+    await page.waitForURL(/\/offline$/);
+    await expect(page.getByText(`Page ${number} of 100`)).toBeVisible();
+  }
+  await page.getByRole("link", { name: /operating-systems.pdf/ }).click();
+  await expect(page.getByLabel("Page number")).toHaveValue("5");
+});

@@ -323,6 +323,33 @@ for (const theme of ["light", "dark"] as const) {
       expect(errors.filter((e) => !e.includes("ERR_INTERNET_DISCONNECTED"))).toEqual([]);
     });
 
+    test("adding photos of pages", async ({ page }, info) => {
+      const { audit, errors } = await auditor(page, info, theme);
+      await signIn(page, "sweep");
+      await createSubject(page, "Operating Systems and Computer Architecture");
+      // Shown on every server, whether or not it can recognise text.
+      await page.route("**/api/v1/config", async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({ response, json: { ...(await response.json()), text_recognition: true } });
+      });
+      await page.route(/\/api\/v1\/resources$/, async (route) => {
+        if (route.request().method() !== "GET") return route.continue();
+        const response = await route.fetch();
+        const more = { status: "partial", waiting_pages: 40, status_detail: "40 of 100 pages still have to be recognised. Up to 30 are read a day." };
+        await route.fulfill({ response, json: (await response.json()).map((r: object) => ({ ...r, ...more })) });
+      });
+      await uploadPdf(page);
+      await page.reload();
+      await expect(page.getByRole("button", { name: "Read more pages" })).toBeVisible();
+      await audit("subject-scan");
+      await page.getByRole("button", { name: "Add photos" }).click();
+      const buffer = await page.screenshot();
+      await page.getByLabel("Choose photos").setInputFiles([1, 2].map((n) => ({ name: `${n}.png`, mimeType: "image/png", buffer })));
+      await expect(page.getByRole("dialog").getByText("2 pages", { exact: true })).toBeVisible();
+      await audit("photos");
+      expect(errors).toEqual([]);
+    });
+
     test("decks, card editor, suggestions and multiple choice", async ({ page }, info) => {
       const { audit, errors } = await auditor(page, info, theme);
       await signIn(page, "sweep");
