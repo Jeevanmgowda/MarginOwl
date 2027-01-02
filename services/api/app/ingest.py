@@ -402,7 +402,7 @@ READ_LIMIT = 10 * 60  # seconds
 
 
 def _kill_self_tree() -> None:
-    if os.name == "nt":
+    if sys.platform == "win32":
         subprocess.run(  # noqa: S603
             ["taskkill", "/T", "/F", "/PID", str(os.getpid())],  # noqa: S607
             capture_output=True,

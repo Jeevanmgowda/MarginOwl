@@ -249,3 +249,11 @@ def test_every_table_is_closed_to_the_public_api():
 
 def test_models_match_the_migrations():
     command.check(Config(Path(__file__).parents[1] / "alembic.ini"))
+
+
+def test_signing_out_works_when_the_limit_is_reached(supabase, settings):
+    client, calls, _, _ = supabase
+    client.post("auth/session", json={"email": "a@b.co", "password": "correct-horse"})
+    settings(sign_ins_per_minute=0)
+    assert client.post("auth/signout").status_code == 204
+    assert calls[-1][1] == "token" and "mo_access" not in client.cookies

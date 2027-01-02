@@ -167,9 +167,13 @@ def refresh(request: Request, response: Response) -> None:
     set_session(response, data["access_token"], data["refresh_token"])
 
 
-@router.post("/auth/signout", status_code=204, tags=["session"], dependencies=[limits.Refresh])
+@router.post("/auth/signout", status_code=204, tags=["session"])
 def sign_out(request: Request, response: Response) -> None:
-    end_session(request.cookies.get(ACCESS_COOKIE), request.cookies.get(REFRESH_COOKIE))
+    try:
+        limits.refresh_by_address(request)
+        end_session(request.cookies.get(ACCESS_COOKIE), request.cookies.get(REFRESH_COOKIE))
+    except HTTPException:
+        log.warning("Too many requests, so a session was only ended in the browser")  # the cookies go in any case
     clear_session(response)
 
 

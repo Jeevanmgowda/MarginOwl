@@ -102,13 +102,13 @@ broker.add_middleware(spare)
 def _start_reader() -> subprocess.Popen[bytes]:
     """In a process group of its own, so a timeout or shutdown stops descendants such as Tesseract too."""
     cmd = [*READER, str(READ_LIMIT)]
-    if os.name == "nt":
+    if sys.platform == "win32":
         return subprocess.Popen(cmd, stdin=subprocess.PIPE, creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)  # noqa: S603
     return subprocess.Popen(cmd, stdin=subprocess.PIPE, start_new_session=True)  # noqa: S603
 
 
 def _kill_group(pid: int) -> None:
-    if os.name == "nt":
+    if sys.platform == "win32":
         # taskkill /T fails once the reader PID has exited, so also stop any children whose ParentProcessId matches.
         script = (
             f"Get-CimInstance Win32_Process -Filter 'ParentProcessId={pid}' | "
@@ -144,7 +144,7 @@ def _process_start(pid: int) -> str | None:
         if sys.platform == "linux":
             stat = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8")
             return stat.rsplit(")", 1)[1].split()[19]
-        if os.name == "nt":
+        if sys.platform == "win32":
             out = subprocess.run(  # noqa: S603
                 [  # noqa: S607
                     "powershell",
