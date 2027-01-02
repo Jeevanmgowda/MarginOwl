@@ -42,4 +42,6 @@ Study tools now includes text teach-back, practice exams, emergency revision, fo
 
 ## Phase 5: Product maturity
 
-OCR and camera, DOCX and PPTX, image occlusion, voice, past papers, weekly replay, Anki import, admin usage controls.
+Built: Word files, presentations and photos of pages as documents, and text recognition for scans. Handwriting in page photos is often not recognized; charts in slides and the layout of the original are not kept.
+
+Next, in this order: image occlusion and Anki import, voice, past-paper analysis and exams with mixed question types, weekly replay and measured reading pace, admin usage controls, then checks for a launch.

@@ -5,7 +5,7 @@ Browser ── Next.js (apps/web) ── /api/v1 rewrite ── FastAPI (service
                                                       │        │        │
                                                 PostgreSQL   Redis   File storage
                                                 + pgvector     │     (disk or Supabase)
-                                                      └── Dramatiq worker
+                                                      └── Dramatiq worker ── Qdrant (optional, off by default)
 ```
 
 The browser only talks to the web origin. Next.js forwards `/api/v1`, so the session stays in HTTP-only cookies and there is no CORS setup.
@@ -29,5 +29,7 @@ The browser only talks to the web origin. Next.js forwards `/api/v1`, so the ses
 | Local development uses embedded PostgreSQL and a Redis-compatible server | The development machine has no Docker | Never required; `compose.yaml` is there |
 | No Zustand, React Hook Form, Zod, shadcn, Motion, Tiptap, React Flow, Recharts or Dexie yet | Nothing built so far needs them | The feature that needs one starts |
 | TypeScript 5.9 | The client generator and ESLint do not support 7 | They do |
+
+**Search by meaning.** `app/retrieval.py` asks `app/vectors.py` for the closest passages. PostgreSQL answers, or checks what Qdrant suggests. See [DATABASE.md](DATABASE.md).
 
 The API address used by the rewrite is fixed when the web app is built (`MARGINOWL_API_URL`).

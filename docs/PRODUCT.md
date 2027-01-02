@@ -6,7 +6,7 @@ MarginOwl helps university students prepare for exams from their own material. T
 
 1. Answer two short welcome steps, or skip them, and start with their own files, an exam date or a sample subject.
 2. Create a subject with an optional exam date.
-3. Upload text PDFs. A failed or partly readable file says why.
+3. Upload PDFs, Word files (.docx) and presentations (.pptx), or add photos of pages as one document. Where OCR is available (it is optional and may be turned off on some deployments), text on scans and photos is recognised, up to 30 pages a day. A failed or partly readable file says why.
 4. Read with page navigation, zoom and a saved position.
 5. Ask about any topic. Nothing needs to be selected and the page does not need to be known. The search can cover the document, chapter, page or subject.
 6. Select text and ask about it, or turn it into a card.
@@ -29,6 +29,8 @@ MarginOwl helps university students prepare for exams from their own material. T
 
 ## Rules behind it
 
+- Every document is shown as a PDF. A Word file keeps its words, headings, lists, tables as lines, and pictures, but not its layout, so its page numbers differ from Word. A slide is always one page. What was lost, such as a chart, is said with the document.
+- Recognised text can contain mistakes, and the document says so. Pages over the daily limit wait, and "Read more pages" goes on with them.
 - Every answer is labelled: from your material, partial match, not covered, general knowledge, or matching passages only.
 - General knowledge is used only when the student asks for it.
 - "Today" recommends one step and gives the reason.

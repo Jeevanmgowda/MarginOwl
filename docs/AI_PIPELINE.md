@@ -1,7 +1,7 @@
 # AI pipeline
 
 1. **Find the topic.** Instruction words ("explain", "in simple terms", "from this PDF") are removed. A follow-up such as "simpler please" uses the previous question's topic.
-2. **Search.** PostgreSQL full-text search on headings and text, plus vector search when an embedding model is set. Results are merged by reciprocal rank fusion, up to 8 passages.
+2. **Search.** PostgreSQL full-text search on headings and text, plus vector search when an embedding model is set (in PostgreSQL, or with suggestions from [Qdrant](DATABASE.md)). Results are merged by reciprocal rank fusion, up to 8 passages.
 3. **Judge the evidence.** Rare topic words count more than common ones. The result is strong, weak or none. With none, no AI call is made and the student is told.
 4. **Answer.** Passages are sent as evidence, not instructions. The model cites `[P1]`, or starts with `[INSUFFICIENT]` when the passages do not cover the question.
 5. **Check citations.** Labels that were not supplied are removed. Quotes and page numbers come from the database, never from the model.
@@ -53,7 +53,7 @@ Claude Opus 5.6 requires 30-day data retention at Anthropic. Under zero data ret
 - Without embeddings, questions in other words than the document are often ranked below the first place, and some uncovered questions get a partial match instead of "not covered".
 - Keyword search uses English word forms. Kannada or Hindi documents match exact words only, unless embeddings are on.
 - Pages after a chapter heading inherit that heading, so a later page of the chapter can be sent to the model for its title. Without a model, those pages are left out.
-- Scanned pages have no text. There is no OCR yet.
+- Text on scans is recognised with Tesseract, not with AI, when OCR is available (it is optional and may be unavailable on some deployments; otherwise affected pages cannot be read and say why). It is weak on handwriting, formulas and tables, and citations quote its mistakes.
 
 ## Misconceptions
 

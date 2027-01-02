@@ -2,7 +2,7 @@
 
 Understand anything. Remember what matters.
 
-Upload your lecture PDFs, ask about any topic without finding the page first, check the page an answer came from, and keep what matters with spaced-repetition flashcards.
+Upload your lecture PDFs, Word files, slides or photos of pages, ask about any topic without finding the page first, check the page an answer came from, and keep what matters with spaced-repetition flashcards.
 
 ## Run it
 
@@ -21,6 +21,10 @@ To study offline, run the production app with the commands below. While online, 
 corepack pnpm build
 corepack pnpm start
 ```
+
+## Scans and photos
+
+Recognising text on scanned pages and photos needs [Tesseract](https://tesseract-ocr.github.io/tessdoc/Installation.html) on the computer that runs the worker. On Windows, `winget install UB-Mannheim.TesseractOCR` installs it, and MarginOwl finds it after a restart. For Kannada or Hindi, add the `kan` or `hin` language data. Without Tesseract everything else works, and "Add photos" is not shown.
 
 ## Study tools
 

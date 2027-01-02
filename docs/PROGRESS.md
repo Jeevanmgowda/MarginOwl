@@ -1,6 +1,53 @@
 # Progress
 
-Last updated: 27 December 2026
+Last updated: 2 January 2027
+
+## Interface motion, 2 January 2027
+
+Added CSS feedback for shared button presses, dialogs, account menus, Study tools arrows and flashcard answers. Shared dialogs now restore keyboard focus after dismissal. Updated the UI prompt with timing and reduced-motion behaviour.
+
+Changed TSX files passed lint, all 13 web unit tests passed and the production build including TypeScript passed with temporary local font substitutes. Chrome with fixture responses verified dialog and menu animations, dialog keyboard focus return, tool arrow movement and answer reveal at 320px dark and 1280px light with normal and reduced motion. The full browser suite and production fonts were not checked.
+
+## Storage proposal, 2 January 2027
+
+The [database implementation prompt](CLAUDE_DATABASE_MASTER_PROMPT.md) assigns storage responsibilities and proposes an optional Qdrant index with pgvector fallback. No new service is enabled and no records were migrated.
+
+## Design brief, 2 January 2027
+
+Added [the Claude Code UI prompt](CLAUDE_UI_MASTER_PROMPT.md) with decisions for the 21 supplied design resources, component coverage and acceptance checks. This is a brief for future implementation. No application behaviour changed in this step.
+
+## Web interface, 2 January 2027
+
+The shell links directly to search, distinguishes the active phone tab and keeps navigation reachable on short screens. Today separates its recommendation from shortcuts and avoids repeating the recommended reading. Library filters multiple subjects by name. Study tools includes Knowledge Map in the same list. Shared buttons, fields, notices, dialogs, ruled margins and focus styles were updated, along with review spacing and copilot selectors.
+
+Web lint and 13 unit tests passed. The regular build could not fetch Google Fonts. A temporary local font substitution allowed the production build, including TypeScript, to pass. Chrome with fixture responses showed no horizontal overflow on Today, Library or Study tools at 320, 375, 768 and 1280 px in both themes. Axe found no WCAG 2 A/AA or 2.1 AA violations on those screens at 320 and 1280 px. Subject filtering, no matches, dialog dismissal with Escape and the search shortcut worked. Edge failed to launch. The real fonts and full browser suite remain unchecked for this update.
+
+## An optional second search index, 2 January 2027
+
+Search by meaning can use Qdrant beside PostgreSQL. **It is off, and nothing changes until it is turned on.** PostgreSQL stays in charge of everything. [DATABASE.md](DATABASE.md) has who owns what, turning it on, and going back. The code is in `app/vectors.py`, `app/qdrant.py` and `app/vector_index.py`. Migration 0017 adds one table and triggers, and runs with the next start.
+
+| | Built | On by default | Checked |
+|---|---|---|---|
+| pgvector behind one interface | yes | yes | same results as before, all suites |
+| List of index work, filled by triggers | yes | yes, it only notes changes | every way of deleting, migration down and up |
+| Qdrant, shadow mode, falling back | yes | no | stand-in, and Qdrant 1.21.0 on this computer |
+| `corepack pnpm index` commands | yes | no | stand-in, real server, with the app running and stopped |
+
+Checked on Windows: 478 API tests with 16 skipped, all 66 browser tests, ruff, mypy. 19 of the index tests ran against a real Qdrant server. Cases that a healthy server cannot produce, such as forged ids, late writes and strange replies, ran only against the stand-in. The real launcher, queue and worker went through an outage: search went on, a document deleted meanwhile was gone at once, and its vectors went 46 seconds after Qdrant was back. Measurements are in [evals/README.md](../services/api/evals/README.md). They do not justify switching yet.
+
+Not checked: the Docker service in `compose.yaml` and the Qdrant service in CI (no Docker here), a server with an API key or over https, and real embeddings. Not built: looking for files that no document belongs to. The share of searches that fall back can only be read from the log.
+
+Also fixed: a document that was being read when the app stopped is read again after the next start.
+
+## Documents beyond PDF, 2 January 2027
+
+Word files, presentations and photos of pages become documents, and text on scans is recognised with Tesseract (Phase 5A). They are turned into PDFs, so the reader, citations, highlights and offline copies work with them. The code is in `services/api/app/convert.py` and `ocr.py`. There is no migration.
+
+Checked on Windows: 421 API tests with one skipped, ruff, mypy, 13 unit tests, the production build, and all 66 browser tests. The browser run includes the change of the web interface described above.
+
+A page turned offline is now saved at once. Before, leaving within half a second lost it, which is why CI failed for `819188f` and `ae916ab`. CI has not run since.
+
+Not checked: real scans, photos from a phone camera, handwriting, Word files and slides made by people, and recognition in Kannada and Hindi, which needs extra language data.
 
 ## State
 
