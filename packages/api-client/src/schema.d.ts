@@ -370,7 +370,10 @@ export interface paths {
         /** List Resources */
         get: operations["list_resources"];
         put?: never;
-        /** Upload Resource */
+        /**
+         * Upload Resource
+         * @description One document, or several photos that become one.
+         */
         post: operations["upload_resource"];
         delete?: never;
         options?: never;
@@ -1366,6 +1369,8 @@ export interface components {
             semantic_search: boolean;
             /** Max Upload Bytes */
             max_upload_bytes: number;
+            /** Text Recognition */
+            text_recognition: boolean;
         };
         /** AttemptIn */
         AttemptIn: {
@@ -1449,11 +1454,8 @@ export interface components {
              * Format: uuid
              */
             subject_id: string;
-            /**
-             * File
-             * Format: binary
-             */
-            file: string;
+            /** File */
+            file: string[];
         };
         /** CardContent */
         CardContent: {
@@ -2898,8 +2900,20 @@ export interface components {
             status_detail: string;
             /** Size Bytes */
             size_bytes: number;
+            /** File Version */
+            file_version: string;
             /** Page Count */
             page_count: number | null;
+            /**
+             * Waiting Pages
+             * @default 0
+             */
+            waiting_pages: number;
+            /**
+             * Can Retry
+             * @default false
+             */
+            can_retry: boolean;
             /** Last Page */
             last_page: number;
             /** Last Opened At */

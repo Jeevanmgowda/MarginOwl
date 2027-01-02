@@ -983,6 +983,7 @@
           "resources"
         ],
         "summary": "Upload Resource",
+        "description": "One document, or several photos that become one.",
         "operationId": "upload_resource",
         "requestBody": {
           "required": true,
@@ -3935,6 +3936,10 @@
           "max_upload_bytes": {
             "type": "integer",
             "title": "Max Upload Bytes"
+          },
+          "text_recognition": {
+            "type": "boolean",
+            "title": "Text Recognition"
           }
         },
         "type": "object",
@@ -3943,7 +3948,8 @@
           "ai",
           "ai_model",
           "semantic_search",
-          "max_upload_bytes"
+          "max_upload_bytes",
+          "text_recognition"
         ],
         "title": "AppConfigOut"
       },
@@ -4124,9 +4130,12 @@
             "title": "Subject Id"
           },
           "file": {
-            "type": "string",
-            "format": "binary",
-            "contentMediaType": "application/octet-stream",
+            "items": {
+              "type": "string",
+              "format": "binary",
+              "contentMediaType": "application/octet-stream"
+            },
+            "type": "array",
             "title": "File"
           }
         },
@@ -7637,6 +7646,10 @@
             "type": "integer",
             "title": "Size Bytes"
           },
+          "file_version": {
+            "type": "string",
+            "title": "File Version"
+          },
           "page_count": {
             "anyOf": [
               {
@@ -7647,6 +7660,16 @@
               }
             ],
             "title": "Page Count"
+          },
+          "waiting_pages": {
+            "type": "integer",
+            "title": "Waiting Pages",
+            "default": 0
+          },
+          "can_retry": {
+            "type": "boolean",
+            "title": "Can Retry",
+            "default": false
           },
           "last_page": {
             "type": "integer",
@@ -7678,6 +7701,7 @@
           "status",
           "status_detail",
           "size_bytes",
+          "file_version",
           "page_count",
           "last_page",
           "last_opened_at",
