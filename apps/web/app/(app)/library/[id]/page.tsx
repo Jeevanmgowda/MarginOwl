@@ -13,6 +13,7 @@ import { api, unwrap, type Resource } from "@/lib/api";
 import { daysUntil, fileSize, inDays, plural, shortDate } from "@/lib/format";
 import { canKeep, dropDocument, keepDocument } from "@/lib/offline";
 import { configQuery, isPending, resourcesQuery, savedDocumentsQuery, subjectsQuery } from "@/lib/queries";
+import { useTitle } from "@/lib/use-title";
 
 function ResourceRow({ resource: r }: { resource: Resource }) {
   const [confirming, setConfirming] = useState(false);
@@ -100,6 +101,7 @@ export default function SubjectPage() {
   const [dragging, setDragging] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const subject = subjects.data?.find((s) => s.id === id);
+  useTitle(subject?.name ?? "Subject");
 
   const upload = useMutation({
     mutationFn: async (files: File[]) => {

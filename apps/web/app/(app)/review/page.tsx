@@ -15,6 +15,7 @@ import { interval, plural } from "@/lib/format";
 import { dueCards, localCounts, rate, repeatCards } from "@/lib/offline";
 import { deckDueQuery, dueQuery } from "@/lib/queries";
 import { RATINGS } from "@/lib/ratings";
+import { useTitle } from "@/lib/use-title";
 
 type Session = { cards: (DueCard & { options: string[] })[]; remaining: number; nextDueAt: string | null; loadedAt: number; offline?: boolean };
 
@@ -27,6 +28,7 @@ export default function ReviewPage() {
 }
 
 function Review() {
+  useTitle("Review flashcards");
   const deckId = useSearchParams().get("deck");
   const queryClient = useQueryClient();
   const online = useOnline();

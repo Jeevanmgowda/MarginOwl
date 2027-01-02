@@ -6,9 +6,11 @@ import { Button, ErrorNotice, Owl, Skeleton } from "@/components/ui";
 import { api, unwrap } from "@/lib/api";
 import { CONNECT_KEY } from "@/lib/connect";
 import { meQuery } from "@/lib/queries";
+import { useTitle } from "@/lib/use-title";
 
 /** Opened by the browser extension. Nothing is shared until the student agrees here. */
 export default function ConnectExtension() {
+  useTitle("Connect the browser extension");
   const [request, setRequest] = useState<{ extension: string; challenge: string; state: string } | null>();
   const [handoffFailed, setHandoffFailed] = useState(false);
   useEffect(() => {

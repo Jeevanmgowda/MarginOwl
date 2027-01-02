@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, unwrap, type Answer, type QuizDraft } from "@/lib/api";
 import { clock, plural } from "@/lib/format";
 import { attemptQuery, quizQuery } from "@/lib/queries";
+import { useTitle } from "@/lib/use-title";
 import { Markdown } from "./markdown";
 import { Button, Dialog, ErrorNotice, Skeleton } from "./ui";
 
@@ -15,6 +16,7 @@ const toList = (answers: Answers): Answer[] => Object.entries(answers).map(([que
 
 export function TakeQuiz({ id }: { id: string }) {
   const quiz = useQuery(quizQuery(id));
+  useTitle(quiz.data?.title ?? "Quiz");
   const [draft, setDraft] = useState<(QuizDraft & { endsAt: number | null }) | null>(null);
   // Not a mutation of the kind that refreshes every list, because nothing the lists show has changed.
   const open = useMutation({

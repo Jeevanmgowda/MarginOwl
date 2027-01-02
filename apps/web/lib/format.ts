@@ -1,3 +1,8 @@
+import type { Mixup } from "./api";
+
+/** Here and not next to the list, which would load the formula library on every page that asks. */
+export const isOpen = (m: Mixup) => m.status !== "verified" && m.status !== "dismissed";
+
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** Whole days from today to a YYYY-MM-DD date, in the reader's own time zone. */
@@ -42,3 +47,20 @@ export const dateTime = (time: string) =>
 export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
 export const percent = (share: number) => `${Math.round(share * 100)}%`;
+
+const HINDI_MARKERS = /(?<![\p{L}\p{M}])(?:में|हैं|है|का|की|के|को|से|पर|और|नहीं|था|थी|थे|यह|वह|होता|होती|जाता|जाती|लिए|साथ|क्या|कैसे|क्यों)(?![\p{L}\p{M}])/u;
+
+/** Tells a screen reader how to pronounce a text that is mostly Kannada or Hindi. */
+export function languageOf(text: string, hint?: string) {
+  const count = (script: RegExp) => text.match(script)?.length ?? 0;
+  const [kn, devanagari, letters] = [
+    count(/(?=\p{Script=Kannada})[\p{L}\p{M}]/gu),
+    count(/(?=\p{Script=Devanagari})[\p{L}\p{M}]/gu),
+    count(/[\p{L}\p{M}]/gu),
+  ];
+  if (Math.max(kn, devanagari) * 2 <= letters) return undefined;
+  if (kn > devanagari) return "kn";
+  // Devanagari is shared across Hindi, Marathi, Nepali, and Sanskrit, so require a Hindi signal.
+  if (hint === "hi" || (!text.includes("ळ") && HINDI_MARKERS.test(text))) return "hi";
+  return undefined;
+}

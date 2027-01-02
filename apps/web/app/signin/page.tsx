@@ -7,8 +7,10 @@ import { api, unwrap } from "@/lib/api";
 import { afterSignIn } from "@/lib/connect";
 import { forgetCards } from "@/lib/offline";
 import { configQuery } from "@/lib/queries";
+import { useTitle } from "@/lib/use-title";
 
 export default function SignIn() {
+  useTitle("Sign in");
   const config = useQuery(configQuery);
   const [creating, setCreating] = useState(false);
   const [forgot, setForgot] = useState(false);

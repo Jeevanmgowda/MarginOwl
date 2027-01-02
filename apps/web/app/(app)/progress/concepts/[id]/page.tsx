@@ -11,6 +11,7 @@ import { MixupList } from "@/components/mixup-list";
 import { ErrorNotice, Margin, Skeleton } from "@/components/ui";
 import { dateTime, percent, plural } from "@/lib/format";
 import { conceptQuery, mixupsQuery } from "@/lib/queries";
+import { useTitle } from "@/lib/use-title";
 
 const KINDS = {
   first: "First try",
@@ -22,6 +23,7 @@ const KINDS = {
 export default function ConceptPage() {
   const { id } = useParams<{ id: string }>();
   const { data, error, refetch } = useQuery(conceptQuery(id));
+  useTitle(data?.concept.name ?? "Concept");
   const mixups = useQuery(mixupsQuery);
   const others = useOthers(data?.concept);
 

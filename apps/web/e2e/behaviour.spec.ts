@@ -531,3 +531,35 @@ for (const theme of ["light", "dark"] as const) {
     });
   });
 }
+
+test("a long list of flashcards is shown in parts", async ({ page }) => {
+  await signIn(page, "many");
+  await createSubject(page, "Physics");
+  await page.goto("/cards");
+  await page.getByRole("button", { name: "Import" }).click();
+  const rows = Array.from({ length: 101 }, (_, i) => `Question ${i},Answer ${i}`).join("\n");
+  await page.getByLabel("File").setInputFiles({ name: "cards.csv", mimeType: "text/csv", buffer: Buffer.from(rows) });
+  await page.getByRole("button", { name: "Check file" }).click();
+  await page.getByRole("button", { name: "Add 101 flashcards" }).click();
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByText("101 flashcards", { exact: true })).toBeVisible();
+  const edits = page.getByRole("button", { name: /^Edit: / });
+  await expect(edits).toHaveCount(100);
+  await page.getByRole("button", { name: "Show 1 more of 101" }).click();
+  await expect(edits).toHaveCount(101);
+});
+
+test("every page has its own name, which is read aloud after a move", async ({ page }) => {
+  await signIn(page, "titles");
+  await createSubject(page, "Physics");
+  await page.goto("/library");
+  await expect(page).toHaveTitle("Library · MarginOwl");
+  for (const name of ["Flashcards", "Physics", "Today"]) {
+    await page.getByRole("link", { name, exact: true }).first().click();
+    await expect(page).toHaveTitle(`${name} · MarginOwl`);
+    await expect(page.locator("next-route-announcer").getByRole("alert")).toHaveText(`${name} · MarginOwl`);
+  }
+  await page.reload();
+  await page.waitForLoadState("networkidle"); // Next.js used to put its own title back here
+  await expect(page).toHaveTitle("Today · MarginOwl");
+});

@@ -9,6 +9,7 @@ import { api, ApiError, errorMessage, sessionFetch, unwrap } from "@/lib/api";
 import { forgetStudent } from "@/lib/offline";
 import { dateTime } from "@/lib/format";
 import { extensionsQuery, meQuery } from "@/lib/queries";
+import { useTitle } from "@/lib/use-title";
 
 async function downloadExport() {
   const response = await sessionFetch(new Request(new URL("/api/v1/me/export", window.location.origin)));
@@ -134,6 +135,7 @@ function Extensions() {
 }
 
 export default function Settings() {
+  useTitle("Settings");
   const { data: me, error, refetch } = useQuery(meQuery);
   const download = useMutation({ mutationFn: downloadExport });
   if (error) return <ErrorNotice onRetry={() => void refetch()}>{error.message}</ErrorNotice>;

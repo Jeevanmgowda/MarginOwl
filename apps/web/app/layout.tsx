@@ -11,7 +11,6 @@ const kannada = Noto_Sans_Kannada({ subsets: ["kannada"], variable: "--font-kann
 const devanagari = Noto_Sans_Devanagari({ subsets: ["devanagari"], variable: "--font-devanagari", preload: false });
 
 export const metadata: Metadata = {
-  title: { default: "MarginOwl", template: "%s · MarginOwl" },
   description: "Understand anything. Remember what matters.",
   icons: "/icons/192.png", // without it browsers ask for /favicon.ico
 };
@@ -30,6 +29,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const nonce = (await headers()).get("x-nonce") ?? undefined; // see proxy.ts
   return (
     <html lang="en" className={fonts} suppressHydrationWarning>
+      {/* Not in the metadata, which Next.js writes again after useTitle() gave the page its own name. */}
+      <head>
+        <title>MarginOwl</title>
+      </head>
       <body>
         <Providers nonce={nonce}>{children}</Providers>
       </body>

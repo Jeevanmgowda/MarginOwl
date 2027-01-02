@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fillBlanks, hideBlanks, plainFront } from "../lib/cards";
-import { daysUntil, inDays, interval } from "../lib/format";
+import { daysUntil, inDays, interval, languageOf } from "../lib/format";
 import { escapeHtml, locate, pageText, paint, type Place } from "../lib/highlight";
 import { untilTime } from "../lib/reminder";
 import { speakable } from "../lib/speech";
@@ -131,4 +131,12 @@ describe("the reminder", () => {
     expect(untilTime("18:00", now)).toBe(30 * 60_000);
     expect(untilTime("17:30", now)).toBe(24 * 3_600_000);
   });
+});
+
+it("names the language of a text only when most of it is Kannada or Hindi", () => {
+  expect(languageOf("ಡೆಡ್‌ಲಾಕ್ ಎಂದರೆ ಪ್ರಕ್ರಿಯೆಗಳು ನಿಂತಿರುವ ಸ್ಥಿತಿ (deadlock)")).toBe("kn");
+  expect(languageOf("गतिरोध में प्रक्रियाएँ रुक जाती हैं")).toBe("hi");
+  expect(languageOf("The Kannada word ನೆನಪು means memory")).toBeUndefined();
+  expect(languageOf("CPU ೦೧೨೩೪೫೬೭೮೯")).toBeUndefined();
+  expect(languageOf("")).toBeUndefined();
 });

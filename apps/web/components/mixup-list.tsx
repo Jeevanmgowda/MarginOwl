@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Mixup } from "@/lib/api";
-import { plural } from "@/lib/format";
+import { isOpen, plural } from "@/lib/format";
 import { Markdown } from "./markdown";
 
 export const MIXUP_STATUS: Record<Mixup["status"], string> = {
@@ -10,8 +10,6 @@ export const MIXUP_STATUS: Record<Mixup["status"], string> = {
   verified: "Cleared up",
   dismissed: "Dismissed",
 };
-
-export const isOpen = (m: Mixup) => m.status !== "verified" && m.status !== "dismissed";
 
 function Rows({ mixups }: { mixups: Mixup[] }) {
   return (

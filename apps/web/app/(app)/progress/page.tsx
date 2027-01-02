@@ -7,10 +7,12 @@ import { MixupList } from "@/components/mixup-list";
 import { ErrorNotice, LinkButton, Margin, Skeleton } from "@/components/ui";
 import { plural } from "@/lib/format";
 import { forecastQuery, masteryQuery, mixupsQuery, progressQuery } from "@/lib/queries";
+import { useTitle } from "@/lib/use-title";
 
 const ENOUGH_RECALLS = 10;
 
 export default function Progress() {
+  useTitle("Progress");
   const { data, error, refetch } = useQuery(progressQuery);
   const mastery = useQuery(masteryQuery);
   const mixups = useQuery(mixupsQuery);

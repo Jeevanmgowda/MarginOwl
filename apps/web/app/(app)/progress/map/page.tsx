@@ -8,6 +8,7 @@ import type { Concept } from "@/lib/api";
 import { percent, plural } from "@/lib/format";
 import { masteryQuery, mixupsQuery, subjectsQuery } from "@/lib/queries";
 import { useMediaQuery } from "@/lib/use-media-query";
+import { useTitle } from "@/lib/use-title";
 
 type Edge = { prerequisite: string; concept: string };
 const width = 212, height = 112, gap = 72, step = height + 18;
@@ -41,6 +42,7 @@ function layout(nodes: Concept[], edges: Edge[]) {
 }
 
 export default function KnowledgeMap() {
+  useTitle("Knowledge Map");
   const mastery = useQuery(masteryQuery);
   const subjects = useQuery(subjectsQuery);
   const mixups = useQuery(mixupsQuery);

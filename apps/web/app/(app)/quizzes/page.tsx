@@ -10,8 +10,10 @@ import { Button, ConfirmDelete, ErrorNotice, Field, IconButton, LinkButton, Skel
 import { api, unwrap, type Quiz } from "@/lib/api";
 import { plural } from "@/lib/format";
 import { configQuery, quizzesQuery, subjectsQuery, usageQuery } from "@/lib/queries";
+import { useTitle } from "@/lib/use-title";
 
 function Quizzes() {
+  useTitle("Quizzes");
   const router = useRouter();
   const part = usePart();
   const { data: config } = useQuery(configQuery);

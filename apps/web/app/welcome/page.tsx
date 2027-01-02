@@ -10,6 +10,7 @@ import { Button, ErrorNotice, Margin, Owl, Skeleton } from "@/components/ui";
 import type { Me } from "@/lib/api";
 import { meQuery } from "@/lib/queries";
 import { useSample } from "@/lib/use-sample";
+import { useTitle } from "@/lib/use-title";
 
 function Welcome({ me }: { me: Me }) {
   const router = useRouter();
@@ -99,6 +100,7 @@ function Welcome({ me }: { me: Me }) {
 }
 
 export default function WelcomePage() {
+  useTitle("Welcome");
   const { data: me, error, refetch } = useQuery(meQuery);
   return (
     <main className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6 md:py-14">

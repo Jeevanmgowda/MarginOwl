@@ -4,8 +4,17 @@ import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import type { Citation } from "../lib/api"; // relative, because the extension uses this file too
+import { languageOf } from "../lib/format";
 
 const CITE = "#cite-";
+
+/** Strips Markdown link/image targets and definitions so URLs do not skew script detection while keeping labels. */
+const readableText = (source: string) =>
+  source
+    .replace(/^ {0,3}\[[^\]]+\]:[ \t]*(?:<[^<>\n]*>|(?:https?:\/\/|mailto:|\/|#)\S+)(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?[ \t]*$/gim, " ")
+    .replace(/(!?\[[^\]]*\])\([^)]*\)/g, "$1")
+    .replace(/<https?:\/\/[^>]*>/gi, " ")
+    .replace(/https?:\/\/\S+/gi, " ");
 
 /**
  * Renders model output and student text. Raw HTML is never rendered. Links and images are reduced to text, because a
@@ -25,7 +34,7 @@ export function Markdown({
 }) {
   const text = preserveCitations ? children : children.replace(/\[(P\d+)\](?!\()/g, (_, label: string) => `[${label}](${CITE}${label})`);
   return (
-    <div className="reading">
+    <div className="reading" lang={languageOf(readableText(children))}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[rehypeKatex]}

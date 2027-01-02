@@ -6,15 +6,16 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ConceptQuiz, MakeQuiz } from "@/components/make-quiz";
 import { TaskAction, taskReason, taskTitle, useDone } from "@/components/plan-task";
-import { isOpen } from "@/components/mixup-list";
 import { SubjectDialog } from "@/components/subject-dialog";
 import { Button, ErrorNotice, LinkButton, Margin, Skeleton } from "@/components/ui";
-import { daysUntil, greeting, inDays, plural, shortDate } from "@/lib/format";
+import { daysUntil, greeting, inDays, isOpen, plural, shortDate } from "@/lib/format";
 import { configQuery, dueQuery, followUp, isPending, masteryQuery, meQuery, mixupsQuery, planQuery, resourcesQuery, subjectsQuery, usageQuery } from "@/lib/queries";
 import { useSample } from "@/lib/use-sample";
 import { useRouter } from "next/navigation";
+import { useTitle } from "@/lib/use-title";
 
 export default function Today() {
+  useTitle("Today");
   const router = useRouter();
   const subjects = useQuery(subjectsQuery);
   const resources = useQuery(resourcesQuery);

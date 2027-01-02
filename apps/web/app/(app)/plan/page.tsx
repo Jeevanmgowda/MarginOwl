@@ -9,6 +9,7 @@ import { Button, Dialog, ErrorNotice, Field, LinkButton, Margin, Skeleton } from
 import { api, unwrap, type Me, type Plan, type PlanDay, type PlanTopic } from "@/lib/api";
 import { plural, weekday, weekdayName } from "@/lib/format";
 import { meQuery, planQuery } from "@/lib/queries";
+import { useTitle } from "@/lib/use-title";
 
 const linkClass = "inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4";
 
@@ -152,6 +153,7 @@ const REASONS: { reason: Plan["left_out"][number]["reason"]; title: string; note
 ];
 
 export default function PlanPage() {
+  useTitle("Study plan");
   const plan = useQuery(planQuery);
   const me = useQuery(meQuery);
   const today = plan.data?.days[0]?.day;

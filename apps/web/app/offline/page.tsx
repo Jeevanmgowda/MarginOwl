@@ -9,8 +9,10 @@ import { ErrorNotice, Skeleton } from "@/components/ui";
 import { Markdown } from "@/components/markdown";
 import { savedNotes, savedPlan } from "@/lib/offline";
 import { savedDocumentsQuery } from "@/lib/queries";
+import { useTitle } from "@/lib/use-title";
 
 function SavedDocuments() {
+  useTitle("Saved documents");
   const { data, error, refetch } = useQuery(savedDocumentsQuery);
   if (error) return <ErrorNotice onRetry={() => void refetch()}>{error.message}</ErrorNotice>;
   if (!data) return <Skeleton label="Loading saved documents" />;
@@ -40,6 +42,7 @@ function SavedDocuments() {
 }
 
 function SavedPlan() {
+  useTitle("Saved study plan");
   const { data, isPending, error } = useQuery({ queryKey: ["local", "plan"], queryFn: async () => (await savedPlan()) ?? null });
   const documents = useQuery(savedDocumentsQuery);
   if (error) return <ErrorNotice>{error.message}</ErrorNotice>;
@@ -76,6 +79,7 @@ function SavedPlan() {
 }
 
 function LocalNotes() {
+  useTitle("Saved notes");
   const notes = useQuery({queryKey:["local","notes"],queryFn:savedNotes});
   if (notes.error) return <ErrorNotice>{notes.error.message}</ErrorNotice>;
   if (!notes.data) return <Skeleton />;

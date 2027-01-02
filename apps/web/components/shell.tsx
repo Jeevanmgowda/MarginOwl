@@ -103,7 +103,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         Skip to content
       </a>
 
-      <header className="flex items-center justify-between bg-surface border-b border-border px-4 pt-[env(safe-area-inset-top)] md:hidden">
+      <header className="flex flex-wrap items-center justify-between bg-surface border-b border-border px-4 pt-[env(safe-area-inset-top)] md:hidden">
         <Link href="/" className="flex min-h-14 items-center gap-2 font-semibold">
           <Owl className="size-8 text-primary" /> MarginOwl
         </Link>
@@ -182,11 +182,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
       >
         <ul className="grid grid-cols-5">
           {NAV.filter((n) => !n.wideOnly).map(({ href, label, icon: Icon }) => (
-            <li key={href}>
+            <li key={href} className="min-w-0">
               <Link
                 href={href}
                 aria-current={isActive(href) ? "page" : undefined}
-                className="flex min-h-14 flex-col border-t-2 border-transparent aria-[current=page]:border-primary aria-[current=page]:bg-primary-soft items-center justify-center gap-1 text-xs tracking-tight text-muted aria-[current=page]:font-medium aria-[current=page]:text-primary"
+                className="flex min-h-14 flex-col text-center wrap-anywhere border-t-2 border-transparent aria-[current=page]:border-primary aria-[current=page]:bg-primary-soft items-center justify-center gap-1 text-xs tracking-tight text-muted aria-[current=page]:font-medium aria-[current=page]:text-primary"
               >
                 <Icon aria-hidden className="size-5" /> {label}
               </Link>

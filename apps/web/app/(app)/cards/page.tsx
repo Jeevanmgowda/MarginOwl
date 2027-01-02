@@ -16,18 +16,23 @@ import { api, unwrap, type Card } from "@/lib/api";
 import { KINDS, plainFront } from "@/lib/cards";
 import { plural } from "@/lib/format";
 import { cardsQuery, decksQuery, dueQuery, subjectsQuery, suggestionsQuery } from "@/lib/queries";
+import { useTitle } from "@/lib/use-title";
+
+const STEP = 100; // drawing thousands of cards at once takes seconds on a phone
 
 function Cards() {
+  useTitle("Flashcards");
   const router = useRouter();
   const params = useSearchParams();
   const subjectId = params.get("subject") ?? "";
   const selectedCard = params.get("card");
   const deckId = params.get("deck") ?? "";
   const cards = useQuery(cardsQuery);
-  const { data: subjects } = useQuery(subjectsQuery);
-  const { data: due } = useQuery(dueQuery);
-  const { data: decks } = useQuery(decksQuery);
-  const { data: suggestions } = useQuery(suggestionsQuery);
+  const { data: subjects, isLoading: waitSubjects } = useQuery(subjectsQuery);
+  const { data: due, isLoading: waitDue } = useQuery(dueQuery);
+  const { data: decks, isLoading: waitDecks } = useQuery(decksQuery);
+  const { data: suggestions, isLoading: waitSuggestions } = useQuery(suggestionsQuery);
+  const [limit, setLimit] = useState(STEP);
   const [draft, setDraft] = useState<CardDraft | null>(null);
   const [picture, setPicture] = useState<PictureDraft | null>(null);
   const [editing, setEditing] = useState<Card | null>(null);
@@ -40,6 +45,15 @@ function Cards() {
   });
 
   if (cards.error) return <ErrorNotice onRetry={() => void cards.refetch()}>{cards.error.message}</ErrorNotice>;
+  // Each of these adds something above the list, which would push it down.
+  if (waitSubjects || waitDue || waitDecks || waitSuggestions) {
+    return (
+      <>
+        <h1 className="mb-6 font-serif text-3xl font-semibold">Flashcards</h1>
+        <Skeleton label="Loading flashcards" />
+      </>
+    );
+  }
   const shown = cards.data?.filter((c) => (!selectedCard || selectedCard === c.id) && (!subjectId || c.subject_id === subjectId) && (!deckId || c.deck_id === deckId));
   const deck = decks?.find((d) => d.id === deckId);
   const hrefFor = (deck: string) => {
@@ -126,7 +140,7 @@ function Cards() {
             )}
           </p>
           <ul className="divide-y divide-border border-y border-border">
-            {shown.map((c) => (
+            {shown.slice(0, limit).map((c) => (
               <li key={c.id} className="flex items-start gap-2 py-3">
                 <div className="min-w-0 flex-1">
                   <p className="font-medium break-words">{plainFront(c)}</p>
@@ -165,6 +179,11 @@ function Cards() {
               </li>
             ))}
           </ul>
+          {shown.length > limit && (
+            <Button className="mt-4" onClick={() => setLimit(limit + STEP)}>
+              Show {Math.min(STEP, shown.length - limit)} more of {shown.length}
+            </Button>
+          )}
         </>
       )}
       <CardDialog draft={draft} onClose={() => setDraft(null)} />

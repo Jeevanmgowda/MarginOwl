@@ -8,6 +8,7 @@ import { ErrorNotice, LinkButton, Margin, Skeleton } from "@/components/ui";
 import type { Schemas } from "@marginowl/api-client";
 import { plural, shortDate } from "@/lib/format";
 import { weekQuery } from "@/lib/queries";
+import { useTitle } from "@/lib/use-title";
 
 type Counts = Schemas["WeekCounts"];
 const share = (right: number, all: number) => (all ? `${right} of ${all}` : "–");
@@ -24,6 +25,7 @@ const shift = (day: string, days: number) => new Date(Date.parse(day) + days * 8
 const link = "inline-flex min-h-11 min-w-0 items-center py-1 wrap-anywhere text-primary underline underline-offset-4";
 
 function Week() {
+  useTitle("Weekly replay");
   const start = useSearchParams().get("start");
   const { data, error, refetch } = useQuery(weekQuery(start));
   if (error) return <ErrorNotice onRetry={() => void refetch()}>{error.message}</ErrorNotice>;

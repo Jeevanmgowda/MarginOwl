@@ -9,8 +9,10 @@ import { SubjectDialog } from "@/components/subject-dialog";
 import { Button, ErrorNotice, Skeleton } from "@/components/ui";
 import { daysUntil, inDays, plural } from "@/lib/format";
 import { subjectsQuery } from "@/lib/queries";
+import { useTitle } from "@/lib/use-title";
 
 export default function Library() {
+  useTitle("Library");
   const router = useRouter();
   const { data, error, refetch } = useQuery(subjectsQuery);
   const [creating, setCreating] = useState(false);

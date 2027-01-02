@@ -41,6 +41,8 @@ const config: NextConfig = {
       headers: [
         { key: "Referrer-Policy", value: "same-origin" },
         { key: "X-Content-Type-Options", value: "nosniff" },
+        // Browsers ignore it without https, so it does nothing on localhost.
+        { key: "Strict-Transport-Security", value: "max-age=31536000" },
       ],
     },
   ],

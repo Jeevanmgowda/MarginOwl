@@ -7,10 +7,12 @@ import { Button, ErrorNotice, Field, Margin, Skeleton } from "@/components/ui";
 import { api, unwrap } from "@/lib/api";
 import { dateTime, plural } from "@/lib/format";
 import { adminQuery, meQuery } from "@/lib/queries";
+import { useTitle } from "@/lib/use-title";
 
 const number = (n: number) => n.toLocaleString();
 
 export default function AdminPage() {
+  useTitle("Usage");
   const { data: me } = useQuery(meQuery);
   const [email, setEmail] = useState("");
   const { data, error, refetch } = useQuery({ ...adminQuery(email), enabled: !!me?.is_admin });

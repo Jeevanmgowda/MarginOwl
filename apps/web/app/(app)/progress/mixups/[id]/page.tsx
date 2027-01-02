@@ -5,12 +5,13 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { MakeQuiz } from "@/components/make-quiz";
 import { Markdown } from "@/components/markdown";
-import { isOpen, MIXUP_STATUS } from "@/components/mixup-list";
+import { MIXUP_STATUS } from "@/components/mixup-list";
 import { QuestionResult } from "@/components/question-result";
 import { Button, ErrorNotice, Field, LinkButton, Margin, Skeleton } from "@/components/ui";
 import { api, ApiError, unwrap, type Mixup } from "@/lib/api";
-import { dateTime, plural } from "@/lib/format";
+import { isOpen, dateTime, plural } from "@/lib/format";
 import { followUp, mixupQuery, mixupsQuery } from "@/lib/queries";
+import { useTitle } from "@/lib/use-title";
 
 const KINDS = {
   first: "first try",
@@ -29,6 +30,7 @@ function explain(m: Mixup) {
 export default function MixupPage() {
   const { id } = useParams<{ id: string }>();
   const { data, error, refetch } = useQuery(mixupQuery(id));
+  useTitle(data ? `Mix-up: ${data.misconception.concept}` : "Mix-up");
   const dismiss = useMutation({
     mutationFn: (dismissed: boolean) =>
       unwrap(

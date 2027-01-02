@@ -22,6 +22,7 @@ import { cardsQuery, fileQuery, marksQuery, resourceQuery } from "@/lib/queries"
 import { useReadingTime } from "@/lib/use-reading-time";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { useTutor } from "@/lib/use-tutor";
+import { useTitle } from "@/lib/use-title";
 
 const PdfPage = dynamic(() => import("@/components/pdf-page"), { ssr: false });
 const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
@@ -220,6 +221,7 @@ function Reader({ resource }: { resource: Resource }) {
     return () => clearTimeout(timer);
   }, [notice]);
 
+  const pageWidth = Math.min(width, 820) * ZOOMS[zoom]!;
   const resize = (value: number) => setPanel(Math.min(PANEL.max, Math.max(PANEL.min, value)));
 
   const copilot = (
@@ -290,7 +292,7 @@ function Reader({ resource }: { resource: Resource }) {
           </IconButton>
         )}
         </>}
-        <div className="flex w-full items-center justify-center border-t border-border sm:w-auto sm:border-0">
+        <div className="flex w-full flex-wrap items-center justify-center border-t border-border sm:w-auto sm:border-0">
           <IconButton label="Previous page" disabled={page <= 1} onClick={() => go(page - 1)}>
             <ChevronLeft aria-hidden className="size-5" />
           </IconButton>
@@ -350,11 +352,12 @@ function Reader({ resource }: { resource: Resource }) {
             {file.error && <ErrorNotice onRetry={() => void file.refetch()}>{file.error.message}</ErrorNotice>}
             {file.isPending && <Skeleton label="Downloading document" />}
             {file.data && width > 0 && (
-              <div className="mx-auto w-fit">
+              // As wide as the page from the start, so that nothing moves when it appears.
+              <div className="mx-auto" style={{ width: pageWidth }}>
                 <PdfPage
                   file={file.data}
                   page={page}
-                  width={Math.min(width, 820) * ZOOMS[zoom]!}
+                  width={pageWidth}
                   target={target}
                   highlights={highlights}
                   onPageCount={setCount}
@@ -449,7 +452,8 @@ function Reader({ resource }: { resource: Resource }) {
               onPointerMove={(e) => {
                 if (e.currentTarget.hasPointerCapture(e.pointerId)) resize(window.innerWidth - e.clientX);
               }}
-              className="w-1.5 shrink-0 cursor-col-resize touch-none bg-border transition-colors hover:bg-primary"
+              // Thin to look at, and wide enough to grab.
+              className="relative w-1.5 shrink-0 cursor-col-resize touch-none bg-border transition-colors after:absolute after:inset-y-0 after:-inset-x-2.5 after:z-10 hover:bg-primary"
             />
             <aside aria-label="Owl" className="shrink-0 bg-surface" style={{ width: panel }}>
               {copilot}
@@ -497,6 +501,7 @@ function Reader({ resource }: { resource: Resource }) {
 export function DocumentReader({ id }: { id: string }) {
   const params = useSearchParams();
   const { data, error, refetch } = useQuery(resourceQuery(id));
+  useTitle(data?.title ?? "Document");
   if (data && (data.status === "ready" || data.status === "partial")) {
     // The key gives each document, and each link into one, its own reading state.
     return <Reader key={`${id}?${params}`} resource={data} />;

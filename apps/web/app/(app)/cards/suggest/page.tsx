@@ -11,8 +11,10 @@ import { api, unwrap, type Suggestion } from "@/lib/api";
 import { fillBlanks, KINDS, plainFront } from "@/lib/cards";
 import { plural } from "@/lib/format";
 import { configQuery, decksQuery, suggestionsQuery, usageQuery } from "@/lib/queries";
+import { useTitle } from "@/lib/use-title";
 
 function Suggest() {
+  useTitle("Suggest flashcards");
   const queryClient = useQueryClient();
   const part = usePart();
   const { resources, ready, resource } = part;

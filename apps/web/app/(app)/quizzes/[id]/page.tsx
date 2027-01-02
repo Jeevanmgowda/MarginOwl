@@ -10,9 +10,11 @@ import { WrittenResult } from "@/components/written-result";
 import { ErrorNotice, LinkButton, Skeleton } from "@/components/ui";
 import { api, unwrap } from "@/lib/api";
 import { attemptQuery, configQuery } from "@/lib/queries";
+import { useTitle } from "@/lib/use-title";
 
 function Results({ id }: { id: string }) {
   const attempt = useQuery(attemptQuery(id));
+  useTitle(attempt.data ? `Results: ${attempt.data.title}` : "Results");
   const heading = useRef<HTMLHeadingElement>(null);
   const loaded = !!attempt.data;
   const queryClient = useQueryClient();

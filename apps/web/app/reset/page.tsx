@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { Button, ErrorNotice, Field, LinkButton, Owl, Skeleton } from "@/components/ui";
 import { api, unwrap } from "@/lib/api";
+import { useTitle } from "@/lib/use-title";
 
 function Reset() {
   const params = useSearchParams();
@@ -65,6 +66,7 @@ function Reset() {
 }
 
 export default function ResetPage() {
+  useTitle("Choose a new password");
   return (
     <main className="mx-auto max-w-md space-y-5 px-5 py-14">
       <p className="flex items-center gap-2 font-semibold">
