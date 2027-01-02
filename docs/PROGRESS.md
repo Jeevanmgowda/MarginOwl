@@ -2,6 +2,10 @@
 
 Last updated: 2 January 2027
 
+## UI brief refresh, 2 January 2027
+
+Updated the [UI master prompt](CLAUDE_UI_MASTER_PROMPT.md) for batched cards, deferred loading, slow-phone checks, accessible navigation and language, session revocation and upload recovery. Rechecked the route, component, extension and reference inventories. This was a documentation change. Keyboard passage selection, real screen-reader validation and slow-phone performance remain implementation or testing work.
+
 ## Speed, security and accessibility, 2 January 2027
 
 **Speed.** The targets of the specification are measured; the numbers are in [TESTING.md](TESTING.md). The API keeps the database connections it opened, the slowest reads load only the columns they need, the flashcard page shows 100 cards at a time, and Today and Study tools no longer load the formula library. `services/api/evals/load_bench.py` repeats the API part.
@@ -10,7 +14,11 @@ Last updated: 2 January 2027
 
 **Accessibility.** The findings and what is still open are in [TESTING.md](TESTING.md).
 
-RESULTS
+**Uploads.** Loading the libraries of the reading process took 5 to 20 seconds when the computer was busy, and only then was a document read in half a second. The worker now keeps one loaded process waiting, so a single PDF is ready in about a second. Several at once still wait for new processes: six took 41 seconds on a computer that was short of memory.
+
+Checked on Windows: 494 API tests passed with 36 skipped, and after the last changes the account, access and worker tests again; ruff, mypy for Windows and Linux, lint, type checks, 16 web tests and the production build. In the last full browser run 77 of 78 tests passed. A Word file and slides were not ready within 30 seconds while the computer was short of memory; that test then passed three times out of three. The document, journey and account tests passed again on the final code.
+
+CI failed for `b76fd5c` because the API client was not generated again after a change of a description, and because mypy on Linux does not know a Windows constant in the worker. Both are fixed.
 
 ## Full redesign brief, 2 January 2027
 
@@ -20,7 +28,7 @@ Updated [the Claude Code UI master prompt](CLAUDE_UI_MASTER_PROMPT.md) with sign
 
 The worker (`app/worker.py`) now reads each document in a process of its own and stops it after 10 minutes. A file that crashes or hangs it fails alone, with a message. One student has at most two documents read at a time (`MARGINOWL_CONCURRENT_DOCUMENTS`); the others stay "Waiting to be read" and start when one is done. The worker has four threads instead of two, so one student cannot take all of them. This is not a sandbox: see [SECURITY.md](SECURITY.md).
 
-Starting the process takes about 3 seconds on the development computer. The AI libraries are only loaded when they are used, which halved it.
+Starting the process takes about 3 seconds on the development computer, and longer when it is busy. That is why one now waits ready; see above. The AI libraries are only loaded when they are used, which halved it.
 
 Checked on Windows: 486 API tests passed with 36 skipped (35 need a Qdrant server, one needs Linux), and after two small later fixes the worker, document, upload and vector tests again; ruff and mypy. In the full browser run 75 of 76 tests passed. One review test ran out of time while other tests kept the computer busy, and then passed three times out of three. The document and journey tests passed again with the final code. Eight PDFs uploaded at once to the real worker were never read more than two at a time, and all were ready after 12 seconds.
 
