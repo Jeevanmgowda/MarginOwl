@@ -5,6 +5,131 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/v1/admin/usage": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Admin Usage",
+        "description": "`email` finds students by a part of their address, also those without any use.",
+        "operationId": "admin_usage",
+        "parameters": [
+          {
+            "name": "email",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 320,
+              "default": "",
+              "title": "Email"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/ai": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Control Ai",
+        "operationId": "control_ai",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminAiIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/students/{student_id}": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Control Student",
+        "operationId": "control_student",
+        "parameters": [
+          {
+            "name": "student_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Student Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminStudentIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/notes": {
       "get": {
         "tags": [
@@ -1221,6 +1346,52 @@
         }
       }
     },
+    "/api/v1/resources/{resource_id}/reading": {
+      "post": {
+        "tags": [
+          "resources"
+        ],
+        "summary": "Add Reading Time",
+        "operationId": "add_reading_time",
+        "parameters": [
+          {
+            "name": "resource_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Resource Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadingIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/resources/{resource_id}/search": {
       "get": {
         "tags": [
@@ -2136,6 +2307,88 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cards/image": {
+      "post": {
+        "tags": [
+          "cards"
+        ],
+        "summary": "Create Image Cards",
+        "description": "One card for each box, all with the same picture.",
+        "operationId": "create_image_cards",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_create_image_cards"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CardOut"
+                  },
+                  "type": "array",
+                  "title": "Response Create Image Cards"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/card-images/{image_id}": {
+      "get": {
+        "tags": [
+          "cards"
+        ],
+        "summary": "Get Card Image",
+        "operationId": "get_card_image",
+        "parameters": [
+          {
+            "name": "image_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Image Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -3279,6 +3532,68 @@
         }
       }
     },
+    "/api/v1/progress/week": {
+      "get": {
+        "tags": [
+          "progress"
+        ],
+        "summary": "Week Replay",
+        "description": "The week with the day `start`, from Monday on. This week without it.",
+        "operationId": "week_replay",
+        "parameters": [
+          {
+            "name": "tz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "default": "UTC",
+              "title": "Tz"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/plan": {
       "get": {
         "tags": [
@@ -3790,6 +4105,99 @@
         }
       }
     },
+    "/api/v1/papers": {
+      "get": {
+        "tags": [
+          "study"
+        ],
+        "summary": "List Papers",
+        "operationId": "list_papers",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PapersOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/papers/{resource_id}": {
+      "post": {
+        "tags": [
+          "study"
+        ],
+        "summary": "Read Paper",
+        "description": "Find the questions of a paper. Doing it again replaces what was found before.",
+        "operationId": "read_paper",
+        "parameters": [
+          {
+            "name": "resource_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Resource Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "study"
+        ],
+        "summary": "Forget Paper",
+        "description": "The document stays in the library.",
+        "operationId": "forget_paper",
+        "parameters": [
+          {
+            "name": "resource_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Resource Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "tags": [
@@ -3818,6 +4226,222 @@
   },
   "components": {
     "schemas": {
+      "AdminAiIn": {
+        "properties": {
+          "paused": {
+            "type": "boolean",
+            "title": "Paused"
+          },
+          "monthly_token_ceiling": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000000000000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Token Ceiling"
+          }
+        },
+        "type": "object",
+        "required": [
+          "paused",
+          "monthly_token_ceiling"
+        ],
+        "title": "AdminAiIn"
+      },
+      "AdminDay": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "answers": {
+            "type": "integer",
+            "title": "Answers"
+          },
+          "cards": {
+            "type": "integer",
+            "title": "Cards"
+          },
+          "quizzes": {
+            "type": "integer",
+            "title": "Quizzes"
+          },
+          "pages": {
+            "type": "integer",
+            "title": "Pages"
+          },
+          "tokens": {
+            "type": "integer",
+            "title": "Tokens"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "answers",
+          "cards",
+          "quizzes",
+          "pages",
+          "tokens"
+        ],
+        "title": "AdminDay"
+      },
+      "AdminOut": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "paused": {
+            "type": "boolean",
+            "title": "Paused"
+          },
+          "tokens": {
+            "type": "integer",
+            "title": "Tokens"
+          },
+          "ceiling": {
+            "type": "integer",
+            "title": "Ceiling"
+          },
+          "default_ceiling": {
+            "type": "integer",
+            "title": "Default Ceiling"
+          },
+          "monthly_token_ceiling": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Token Ceiling"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/AdminDay"
+            },
+            "type": "array",
+            "title": "Days"
+          },
+          "students": {
+            "type": "integer",
+            "title": "Students"
+          },
+          "top": {
+            "items": {
+              "$ref": "#/components/schemas/AdminStudent"
+            },
+            "type": "array",
+            "title": "Top"
+          },
+          "documents": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Documents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "model",
+          "paused",
+          "tokens",
+          "ceiling",
+          "default_ceiling",
+          "cost",
+          "days",
+          "students",
+          "top",
+          "documents"
+        ],
+        "title": "AdminOut"
+      },
+      "AdminStudent": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "tokens": {
+            "type": "integer",
+            "title": "Tokens"
+          },
+          "requests": {
+            "type": "integer",
+            "title": "Requests"
+          },
+          "last_used": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used"
+          },
+          "ai_blocked": {
+            "type": "boolean",
+            "title": "Ai Blocked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "tokens",
+          "requests",
+          "last_used",
+          "ai_blocked"
+        ],
+        "title": "AdminStudent"
+      },
+      "AdminStudentIn": {
+        "properties": {
+          "ai_blocked": {
+            "type": "boolean",
+            "title": "Ai Blocked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ai_blocked"
+        ],
+        "title": "AdminStudentIn"
+      },
       "AllowExtensionIn": {
         "properties": {
           "extension_id": {
@@ -4038,7 +4662,8 @@
             "type": "string",
             "enum": [
               "multiple_choice",
-              "written"
+              "written",
+              "mixed"
             ],
             "title": "Kind"
           },
@@ -4083,6 +4708,77 @@
           "results"
         ],
         "title": "AttemptOut"
+      },
+      "Body_create_image_cards": {
+        "properties": {
+          "subject_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Subject Id"
+          },
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          },
+          "front": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Front"
+          },
+          "boxes": {
+            "type": "string",
+            "maxLength": 20000,
+            "title": "Boxes",
+            "description": "JSON list of LabelledBox"
+          },
+          "deck_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deck Id"
+          },
+          "source_resource_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Resource Id"
+          },
+          "source_page": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Page"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subject_id",
+          "file",
+          "front",
+          "boxes"
+        ],
+        "title": "Body_create_image_cards"
       },
       "Body_import_cards": {
         "properties": {
@@ -4146,6 +4842,43 @@
         ],
         "title": "Body_upload_resource"
       },
+      "Box": {
+        "properties": {
+          "x": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "X"
+          },
+          "y": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Y"
+          },
+          "w": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.01,
+            "title": "W"
+          },
+          "h": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.01,
+            "title": "H"
+          }
+        },
+        "type": "object",
+        "required": [
+          "x",
+          "y",
+          "w",
+          "h"
+        ],
+        "title": "Box",
+        "description": "A part of a picture, as shares of its width and height."
+      },
       "CardContent": {
         "properties": {
           "kind": {
@@ -4203,17 +4936,25 @@
       "CardEdit": {
         "properties": {
           "kind": {
-            "type": "string",
-            "enum": [
-              "basic",
-              "reverse",
-              "cloze",
-              "multiple_choice",
-              "formula",
-              "code",
-              "comparison",
-              "application",
-              "explanation"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "basic",
+                  "reverse",
+                  "cloze",
+                  "multiple_choice",
+                  "formula",
+                  "code",
+                  "comparison",
+                  "application",
+                  "explanation"
+                ]
+              },
+              {
+                "type": "string",
+                "const": "image"
+              }
             ],
             "title": "Kind"
           },
@@ -4430,17 +5171,25 @@
             "title": "Deck Id"
           },
           "kind": {
-            "type": "string",
-            "enum": [
-              "basic",
-              "reverse",
-              "cloze",
-              "multiple_choice",
-              "formula",
-              "code",
-              "comparison",
-              "application",
-              "explanation"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "basic",
+                  "reverse",
+                  "cloze",
+                  "multiple_choice",
+                  "formula",
+                  "code",
+                  "comparison",
+                  "application",
+                  "explanation"
+                ]
+              },
+              {
+                "type": "string",
+                "const": "image"
+              }
             ],
             "title": "Kind"
           },
@@ -4494,6 +5243,16 @@
             "type": "string",
             "title": "Source Quote"
           },
+          "picture": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Picture"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "source_url": {
             "type": "string",
             "title": "Source Url"
@@ -4518,6 +5277,7 @@
           "source_title",
           "source_page",
           "source_quote",
+          "picture",
           "source_url",
           "due_at"
         ],
@@ -5118,17 +5878,25 @@
             "title": "Deck Id"
           },
           "kind": {
-            "type": "string",
-            "enum": [
-              "basic",
-              "reverse",
-              "cloze",
-              "multiple_choice",
-              "formula",
-              "code",
-              "comparison",
-              "application",
-              "explanation"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "basic",
+                  "reverse",
+                  "cloze",
+                  "multiple_choice",
+                  "formula",
+                  "code",
+                  "comparison",
+                  "application",
+                  "explanation"
+                ]
+              },
+              {
+                "type": "string",
+                "const": "image"
+              }
             ],
             "title": "Kind"
           },
@@ -5182,6 +5950,16 @@
             "type": "string",
             "title": "Source Quote"
           },
+          "picture": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Picture"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "source_url": {
             "type": "string",
             "title": "Source Url"
@@ -5213,6 +5991,7 @@
           "source_title",
           "source_page",
           "source_quote",
+          "picture",
           "source_url",
           "due_at",
           "next_intervals"
@@ -5699,6 +6478,25 @@
         ],
         "title": "FoundPassageOut"
       },
+      "Gap": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "concept": {
+            "type": "string",
+            "title": "Concept"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "concept"
+        ],
+        "title": "Gap"
+      },
       "GuideIn": {
         "properties": {
           "mode": {
@@ -5706,7 +6504,8 @@
             "enum": [
               "teach",
               "compare",
-              "link"
+              "link",
+              "derive"
             ],
             "title": "Mode"
           },
@@ -5961,6 +6760,10 @@
             },
             "type": "array",
             "title": "Skipped"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
           }
         },
         "type": "object",
@@ -5968,7 +6771,8 @@
           "saved",
           "count",
           "first",
-          "skipped"
+          "skipped",
+          "note"
         ],
         "title": "ImportOut"
       },
@@ -6221,13 +7025,18 @@
               }
             ],
             "title": "Onboarded At"
+          },
+          "is_admin": {
+            "type": "boolean",
+            "title": "Is Admin"
           }
         },
         "type": "object",
         "required": [
           "id",
           "email",
-          "onboarded_at"
+          "onboarded_at",
+          "is_admin"
         ],
         "title": "MeOut"
       },
@@ -6394,6 +7203,31 @@
           "source_resource_id"
         ],
         "title": "MisconceptionOut"
+      },
+      "Missed": {
+        "properties": {
+          "attempt_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Attempt Id"
+          },
+          "quiz_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Quiz Id"
+          },
+          "prompt": {
+            "type": "string",
+            "title": "Prompt"
+          }
+        },
+        "type": "object",
+        "required": [
+          "attempt_id",
+          "quiz_id",
+          "prompt"
+        ],
+        "title": "Missed"
       },
       "NeedsIn": {
         "properties": {
@@ -6575,6 +7409,10 @@
             "type": "integer",
             "title": "Question Minutes"
           },
+          "page_seconds": {
+            "type": "integer",
+            "title": "Page Seconds"
+          },
           "cards_measured": {
             "type": "boolean",
             "title": "Cards Measured"
@@ -6582,17 +7420,162 @@
           "questions_measured": {
             "type": "boolean",
             "title": "Questions Measured"
+          },
+          "pages_measured": {
+            "type": "boolean",
+            "title": "Pages Measured"
           }
         },
         "type": "object",
         "required": [
           "card_seconds",
           "question_minutes",
+          "page_seconds",
           "cards_measured",
-          "questions_measured"
+          "questions_measured",
+          "pages_measured"
         ],
         "title": "PaceOut",
         "description": "How long things take this student, or a rough guess until enough was measured."
+      },
+      "PaperOut": {
+        "properties": {
+          "resource_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Resource Id"
+          },
+          "subject_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Subject Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/PaperQuestion"
+            },
+            "type": "array",
+            "title": "Questions"
+          },
+          "left_out": {
+            "type": "integer",
+            "title": "Left Out"
+          },
+          "pages_read": {
+            "type": "integer",
+            "title": "Pages Read"
+          },
+          "page_count": {
+            "type": "integer",
+            "title": "Page Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "resource_id",
+          "subject_id",
+          "title",
+          "questions",
+          "left_out",
+          "pages_read",
+          "page_count"
+        ],
+        "title": "PaperOut"
+      },
+      "PaperQuestion": {
+        "properties": {
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "number": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Number",
+            "default": ""
+          },
+          "quote": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 10,
+            "title": "Quote"
+          },
+          "marks": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Marks"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "choice",
+              "short",
+              "long",
+              "problem"
+            ],
+            "title": "Kind"
+          },
+          "topic": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Topic"
+          },
+          "found": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Place"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "page",
+          "quote",
+          "kind",
+          "topic"
+        ],
+        "title": "PaperQuestion"
+      },
+      "PapersOut": {
+        "properties": {
+          "papers": {
+            "items": {
+              "$ref": "#/components/schemas/PaperOut"
+            },
+            "type": "array",
+            "title": "Papers"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/TopicOut"
+            },
+            "type": "array",
+            "title": "Topics"
+          }
+        },
+        "type": "object",
+        "required": [
+          "papers",
+          "topics"
+        ],
+        "title": "PapersOut"
       },
       "PassageIn": {
         "properties": {
@@ -6656,6 +7639,67 @@
           "due_at"
         ],
         "title": "PastReviewOut"
+      },
+      "Picture": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "width": {
+            "type": "integer",
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height"
+          },
+          "boxes": {
+            "items": {
+              "$ref": "#/components/schemas/Box"
+            },
+            "type": "array",
+            "title": "Boxes"
+          },
+          "box": {
+            "type": "integer",
+            "title": "Box"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "width",
+          "height",
+          "boxes",
+          "box"
+        ],
+        "title": "Picture"
+      },
+      "Place": {
+        "properties": {
+          "resource_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Resource Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          }
+        },
+        "type": "object",
+        "required": [
+          "resource_id",
+          "title",
+          "page"
+        ],
+        "title": "Place"
       },
       "PlanDayIn": {
         "properties": {
@@ -7271,10 +8315,24 @@
             "type": "string",
             "enum": [
               "multiple_choice",
-              "written"
+              "written",
+              "mixed"
             ],
             "title": "Kind",
             "default": "multiple_choice"
+          },
+          "written": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 5.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Written"
           },
           "time_limit": {
             "anyOf": [
@@ -7366,7 +8424,8 @@
             "type": "string",
             "enum": [
               "multiple_choice",
-              "written"
+              "written",
+              "mixed"
             ],
             "title": "Kind"
           },
@@ -7467,7 +8526,8 @@
             "type": "string",
             "enum": [
               "multiple_choice",
-              "written"
+              "written",
+              "mixed"
             ],
             "title": "Kind"
           },
@@ -7534,6 +8594,27 @@
           "questions"
         ],
         "title": "QuizQuestionsOut"
+      },
+      "ReadingIn": {
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Page"
+          },
+          "seconds": {
+            "type": "integer",
+            "maximum": 600.0,
+            "minimum": 1.0,
+            "title": "Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "page",
+          "seconds"
+        ],
+        "title": "ReadingIn"
       },
       "ReasonConfirmIn": {
         "properties": {
@@ -8491,6 +9572,57 @@
         ],
         "title": "SuggestionOut"
       },
+      "TopicOut": {
+        "properties": {
+          "subject_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Subject Id"
+          },
+          "topic": {
+            "type": "string",
+            "title": "Topic"
+          },
+          "papers": {
+            "type": "integer",
+            "title": "Papers"
+          },
+          "questions": {
+            "type": "integer",
+            "title": "Questions"
+          },
+          "marks": {
+            "type": "number",
+            "title": "Marks"
+          },
+          "without_marks": {
+            "type": "integer",
+            "title": "Without Marks"
+          },
+          "found": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Place"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "subject_id",
+          "topic",
+          "papers",
+          "questions",
+          "marks",
+          "without_marks",
+          "found"
+        ],
+        "title": "TopicOut",
+        "description": "A topic of one subject, counted over all its papers."
+      },
       "UsageOut": {
         "properties": {
           "ai_responses_today": {
@@ -8646,6 +9778,190 @@
           "saved"
         ],
         "title": "Version"
+      },
+      "WeekConcept": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "answered": {
+            "type": "integer",
+            "title": "Answered"
+          },
+          "correct": {
+            "type": "integer",
+            "title": "Correct"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "answered",
+          "correct"
+        ],
+        "title": "WeekConcept"
+      },
+      "WeekCounts": {
+        "properties": {
+          "reviews": {
+            "type": "integer",
+            "title": "Reviews"
+          },
+          "recall_attempts": {
+            "type": "integer",
+            "title": "Recall Attempts"
+          },
+          "recall_successes": {
+            "type": "integer",
+            "title": "Recall Successes"
+          },
+          "cards_added": {
+            "type": "integer",
+            "title": "Cards Added"
+          },
+          "quizzes": {
+            "type": "integer",
+            "title": "Quizzes"
+          },
+          "answered": {
+            "type": "integer",
+            "title": "Answered"
+          },
+          "correct": {
+            "type": "integer",
+            "title": "Correct"
+          },
+          "reading_minutes": {
+            "type": "integer",
+            "title": "Reading Minutes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reviews",
+          "recall_attempts",
+          "recall_successes",
+          "cards_added",
+          "quizzes",
+          "answered",
+          "correct",
+          "reading_minutes"
+        ],
+        "title": "WeekCounts"
+      },
+      "WeekOut": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End"
+          },
+          "is_now": {
+            "type": "boolean",
+            "title": "Is Now"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/WeekCounts"
+          },
+          "before": {
+            "$ref": "#/components/schemas/WeekCounts"
+          },
+          "reading": {
+            "items": {
+              "$ref": "#/components/schemas/WeekReading"
+            },
+            "type": "array",
+            "title": "Reading"
+          },
+          "concepts": {
+            "items": {
+              "$ref": "#/components/schemas/WeekConcept"
+            },
+            "type": "array",
+            "title": "Concepts"
+          },
+          "missed": {
+            "items": {
+              "$ref": "#/components/schemas/Missed"
+            },
+            "type": "array",
+            "title": "Missed"
+          },
+          "mixups": {
+            "items": {
+              "$ref": "#/components/schemas/Gap"
+            },
+            "type": "array",
+            "title": "Mixups"
+          },
+          "weak": {
+            "items": {
+              "$ref": "#/components/schemas/Gap"
+            },
+            "type": "array",
+            "title": "Weak"
+          },
+          "due": {
+            "type": "integer",
+            "title": "Due"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "is_now",
+          "counts",
+          "before",
+          "reading",
+          "concepts",
+          "missed",
+          "mixups",
+          "weak",
+          "due"
+        ],
+        "title": "WeekOut"
+      },
+      "WeekReading": {
+        "properties": {
+          "resource_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Resource Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "pages": {
+            "type": "integer",
+            "title": "Pages"
+          },
+          "minutes": {
+            "type": "integer",
+            "title": "Minutes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "resource_id",
+          "title",
+          "pages",
+          "minutes"
+        ],
+        "title": "WeekReading"
       }
     }
   }

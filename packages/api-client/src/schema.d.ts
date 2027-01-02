@@ -4,6 +4,60 @@
  */
 
 export interface paths {
+    "/api/v1/admin/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Admin Usage
+         * @description `email` finds students by a part of their address, also those without any use.
+         */
+        get: operations["admin_usage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Control Ai */
+        put: operations["control_ai"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/students/{student_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Control Student */
+        put: operations["control_student"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notes": {
         parameters: {
             query?: never;
@@ -450,6 +504,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/resources/{resource_id}/reading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Reading Time */
+        post: operations["add_reading_time"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/resources/{resource_id}/search": {
         parameters: {
             query?: never;
@@ -722,6 +793,43 @@ export interface paths {
         };
         /** Latest Conversation */
         get: operations["latest_conversation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cards/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Image Cards
+         * @description One card for each box, all with the same picture.
+         */
+        post: operations["create_image_cards"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/card-images/{image_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Card Image */
+        get: operations["get_card_image"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1084,6 +1192,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/progress/week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Week Replay
+         * @description The week with the day `start`, from Monday on. This week without it.
+         */
+        get: operations["week_replay"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plan": {
         parameters: {
             query?: never;
@@ -1302,6 +1430,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/papers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Papers */
+        get: operations["list_papers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/papers/{resource_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Paper
+         * @description Find the questions of a paper. Doing it again replaces what was found before.
+         */
+        post: operations["read_paper"];
+        /**
+         * Forget Paper
+         * @description The document stays in the library.
+         */
+        delete: operations["forget_paper"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -1323,6 +1492,83 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AdminAiIn */
+        AdminAiIn: {
+            /** Paused */
+            paused: boolean;
+            /** Monthly Token Ceiling */
+            monthly_token_ceiling: number | null;
+        };
+        /** AdminDay */
+        AdminDay: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Answers */
+            answers: number;
+            /** Cards */
+            cards: number;
+            /** Quizzes */
+            quizzes: number;
+            /** Pages */
+            pages: number;
+            /** Tokens */
+            tokens: number;
+        };
+        /** AdminOut */
+        AdminOut: {
+            /** Provider */
+            provider: string;
+            /** Model */
+            model: string;
+            /** Paused */
+            paused: boolean;
+            /** Tokens */
+            tokens: number;
+            /** Ceiling */
+            ceiling: number;
+            /** Default Ceiling */
+            default_ceiling: number;
+            /** Monthly Token Ceiling */
+            monthly_token_ceiling?: number | null;
+            /** Cost */
+            cost: number | null;
+            /** Days */
+            days: components["schemas"]["AdminDay"][];
+            /** Students */
+            students: number;
+            /** Top */
+            top: components["schemas"]["AdminStudent"][];
+            /** Documents */
+            documents: {
+                [key: string]: number;
+            };
+        };
+        /** AdminStudent */
+        AdminStudent: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Email */
+            email: string;
+            /** Tokens */
+            tokens: number;
+            /** Requests */
+            requests: number;
+            /** Last Used */
+            last_used: string | null;
+            /** Ai Blocked */
+            ai_blocked: boolean;
+        };
+        /** AdminStudentIn */
+        AdminStudentIn: {
+            /** Ai Blocked */
+            ai_blocked: boolean;
+        };
         /** AllowExtensionIn */
         AllowExtensionIn: {
             /** Extension Id */
@@ -1412,7 +1658,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "multiple_choice" | "written";
+            kind: "multiple_choice" | "written" | "mixed";
             /**
              * Submitted At
              * Format: date-time
@@ -1426,6 +1672,32 @@ export interface components {
             retake: boolean;
             /** Results */
             results: components["schemas"]["ResultOut"][];
+        };
+        /** Body_create_image_cards */
+        Body_create_image_cards: {
+            /**
+             * Subject Id
+             * Format: uuid
+             */
+            subject_id: string;
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+            /** Front */
+            front: string;
+            /**
+             * Boxes
+             * @description JSON list of LabelledBox
+             */
+            boxes: string;
+            /** Deck Id */
+            deck_id?: string | null;
+            /** Source Resource Id */
+            source_resource_id?: string | null;
+            /** Source Page */
+            source_page?: number | null;
         };
         /** Body_import_cards */
         Body_import_cards: {
@@ -1457,6 +1729,20 @@ export interface components {
             /** File */
             file: string[];
         };
+        /**
+         * Box
+         * @description A part of a picture, as shares of its width and height.
+         */
+        Box: {
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+            /** W */
+            w: number;
+            /** H */
+            h: number;
+        };
         /** CardContent */
         CardContent: {
             /**
@@ -1485,11 +1771,8 @@ export interface components {
         };
         /** CardEdit */
         CardEdit: {
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "basic" | "reverse" | "cloze" | "multiple_choice" | "formula" | "code" | "comparison" | "application" | "explanation";
+            /** Kind */
+            kind: ("basic" | "reverse" | "cloze" | "multiple_choice" | "formula" | "code" | "comparison" | "application" | "explanation") | "image";
             /** Front */
             front: string;
             /**
@@ -1566,11 +1849,8 @@ export interface components {
             subject_id: string;
             /** Deck Id */
             deck_id: string | null;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "basic" | "reverse" | "cloze" | "multiple_choice" | "formula" | "code" | "comparison" | "application" | "explanation";
+            /** Kind */
+            kind: ("basic" | "reverse" | "cloze" | "multiple_choice" | "formula" | "code" | "comparison" | "application" | "explanation") | "image";
             /** Front */
             front: string;
             /** Back */
@@ -1587,6 +1867,7 @@ export interface components {
             source_page: number | null;
             /** Source Quote */
             source_quote: string;
+            picture: components["schemas"]["Picture"] | null;
             /** Source Url */
             source_url: string;
             /**
@@ -1834,11 +2115,8 @@ export interface components {
             subject_id: string;
             /** Deck Id */
             deck_id: string | null;
-            /**
-             * Kind
-             * @enum {string}
-             */
-            kind: "basic" | "reverse" | "cloze" | "multiple_choice" | "formula" | "code" | "comparison" | "application" | "explanation";
+            /** Kind */
+            kind: ("basic" | "reverse" | "cloze" | "multiple_choice" | "formula" | "code" | "comparison" | "application" | "explanation") | "image";
             /** Front */
             front: string;
             /** Back */
@@ -1855,6 +2133,7 @@ export interface components {
             source_page: number | null;
             /** Source Quote */
             source_quote: string;
+            picture: components["schemas"]["Picture"] | null;
             /** Source Url */
             source_url: string;
             /**
@@ -2072,13 +2351,23 @@ export interface components {
             /** Quote */
             quote: string;
         };
+        /** Gap */
+        Gap: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Concept */
+            concept: string;
+        };
         /** GuideIn */
         GuideIn: {
             /**
              * Mode
              * @enum {string}
              */
-            mode: "teach" | "compare" | "link";
+            mode: "teach" | "compare" | "link" | "derive";
             /** Topic */
             topic: string;
             /** Resources */
@@ -2165,6 +2454,8 @@ export interface components {
             first: components["schemas"]["CardContent"][];
             /** Skipped */
             skipped: components["schemas"]["SkippedRow"][];
+            /** Note */
+            note: string;
         };
         /** JoinIn */
         JoinIn: {
@@ -2284,6 +2575,8 @@ export interface components {
             email: string;
             /** Onboarded At */
             onboarded_at: string | null;
+            /** Is Admin */
+            is_admin: boolean;
         };
         /** MessageOut */
         MessageOut: {
@@ -2359,6 +2652,21 @@ export interface components {
             delayed_from: string;
             /** Source Resource Id */
             source_resource_id: string | null;
+        };
+        /** Missed */
+        Missed: {
+            /**
+             * Attempt Id
+             * Format: uuid
+             */
+            attempt_id: string;
+            /**
+             * Quiz Id
+             * Format: uuid
+             */
+            quiz_id: string;
+            /** Prompt */
+            prompt: string;
         };
         /** NeedsIn */
         NeedsIn: {
@@ -2438,10 +2746,66 @@ export interface components {
             card_seconds: number;
             /** Question Minutes */
             question_minutes: number;
+            /** Page Seconds */
+            page_seconds: number;
             /** Cards Measured */
             cards_measured: boolean;
             /** Questions Measured */
             questions_measured: boolean;
+            /** Pages Measured */
+            pages_measured: boolean;
+        };
+        /** PaperOut */
+        PaperOut: {
+            /**
+             * Resource Id
+             * Format: uuid
+             */
+            resource_id: string;
+            /**
+             * Subject Id
+             * Format: uuid
+             */
+            subject_id: string;
+            /** Title */
+            title: string;
+            /** Questions */
+            questions: components["schemas"]["PaperQuestion"][];
+            /** Left Out */
+            left_out: number;
+            /** Pages Read */
+            pages_read: number;
+            /** Page Count */
+            page_count: number;
+        };
+        /** PaperQuestion */
+        PaperQuestion: {
+            /** Page */
+            page: number;
+            /**
+             * Number
+             * @default
+             */
+            number: string;
+            /** Quote */
+            quote: string;
+            /** Marks */
+            marks?: number | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "choice" | "short" | "long" | "problem";
+            /** Topic */
+            topic: string;
+            found?: components["schemas"]["Place"] | null;
+        };
+        /** PapersOut */
+        PapersOut: {
+            /** Papers */
+            papers: components["schemas"]["PaperOut"][];
+            /** Topics */
+            topics: components["schemas"]["TopicOut"][];
         };
         /** PassageIn */
         PassageIn: {
@@ -2479,6 +2843,34 @@ export interface components {
              * Format: date-time
              */
             due_at: string;
+        };
+        /** Picture */
+        Picture: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
+            /** Boxes */
+            boxes: components["schemas"]["Box"][];
+            /** Box */
+            box: number;
+        };
+        /** Place */
+        Place: {
+            /**
+             * Resource Id
+             * Format: uuid
+             */
+            resource_id: string;
+            /** Title */
+            title: string;
+            /** Page */
+            page: number;
         };
         /** PlanDayIn */
         PlanDayIn: {
@@ -2745,7 +3137,9 @@ export interface components {
              * @default multiple_choice
              * @enum {string}
              */
-            kind: "multiple_choice" | "written";
+            kind: "multiple_choice" | "written" | "mixed";
+            /** Written */
+            written?: number | null;
             /** Time Limit */
             time_limit?: number | null;
         };
@@ -2778,7 +3172,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "multiple_choice" | "written";
+            kind: "multiple_choice" | "written" | "mixed";
             /** Time Limit */
             time_limit: number | null;
             /**
@@ -2822,7 +3216,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "multiple_choice" | "written";
+            kind: "multiple_choice" | "written" | "mixed";
             /** Time Limit */
             time_limit: number | null;
             /**
@@ -2846,6 +3240,13 @@ export interface components {
             started: boolean;
             /** Questions */
             questions: components["schemas"]["QuestionOut"][];
+        };
+        /** ReadingIn */
+        ReadingIn: {
+            /** Page */
+            page: number;
+            /** Seconds */
+            seconds: number;
         };
         /** ReasonConfirmIn */
         ReasonConfirmIn: {
@@ -3272,6 +3673,28 @@ export interface components {
             /** Source Quote */
             source_quote: string;
         };
+        /**
+         * TopicOut
+         * @description A topic of one subject, counted over all its papers.
+         */
+        TopicOut: {
+            /**
+             * Subject Id
+             * Format: uuid
+             */
+            subject_id: string;
+            /** Topic */
+            topic: string;
+            /** Papers */
+            papers: number;
+            /** Questions */
+            questions: number;
+            /** Marks */
+            marks: number;
+            /** Without Marks */
+            without_marks: number;
+            found: components["schemas"]["Place"] | null;
+        };
         /** UsageOut */
         UsageOut: {
             /** Ai Responses Today */
@@ -3338,6 +3761,82 @@ export interface components {
              */
             saved: string;
         };
+        /** WeekConcept */
+        WeekConcept: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Answered */
+            answered: number;
+            /** Correct */
+            correct: number;
+        };
+        /** WeekCounts */
+        WeekCounts: {
+            /** Reviews */
+            reviews: number;
+            /** Recall Attempts */
+            recall_attempts: number;
+            /** Recall Successes */
+            recall_successes: number;
+            /** Cards Added */
+            cards_added: number;
+            /** Quizzes */
+            quizzes: number;
+            /** Answered */
+            answered: number;
+            /** Correct */
+            correct: number;
+            /** Reading Minutes */
+            reading_minutes: number;
+        };
+        /** WeekOut */
+        WeekOut: {
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Is Now */
+            is_now: boolean;
+            counts: components["schemas"]["WeekCounts"];
+            before: components["schemas"]["WeekCounts"];
+            /** Reading */
+            reading: components["schemas"]["WeekReading"][];
+            /** Concepts */
+            concepts: components["schemas"]["WeekConcept"][];
+            /** Missed */
+            missed: components["schemas"]["Missed"][];
+            /** Mixups */
+            mixups: components["schemas"]["Gap"][];
+            /** Weak */
+            weak: components["schemas"]["Gap"][];
+            /** Due */
+            due: number;
+        };
+        /** WeekReading */
+        WeekReading: {
+            /**
+             * Resource Id
+             * Format: uuid
+             */
+            resource_id: string;
+            /** Title */
+            title: string;
+            /** Pages */
+            pages: number;
+            /** Minutes */
+            minutes: number;
+        };
     };
     responses: never;
     parameters: never;
@@ -3347,6 +3846,101 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    admin_usage: {
+        parameters: {
+            query?: {
+                email?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    control_ai: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminAiIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    control_student: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                student_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminStudentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     notes: {
         parameters: {
             query?: never;
@@ -4325,6 +4919,39 @@ export interface operations {
             };
         };
     };
+    add_reading_time: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                resource_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     search_resource: {
         parameters: {
             query: {
@@ -4968,6 +5595,68 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ConversationOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_image_cards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_create_image_cards"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_card_image: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                image_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -5784,6 +6473,38 @@ export interface operations {
             };
         };
     };
+    week_replay: {
+        parameters: {
+            query?: {
+                tz?: string;
+                start?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeekOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_plan: {
         parameters: {
             query?: {
@@ -6179,6 +6900,84 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FoundOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_papers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PapersOut"];
+                };
+            };
+        };
+    };
+    read_paper: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                resource_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forget_paper: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                resource_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
