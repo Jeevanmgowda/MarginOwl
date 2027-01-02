@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from "dexie";
+import { toDataUrl } from "./photo";
 import { api, ApiError, errorMessage, onSessionEnded, sessionFetch, unwrap, type Card, type DueCard, type Marks, type Plan, type Resource } from "./api";
 
 /** A review that the server has not confirmed. Without any text of the card, because it can outlive a sign-out. */
@@ -25,9 +26,11 @@ const db = new Dexie("marginowl") as Dexie & {
   owner: EntityTable<Meta, "key">;
   documents: EntityTable<Saved, "id">;
   files: EntityTable<{ id: string; file: Blob; version?: string }, "id">; // apart, so that a list never loads them
+  pictures: EntityTable<{ id: string; file: Blob }, "id">; // of flashcards
 };
 db.version(1).stores({ cards: "id", outbox: "operation_id, user_id", owner: "key" });
 db.version(2).stores({ documents: "id", files: "id" });
+db.version(3).stores({ pictures: "id" });
 
 const WAIT = 8000;
 const DOWNLOAD = 180_000; // a whole document on a slow connection
@@ -146,10 +149,10 @@ export async function rate(review: Review): Promise<void> {
 async function flush(retries = 1): Promise<number> {
   const beforeCleanup = await cleanup();
   const me = await soon(unwrap(api.GET("/api/v1/me")));
-  const stale = await db.transaction("rw", [db.cards, db.documents, db.files, db.owner], async () => {
+  const stale = await db.transaction("rw", [db.cards, db.documents, db.files, db.pictures, db.owner], async () => {
     if ((await cleanup()) !== beforeCleanup) return true;
     if ((await db.owner.get("user"))?.id !== me.id) {
-      await Promise.all([db.cards.clear(), db.documents.clear(), db.files.clear()]);
+      await Promise.all([db.cards.clear(), db.documents.clear(), db.files.clear(), db.pictures.clear()]);
       await db.owner.delete("notes");
       await db.owner.delete("plan");
       await db.owner.put({ key: "user", id: me.id });
@@ -198,7 +201,32 @@ export async function sync(): Promise<number> {
     await db.cards.clear();
     await db.cards.bulkPut(cards);
   });
+  await keepPictures(cards).catch(() => {}); // cards without their picture say so, and the next sync tries again
   return sent;
+}
+
+/** Saves the pictures of cards for offline reviews, and removes those that no card needs. */
+async function keepPictures(cards: Card[]) {
+  const [user, startCleanup] = [await owner(), await cleanup()];
+  const wanted = new Set(cards.flatMap((c) => c.picture?.id ?? []));
+  const saved = await db.pictures.toCollection().primaryKeys();
+  await db.pictures.bulkDelete(saved.filter((id) => !wanted.has(id)));
+  for (const id of wanted) {
+    if (saved.includes(id)) continue;
+    const file = await download(`card-images/${id}`);
+    const kept = await db.transaction("rw", db.pictures, db.owner, async () => {
+      if (!user || (await owner()) !== user || (await cleanup()) !== startCleanup) return false;
+      await db.pictures.put({ id, file });
+      return true;
+    });
+    if (!kept) return;
+  }
+}
+
+/** The picture of a card as an address to show, from this device when it is saved here. */
+export async function cardPicture(id: string): Promise<string> {
+  const saved = (await owner().catch(() => undefined)) && (await db.pictures.get(id));
+  return toDataUrl(saved ? saved.file : await download(`card-images/${id}`));
 }
 
 /** Reading offline needs the service worker, which only a built app has. */
@@ -218,10 +246,12 @@ async function keepViewer() {
   for (const old of await caches.keys()) if (old.startsWith("pdfjs-") && old !== name) await caches.delete(old);
 }
 
-export async function downloadFile(id: string, signal?: AbortSignal): Promise<Blob> {
+export const downloadFile = (id: string, signal?: AbortSignal) => download(`resources/${id}/file`, signal);
+
+async function download(path: string, signal?: AbortSignal): Promise<Blob> {
   let response;
   try {
-    response = await sessionFetch(new Request(new URL(`/api/v1/resources/${id}/file`, window.location.origin), { signal }));
+    response = await sessionFetch(new Request(new URL(`/api/v1/${path}`, window.location.origin), { signal }));
   } catch (error) {
     if (signal?.aborted) throw error;
     throw new ApiError("You appear to be offline. Check your connection and try again.", 0);
@@ -665,8 +695,8 @@ export async function forgetCards() {
   }
   writeKnownUser("");
   if (!ok) return;
-  await db.transaction("rw", [db.cards, db.documents, db.files, db.owner], async () => {
-    await Promise.all([db.cards.clear(), db.documents.clear(), db.files.clear()]);
+  await db.transaction("rw", [db.cards, db.documents, db.files, db.pictures, db.owner], async () => {
+    await Promise.all([db.cards.clear(), db.documents.clear(), db.files.clear(), db.pictures.clear()]);
     await db.owner.delete("plan");
     await db.owner.delete("notes");
     await db.owner.delete("user");

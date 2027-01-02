@@ -12,36 +12,33 @@ const { version } = createRequire(import.meta.url)("pdfjs-dist/package.json");
 writeFileSync("public/pdfjs/files.json", JSON.stringify({ version, files }));
 
 const api = process.env.MARGINOWL_API_URL ?? "http://127.0.0.1:8000";
-const dev = process.env.NODE_ENV === "development";
-
-const csp = [
+// Files have no scripts of their own, but a worker follows the policy that came with its file, and one reads PDFs.
+const FILE_POLICY = [
   "default-src 'self'",
-  // Next.js inlines its bootstrap scripts. 'unsafe-eval' is only for its development tooling.
-  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${dev ? " 'unsafe-eval'" : ""}`,
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "font-src 'self' data:",
-  `connect-src 'self' blob:${dev ? " ws:" : ""}`,
-  "worker-src 'self' blob:",
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "connect-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
-  "form-action 'self'",
   "frame-ancestors 'none'",
 ].join("; ");
+const fileHeaders = [{ key: "Content-Security-Policy", value: FILE_POLICY }];
 
 const config: NextConfig = {
   // Part of the service worker's address, so each build replaces the files saved for offline use.
   env: { NEXT_PUBLIC_BUILD: String(Date.now()) },
   transpilePackages: ["@marginowl/api-client"],
   // The default of 30 seconds cuts off a model that thinks for longer. The API gives up after 90, and retries once.
-  experimental: { proxyTimeout: 200_000 },
+  // A mixed exam asks twice.
+  experimental: { proxyTimeout: 400_000 },
   // Same-origin API calls keep the session in HTTP-only cookies and avoid CORS.
   rewrites: async () => [{ source: "/api/v1/:path*", destination: `${api}/api/v1/:path*` }],
+  // proxy.ts adds the content security policy of pages, which is different each time.
   headers: async () => [
+    { source: "/_next/static/:path*", headers: fileHeaders },
+    { source: "/:file(.*\\.(?:js|mjs))", headers: fileHeaders },
     {
       source: "/((?!api/).*)",
       headers: [
-        { key: "Content-Security-Policy", value: csp },
         { key: "Referrer-Policy", value: "same-origin" },
         { key: "X-Content-Type-Options", value: "nosniff" },
       ],

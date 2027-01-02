@@ -1,4 +1,4 @@
-import { queryOptions } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { api, unwrap } from "./api";
 import { documentFile, loadPlan, orSaved, savedDocuments } from "./offline";
 
@@ -157,3 +157,18 @@ export const passagesQuery = (subject_id: string) =>
 
 /** Documents kept on this device for reading offline. */
 export const savedDocumentsQuery = queryOptions({ queryKey: ["local", "documents"], queryFn: savedDocuments });
+
+export const papersQuery = queryOptions({ queryKey: ["papers"], queryFn: () => unwrap(api.GET("/api/v1/papers")) });
+
+export const weekQuery = (start: string | null) =>
+  queryOptions({
+    queryKey: ["week", start],
+    queryFn: () => unwrap(api.GET("/api/v1/progress/week", { params: { query: { ...inMyZone().params.query, start } } })),
+  });
+
+export const adminQuery = (email: string) =>
+  queryOptions({
+    queryKey: ["admin", email],
+    queryFn: () => unwrap(api.GET("/api/v1/admin/usage", { params: { query: { email } } })),
+    placeholderData: keepPreviousData, // the page stays while a search runs
+  });

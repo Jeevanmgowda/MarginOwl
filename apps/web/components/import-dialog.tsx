@@ -19,7 +19,7 @@ async function send(form: FormData, save: boolean): Promise<Import> {
   return reply;
 }
 
-/** Shows what a CSV file would add before anything is saved. */
+/** Shows what a file would add before anything is saved. */
 export function ImportDialog({ subjects, subjectId, onClose }: { subjects: Subject[]; subjectId?: string; onClose: () => void }) {
   const [subject, setSubject] = useState(subjectId ?? subjects[0]!.id);
   const [form, setForm] = useState<FormData | null>(null);
@@ -46,11 +46,12 @@ export function ImportDialog({ subjects, subjectId, onClose }: { subjects: Subje
             check.mutate(new FormData(e.currentTarget));
           }}
         >
-          <p className="text-sm text-muted">
-            A CSV file with a question and its answer in each row, and a hint if you like. Any spreadsheet can save one.
-          </p>
+          <div className="space-y-2 rounded-md bg-sunken p-3 text-sm text-muted">
+            <p><strong className="text-text">CSV</strong> &mdash; One question and answer per row, with an optional hint.</p>
+            <p><strong className="text-text">Anki (.apkg)</strong> &mdash; Export the package without media.</p>
+          </div>
           <Field label="File">
-            <input name="file" type="file" required accept=".csv,.tsv,.txt,text/csv" className="control" />
+            <input name="file" type="file" required accept=".csv,.tsv,.txt,.apkg,text/csv" className="control" />
           </Field>
           <Field label="Subject">
             <select name="subject_id" value={subject} onChange={(e) => setSubject(e.target.value)} className="control">
@@ -85,6 +86,7 @@ export function ImportDialog({ subjects, subjectId, onClose }: { subjects: Subje
           <p role="status" className="font-medium">
             {save.data ? `${plural(save.data.count, "flashcard")} added.` : `${plural(result!.count, "flashcard")} can be added.`}
           </p>
+          {result!.note && <p className="text-sm text-muted">{result!.note}</p>}
           {!save.data && !!result!.first.length && (
             <ul className="divide-y divide-border border-y border-border">
               {result!.first.map((c) => (

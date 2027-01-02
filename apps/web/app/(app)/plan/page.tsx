@@ -224,14 +224,15 @@ export default function PlanPage() {
         <LinkButton href="/study?tool=emergency">Emergency revision</LinkButton>
         <p className="mt-2 max-w-prose text-muted">
           Worked out from your exams, quiz answers and due flashcards. It changes as you study.{" "}
-          {pace.cards_measured || pace.questions_measured
+          {pace.cards_measured || pace.questions_measured || pace.pages_measured
             ? `Times use your own pace: ${[
                 pace.cards_measured && `${pace.card_seconds} seconds for a flashcard`,
                 pace.questions_measured && `${plural(pace.question_minutes, "minute")} for a question`,
+                pace.pages_measured && `${pace.page_seconds} seconds for a page`,
               ]
                 .filter(Boolean)
-                .join(" and ")}.`
-            : "Times are rough estimates until you have done more reviews and quizzes."}
+                .join(", ")}.`
+            : "Times are rough estimates until you have read, reviewed and answered more."}
         </p>
         <p className="mt-1 flex flex-wrap items-center gap-x-3">
           <span className="tabular-nums">{minutes} minutes on a normal day</span>

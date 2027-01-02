@@ -36,8 +36,8 @@ export function TakeQuiz({ id }: { id: string }) {
   const error = quiz.error ?? open.error;
   if (error) return <ErrorNotice onRetry={() => (quiz.error ? void quiz.refetch() : start())}>{error.message}</ErrorNotice>;
   if (!quiz.data || (goesOn && !draft)) return <Skeleton label="Loading quiz" />;
-  const { title, kind, question_count, time_limit } = quiz.data;
-  if (draft) return <Questions exam={!!quiz.data.exam} id={id} title={title} written={kind === "written"} draft={draft} />;
+  const { title, question_count, time_limit } = quiz.data;
+  if (draft) return <Questions exam={!!quiz.data.exam} id={id} title={title} draft={draft} />;
   return (
     <div className="mx-auto max-w-2xl border-l-2 border-rule pl-5">
       <h1 className="font-serif text-3xl font-semibold break-words">{title}</h1>
@@ -59,15 +59,15 @@ function Questions({
   exam,
   id,
   title,
-  written,
   draft: { operation_id, questions, endsAt, answers: saved, flags: originalFlags },
 }: {
   exam: boolean;
   id: string;
   title: string;
-  written: boolean;
   draft: QuizDraft & { endsAt: number | null };
 }) {
+  const written = questions.some((q) => !q.options.length);
+  const mixed = written && questions.some((q) => q.options.length);
   const router = useRouter();
   const queryClient = useQueryClient();
   const [answers, setAnswers] = useState<Answers>(() =>
@@ -197,7 +197,9 @@ function Questions({
     >
       <h1 className="font-serif text-3xl font-semibold break-words">{title}</h1>
       <p className="mt-2 text-muted">
-        {written
+        {mixed
+          ? "Choose one answer where there are options, and write a few sentences elsewhere. AI marks the written answers after you finish."
+          : written
           ? "Answer in a few sentences. AI marks your answers after you finish, and shows what a good answer has to say."
           : "Each question has one correct answer. Nothing is checked until you finish."}
       </p>
@@ -230,7 +232,7 @@ function Questions({
             <div id={`q-${q.id}`}>
               <Markdown>{q.prompt}</Markdown>
             </div>
-            {written ? (
+            {!q.options.length ? (
               <textarea
                 aria-labelledby={`n-${q.id} q-${q.id}`}
                 rows={6}

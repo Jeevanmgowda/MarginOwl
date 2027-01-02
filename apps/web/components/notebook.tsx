@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { api, unwrap, type Resource, type Subject } from "@/lib/api";
 import { loadNotes } from "@/lib/offline";
+import { CardDialog, type CardDraft } from "./card-dialog";
 import { Markdown } from "./markdown";
 import { Button, ConfirmDelete, ErrorNotice, Field, Skeleton } from "./ui";
 
@@ -50,6 +51,7 @@ function Editor({ note, notes, subjects, docs }: Props & { note?: Note; notes: N
   const [revision, setRevision] = useState(original?.revision ?? 0);
   const [links, setLinks] = useState(original?.links ?? []);
   const [confirm, setConfirm] = useState(false);
+  const [card, setCard] = useState<CardDraft | null>(null);
   const linked = docs.find(d => d.id === resource);
   const validLinks = links.filter(id => id !== note?.id && notes.some(n => n.id === id));
   const backlinks = notes.filter(n => note && latest(n).links.includes(note.id));
@@ -68,7 +70,8 @@ function Editor({ note, notes, subjects, docs }: Props & { note?: Note; notes: N
     mutationFn: () => unwrap(api.DELETE("/api/v1/notes/{note_id}", { params: { path: { note_id: note!.id } } })),
     onSuccess: () => window.location.assign("/study?tool=notes"),
   });
-  return <form className="min-w-0 space-y-4" onChange={() => { if (!save.isPending) save.reset(); }} onSubmit={e => { e.preventDefault(); save.mutate(); }}>
+  return <>
+  <form className="min-w-0 space-y-4" onChange={() => { if (!save.isPending) save.reset(); }} onSubmit={e => { e.preventDefault(); save.mutate(); }}>
     <Field label="Subject"><select className="control" disabled={!!note} value={subject} onChange={e => { setSubject(e.target.value); setResource(""); }}>
       {subjects.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
     </select></Field>
@@ -103,6 +106,8 @@ function Editor({ note, notes, subjects, docs }: Props & { note?: Note; notes: N
     {save.error && <ErrorNotice>{save.error.message}</ErrorNotice>}
     {save.isSuccess && <p role="status">Note saved.</p>}
     {note && <>
+      <Button onClick={() => setCard({ subject_id: subject, front: title, back: body.slice(0, 8000),
+        source: linked && { resource_id: linked.id, title: linked.title, page, quote: "" } })}>Make a flashcard</Button>{" "}
       <Button onClick={() => setConfirm(true)}>Delete note</Button>
       <ConfirmDelete title="Delete this note?" description="All its revisions will be deleted." open={confirm}
         onClose={() => setConfirm(false)} action="Delete permanently" mutation={remove} />
@@ -116,5 +121,7 @@ function Editor({ note, notes, subjects, docs }: Props & { note?: Note; notes: N
         </article>)}
       </details>
     </>}
-  </form>;
+  </form>
+  <CardDialog draft={card} onClose={() => setCard(null)} />
+  </>;
 }

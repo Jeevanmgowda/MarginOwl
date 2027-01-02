@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Maximize2, Minimize2, Search, Sparkles, Undo2, X, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowLeft, Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, ImagePlus, Maximize2, Minimize2, Search, Sparkles, Undo2, X, ZoomIn, ZoomOut } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -9,13 +9,17 @@ import { Dialog as RadixDialog } from "radix-ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CardDialog, type CardDraft } from "@/components/card-dialog";
 import { Copilot } from "@/components/copilot";
+import { FocusTimer } from "@/components/focus-timer";
 import { FindPanel } from "@/components/find-panel";
 import { useOnline } from "@/components/offline";
+import { PictureDialog, type PictureDraft } from "@/components/picture-dialog";
 import { Button, ErrorNotice, IconButton, LinkButton, Owl, Skeleton } from "@/components/ui";
 import { api, unwrap, type Citation, type Resource } from "@/lib/api";
+import { plural } from "@/lib/format";
 import { selectedText, type Place } from "@/lib/highlight";
 import { keepPosition, setBookmark, syncDocuments } from "@/lib/offline";
 import { cardsQuery, fileQuery, marksQuery, resourceQuery } from "@/lib/queries";
+import { useReadingTime } from "@/lib/use-reading-time";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { useTutor } from "@/lib/use-tutor";
 
@@ -55,6 +59,7 @@ function Reader({ resource }: { resource: Resource }) {
   const [finding, setFinding] = useState(false);
   const [asking, setAsking] = useState("");
   const [draft, setDraft] = useState<CardDraft | null>(null);
+  const [pictureDraft, setPictureDraft] = useState<PictureDraft | null>(null);
   const [notice, setNotice] = useState("");
   const wide = useMediaQuery("(min-width: 1024px)");
   const canvas = useRef<HTMLDivElement>(null);
@@ -89,6 +94,17 @@ function Reader({ resource }: { resource: Resource }) {
     },
     onError: (e) => setNotice(e.message),
   });
+
+  const picture = useMutation({
+    meta: { quiet: true },
+    mutationFn: async () => (await import("@/components/pdf-page")).pagePicture(file.data!, page),
+    onSuccess: (blob) =>
+      setPictureDraft({ subject_id: resource.subject_id, page: { picture: blob, resource_id: resource.id, title: resource.title, number: page } }),
+    onError: () => setNotice("This page could not be turned into a picture."),
+  });
+
+  useReadingTime(resource.id, page);
+  const focusing = params.has("focus"); // only the page and its navigation
 
   const showPage = (target: number, place: Place | null) => {
     setPage(clamp(target));
@@ -252,8 +268,12 @@ function Reader({ resource }: { resource: Resource }) {
             <Bookmark aria-hidden className="size-5" />
           )}
         </IconButton>
+        {!focusing && <>
         <IconButton label="Find and marks" aria-keyshortcuts="Control+F" onClick={() => setFinding(true)}>
           <Search aria-hidden className="size-5" />
+        </IconButton>
+        <IconButton label="Make picture cards from this page" disabled={!online || !file.data || picture.isPending} onClick={() => picture.mutate()}>
+          <ImagePlus aria-hidden className="size-5" />
         </IconButton>
         {online ? (
           <Link
@@ -269,6 +289,7 @@ function Reader({ resource }: { resource: Resource }) {
             <Sparkles aria-hidden className="size-5" />
           </IconButton>
         )}
+        </>}
         <div className="flex w-full items-center justify-center border-t border-border sm:w-auto sm:border-0">
           <IconButton label="Previous page" disabled={page <= 1} onClick={() => go(page - 1)}>
             <ChevronLeft aria-hidden className="size-5" />
@@ -301,6 +322,7 @@ function Reader({ resource }: { resource: Resource }) {
           </IconButton>
         </div>
       </header>
+      {focusing && <FocusTimer work={Number(params.get("focus"))} rest={Number(params.get("rest"))} onEnd={() => router.replace(`/read/${resource.id}?page=${page}`)} />}
 
       <div className="relative flex min-h-0 flex-1">
         <main className="relative min-w-0 flex-1">
@@ -388,7 +410,7 @@ function Reader({ resource }: { resource: Resource }) {
               You are offline. Saved documents support bookmarks. Owl, search and new highlights need a connection.
             </p>
           )}
-          {online && !open && !selected.text && (
+          {online && !open && !selected.text && !focusing && (
             <Button
               variant="primary"
               onClick={() => setOpen(true)}
@@ -451,6 +473,11 @@ function Reader({ resource }: { resource: Resource }) {
         </RadixDialog.Root>
       )}
       <CardDialog draft={draft} onClose={() => setDraft(null)} onSaved={() => setNotice("Flashcard saved. It is due for review now.")} />
+      <PictureDialog
+        draft={pictureDraft}
+        onClose={() => setPictureDraft(null)}
+        onSaved={(n) => setNotice(`${plural(n, "flashcard")} saved. Due for review now.`)}
+      />
       <FindPanel
         resource={resource}
         open={finding}

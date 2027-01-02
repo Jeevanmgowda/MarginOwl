@@ -9,6 +9,7 @@ import { configQuery, meQuery } from "@/lib/queries";
 import type { Tutor } from "@/lib/use-tutor";
 import type { CardDraft } from "./card-dialog";
 import { Markdown } from "./markdown";
+import { Dictate, ReadAloud } from "./voice";
 import { Button, ErrorNotice, IconButton, Skeleton } from "./ui";
 
 const SCOPES = { resource: "Whole document", chapter: "This chapter", page: "This page", subject: "Whole subject" } as const;
@@ -205,6 +206,7 @@ export function Copilot({
               )}
               {!!m.citations?.length && <Sources citations={m.citations} onCite={onCite} />}
               <div className="mt-3 flex flex-wrap gap-2">
+                {m.content && <ReadAloud text={m.content} language={language} />}
                 {m.evidence !== "insufficient" && (
                   <Button className="px-3 lg:min-h-9" onClick={() => onMakeCard(draftFrom(m, asked))}>
                     <Layers aria-hidden className="size-4" /> Make flashcard
@@ -284,6 +286,7 @@ export function Copilot({
             placeholder={selection ? "Ask about the selected text" : "Explain deadlocks from this document"}
             className="control resize-none"
           />
+          {!live && <Dictate language={language} onText={(said) => setQuestion((q) => `${q} ${said}`.trim().slice(0, 2000))} />}
           {live ? (
             <Button aria-label="Stop answering" onClick={tutor.stop}>
               <Square aria-hidden className="size-4" />

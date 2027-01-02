@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
+import { CardPicture } from "@/components/card-picture";
 import { Markdown } from "@/components/markdown";
 import { useOnline } from "@/components/offline";
 import { WebSource } from "@/components/web-source";
@@ -146,6 +147,7 @@ function Review() {
       <p className="mb-4 text-sm text-muted tabular-nums">{plural(session.remaining - index, "card")} left</p>
       <div className="min-h-56 rounded-xl border border-border border-l-4 border-l-rule bg-surface p-5 sm:p-8">
         <Markdown>{card.kind === "cloze" ? hideBlanks(card.front) : card.front}</Markdown>
+        {card.picture && <CardPicture key={card.id} picture={card.picture} shown={shown} />}
         {!!card.options.length && !shown && (
           <div role="group" aria-label="Choices" className="mt-5 grid gap-2">
             {card.options.map((option) => (

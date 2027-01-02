@@ -5,7 +5,7 @@ import { ThemeProvider } from "next-themes";
 import { useEffect, useState } from "react";
 import { ApiError } from "@/lib/api";
 
-export function Providers({ children }: { children: React.ReactNode }) {
+export function Providers({ children, nonce }: { children: React.ReactNode; nonce?: string }) {
   const [client] = useState(() => {
     const queryClient: QueryClient = new QueryClient({
       defaultOptions: {
@@ -28,7 +28,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
           void queryClient.invalidateQueries({
             // "sync" saves all cards for offline use. A review does that itself, for its one card.
             predicate: ({ queryKey: [key] }) =>
-              !["file", "conversation", "config", "me"].includes(String(key)) && !(key === "sync" && mutation.meta?.review),
+              !["file", "picture", "conversation", "config", "me"].includes(String(key)) && !(key === "sync" && mutation.meta?.review),
           });
         },
       }),
@@ -46,7 +46,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("storage", onStorage);
   }, [client]);
   return (
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+    <ThemeProvider nonce={nonce} attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     </ThemeProvider>
   );

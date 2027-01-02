@@ -38,29 +38,34 @@ function Results({ id }: { id: string }) {
   if (attempt.error) return <ErrorNotice onRetry={() => void attempt.refetch()}>{attempt.error.message}</ErrorNotice>;
   if (!attempt.data) return <Skeleton label="Loading results" />;
   const { results, ...quiz } = attempt.data;
-  const correct = results.filter((r) => r.correct).length;
+  // A mixed exam has both kinds of questions.
+  const choices = results.filter((r) => r.options.length);
+  const writes = choices.length < results.length;
+  const correct = choices.filter((r) => r.correct).length;
   const unanswered = results.filter((r) => r.choice === null && !r.text).length;
-  const wrong = results.length - correct - unanswered;
+  const wrong = choices.filter((r) => r.choice !== null && !r.correct).length;
   const points = results.flatMap((r) => r.points);
-  const writes = quiz.kind === "written";
+  const marked = !quiz.unmarked && unanswered < results.length;
   const revisit = new Map(results.filter((r) => !r.correct && r.concept).map((r) => [r.concept_id ?? r.concept, r]));
 
   return (
     <div className="mx-auto max-w-2xl">
       <p className="text-sm break-words text-muted">{quiz.title}</p>
       <h1 ref={heading} tabIndex={-1} className="font-serif text-3xl font-semibold tabular-nums outline-none">
-        {!writes
-          ? `${correct} of ${results.length} correct`
-          : quiz.unmarked || unanswered === results.length
-            ? "Your answers"
-            : `${points.filter((p) => p.met).length} of ${points.length} points`}
+        {[
+          choices.length && `${correct} of ${choices.length} correct`,
+          writes && marked && `${points.filter((p) => p.met).length} of ${points.length} points`,
+        ]
+          .filter(Boolean)
+          .join(", ") || "Your answers"}
       </h1>
       {quiz.exam && <section className="my-5 space-y-3 border-l-2 border-rule pl-4">
         <h2 className="font-semibold">{quiz.score === null ? "Marking pending" : `${quiz.score} / ${quiz.exam.marks} marks`}</h2>
-        <p>{writes ? "AI rubric estimate. Review the feedback below." : `${wrong} wrong · ${unanswered} blank · ${quiz.exam.penalty} marks deducted per wrong answer.`}</p>
+        {!!choices.length && <p>{wrong} wrong · {unanswered} blank · {quiz.exam.penalty} marks deducted per wrong choice.</p>}
+        {writes && <p>AI estimates the marks of written answers. Review the feedback below.</p>}
         <h3 className="font-semibold">Recovery plan</h3>
         {quiz.unmarked ? <p>Finish marking for targeted revision.</p> : <ol className="list-decimal space-y-2 pl-5">
-          {results.filter(r => writes ? !r.text || r.points.some(p => !p.met) : !r.correct).map(r =>
+          {results.filter(r => r.options.length ? !r.correct : !r.text || r.points.some(p => !p.met)).map(r =>
             <li key={r.id}>Review {r.concept || r.prompt} {quiz.source_resource_id &&
               <Link href={`/read/${quiz.source_resource_id}?page=${r.source_page}`} className="text-primary underline">on page {r.source_page}</Link>}. Explain it from memory, then try a new question.</li>)}
           <li>Check recall with fresh questions after a day.</li>
@@ -68,7 +73,7 @@ function Results({ id }: { id: string }) {
         <LinkButton href={`/study?tool=emergency&subject=${quiz.subject_id}&date=${quiz.exam.date}`}>Schedule revision</LinkButton>
       </section>}
       <p className="mt-1 text-muted tabular-nums">
-        {writes ? `${unanswered} not answered.` : `${wrong} wrong, ${unanswered} not answered.`}
+        {choices.length ? `${wrong} wrong, ${unanswered} not answered.` : `${unanswered} not answered.`}
         {quiz.late && " The time ran out, so only the answers saved before then count."}
         {quiz.retake && " You had already seen these answers, so this says less about what you know."}
       </p>
@@ -111,14 +116,14 @@ function Results({ id }: { id: string }) {
         </div>
       )}
       <p className="mt-6 rounded-md bg-sunken p-3 text-sm">
-        {writes && "The marks are the opinion of an AI. They do not change your estimates on Progress. "}
+        {writes && "The marks of written answers are the opinion of an AI. They do not change your estimates on Progress. "}
         The questions and answers were written automatically from your document and can be wrong. If one looks odd, check
         its source.
       </p>
       <ol className="mt-2 divide-y divide-border">
         {results.map((r, i) => (
           <li key={r.id} className="py-6">
-            {writes ? (
+            {!r.options.length ? (
               <WrittenResult
                 result={r}
                 label={`Question ${i + 1}`}

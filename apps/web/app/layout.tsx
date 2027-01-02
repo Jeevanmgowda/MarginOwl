@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Noto_Sans_Devanagari, Noto_Sans_Kannada, Source_Serif_4 } from "next/font/google";
+import { headers } from "next/headers";
 import { Providers } from "@/components/providers";
 import "./globals.css";
 
@@ -24,12 +25,13 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const fonts = [geist, geistMono, sourceSerif, kannada, devanagari].map((f) => f.variable).join(" ");
+  const nonce = (await headers()).get("x-nonce") ?? undefined; // see proxy.ts
   return (
     <html lang="en" className={fonts} suppressHydrationWarning>
       <body>
-        <Providers>{children}</Providers>
+        <Providers nonce={nonce}>{children}</Providers>
       </body>
     </html>
   );

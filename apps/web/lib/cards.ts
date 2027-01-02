@@ -10,6 +10,7 @@ export const KINDS: Record<Card["kind"], { label: string; hint?: string }> = {
   comparison: { label: "Compare" },
   application: { label: "Apply it", hint: "Describe a situation that needs the idea." },
   explanation: { label: "Explain in your own words" },
+  image: { label: "Picture" },
 };
 
 const BLANK = /\[\[([^[\]]*[^[\]\s][^[\]]*)\]\]/g;

@@ -3,18 +3,20 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import type { Schemas } from "@marginowl/api-client";
-import { api, unwrap, type Resource, type Subject } from "@/lib/api";
+import { api, unwrap, type Quiz, type Resource, type Subject } from "@/lib/api";
 import { Button, ErrorNotice, Field, LinkButton, Margin, Skeleton } from "./ui";
 
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 export function ExamForm({ docs }: { docs: Resource[] }) {
   const router = useRouter();
-  const [book, setBook] = useState(docs[0]!);
-  const [written, setWritten] = useState(false);
+  const params = useSearchParams(); // a topic from a past paper
+  const [book, setBook] = useState(docs.find(d => d.id === params.get("resource")) ?? docs[0]!);
+  const [kind, setKind] = useState<Quiz["kind"]>("multiple_choice");
+  const written = kind === "written";
   const make = useMutation({
     mutationFn: (f: FormData) => unwrap(api.POST("/api/v1/quizzes", { body: {
-      resource_id: book.id, scope: "topic", topic: String(f.get("syllabus")), kind: written ? "written" : "multiple_choice",
+      resource_id: book.id, scope: "topic", topic: String(f.get("syllabus")), kind, written: kind === "mixed" ? Number(f.get("written")) : null,
       count: Number(f.get("count")), time_limit: Number(f.get("time")),
       exam: { marks: Number(f.get("marks")), penalty: Number(f.get("penalty")), syllabus: String(f.get("syllabus")),
         date: String(f.get("date")), difficulty: f.get("level") as Schemas["Exam"]["difficulty"], paper_id: String(f.get("paper")) || null },
@@ -30,18 +32,19 @@ export function ExamForm({ docs }: { docs: Resource[] }) {
       <option value="">No past paper</option>
       {docs.filter(d => d.subject_id === book.subject_id && d.id !== book.id).map(d => <option key={d.id} value={d.id}>{d.title}</option>)}
     </select></Field>
-    <Field label="Syllabus topics"><input required className="control" maxLength={300} name="syllabus" /></Field>
+    <Field label="Syllabus topics"><input required className="control" maxLength={300} name="syllabus" defaultValue={params.get("topic") ?? ""} /></Field>
     <Field label="Exam date"><input type="date" name="date" className="control" required /></Field>
-    <Field label="Question pattern"><select className="control" onChange={e => setWritten(e.target.value === "written")}>
-      <option value="choice">Multiple choice</option><option value="written">Written answers</option>
+    <Field label="Question pattern"><select className="control" value={kind} onChange={e => setKind(e.target.value as Quiz["kind"])}>
+      <option value="multiple_choice">Multiple choice</option><option value="written">Written answers</option><option value="mixed">Both</option>
     </select></Field>
     <Field label="Difficulty"><select name="level" defaultValue="standard" className="control">
       <option value="foundation">Foundation</option><option value="standard">Standard</option><option value="advanced">Advanced</option>
     </select></Field>
     <Field label="Questions"><input className="control" type="number" name="count" required defaultValue={5} min={1} max={written ? 5 : 15} /></Field>
+    {kind === "mixed" && <Field label="Of these, written answers" hint="Each question is worth the same."><input className="control" type="number" name="written" required defaultValue={2} min={1} max={5} /></Field>}
     <Field label="Time limit in minutes"><input className="control" type="number" name="time" required defaultValue={30} min={1} max={180} /></Field>
     <Field label="Total marks"><input className="control" type="number" name="marks" required defaultValue={20} min={1} max={1000} /></Field>
-    {!written && <Field label="Deduction per wrong answer"><input className="control" type="number" name="penalty" required defaultValue={0} step="0.01" min={0} max={100} /></Field>}
+    {!written && <Field label="Deduction per wrong choice"><input className="control" type="number" name="penalty" required defaultValue={0} step="0.01" min={0} max={100} /></Field>}
     <div className="space-y-3 sm:col-span-2">
       <Button type="submit" variant="primary" busy={make.isPending}>Generate exam</Button>
       {make.error && <ErrorNotice>{make.error.message}</ErrorNotice>}

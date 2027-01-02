@@ -1,10 +1,11 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { Schemas } from "@marginowl/api-client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { api, unwrap, type Resource } from "@/lib/api";
 import { configQuery, masteryQuery, meQuery } from "@/lib/queries";
 import { SourceLink } from "./source-link";
 import { Button, ErrorNotice, Field } from "./ui";
+import { Dictate, ReadAloud } from "./voice";
 
 type Request = Schemas["GuideIn"];
 const ask = (body: Request) => unwrap(api.POST("/api/v1/study/guide", { body }));
@@ -48,6 +49,12 @@ export function Guide({ docs, mode, language }: { docs: Resource[]; mode: "teach
   const tutor = useMutation({ mutationFn: ask, meta: { quiet: true } });
   const [first, setFirst] = useState<(Request & { question: string }) | null>(null);
   const teach = mode === "teach";
+  const [chosen, setChosen] = useState(language);
+  const spoken = useRef<HTMLTextAreaElement>(null); // the field that is open for writing
+  const addSpoken = (said: string) => {
+    const field = spoken.current;
+    if (field) field.value = `${field.value} ${said}`.trim().slice(0, field.maxLength);
+  };
   const answer = tutor.data;
   const sources = answer?.sources ?? [];
   return <div className="space-y-6">
@@ -66,7 +73,7 @@ export function Guide({ docs, mode, language }: { docs: Resource[]; mode: "teach
     }}>
       <fieldset className="space-y-3" disabled={!!first || tutor.isPending}>
         <Field label="Topic"><input name="topic" className="control" required maxLength={120} /></Field>
-        <Field label="Feedback language"><select className="control" name="language" defaultValue={language}>
+        <Field label="Feedback language"><select className="control" name="language" value={chosen} onChange={e => setChosen(e.target.value as Request["language"])}>
           <option value="en">English</option><option value="kn">ಕನ್ನಡ</option><option value="hi">हिन्दी</option>
         </select></Field>
         {teach ? <Field label="Source document"><select className="control" name="source">
@@ -74,9 +81,11 @@ export function Guide({ docs, mode, language }: { docs: Resource[]; mode: "teach
         </select></Field> : <fieldset><legend>Documents</legend>{docs.map(d =>
           <label key={d.id} className="flex min-h-11 items-center gap-2"><input type="checkbox" name="source" value={d.id} />
             <span className="min-w-0 break-words">{d.title}</span></label>)}</fieldset>}
-        {teach && <Field label="Your explanation"><textarea name="explanation" rows={6} className="control" required maxLength={6000} /></Field>}
+        {teach && <Field label="Your explanation"><textarea ref={first ? undefined : spoken} name="explanation" rows={6} className="control" required maxLength={6000} /></Field>}
       </fieldset>
-      {first && <Field label={first.question}><textarea required name="follow" rows={4} className="control" maxLength={2000} /></Field>}
+      {first && <Field label={first.question}><textarea ref={spoken} required name="follow" rows={4} className="control" maxLength={2000} /></Field>}
+      {first && <ReadAloud text={first.question} language={chosen} />}{" "}
+      {teach && <Dictate language={chosen} onText={addSpoken} />}{" "}
       <Button type="submit" variant="primary" busy={tutor.isPending}>{first ? "Get feedback" : teach ? "Ask me a question" : "Compare"}</Button>{" "}
       {first && <Button disabled={tutor.isPending} onClick={() => { setFirst(null); tutor.reset(); }}>Start over</Button>}
     </form>
@@ -85,6 +94,7 @@ export function Guide({ docs, mode, language }: { docs: Resource[]; mode: "teach
       {!!answer.missing.length && <p className="break-words">No matching passage in {answer.missing.join(", ")}. Try a more specific term.</p>}
       {!answer.feedback.question && !!Object.keys(answer.feedback).length && <>
         <h2 className="font-serif text-2xl">AI feedback · ungraded</h2>
+        <ReadAloud text={Object.entries(answer.feedback).map(([key, text]) => `${key}. ${text}`).join("\n")} language={chosen} />
         {Object.entries(answer.feedback).map(([key,text]) => <div key={key} className="border-l-2 border-rule pl-4">
           <h3 className="font-semibold capitalize">{key}</h3><p className="break-words whitespace-pre-wrap">{text}</p>
         </div>)}

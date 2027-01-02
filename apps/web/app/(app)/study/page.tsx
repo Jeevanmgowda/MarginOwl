@@ -1,13 +1,16 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, BookOpenCheck, CalendarClock, ChartNoAxesCombined, ClipboardList, GitCompare, NotebookPen, Search, Waypoints } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, BookOpenCheck, CalendarClock, ChartNoAxesCombined, History, Sigma, Timer, FileClock, ClipboardList, GitCompare, NotebookPen, Search, Waypoints } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
 import { Button, ErrorNotice, Field, LinkButton, Skeleton } from "@/components/ui";
 import { Notebook } from "@/components/notebook";
 import { Guide } from "@/components/guide";
+import { FocusForm } from "@/components/focus-timer";
+import { Formula } from "@/components/formula";
+import { Papers } from "@/components/papers";
 import { ExamForm, Emergency, Forecast } from "@/components/preparation";
 import { api, unwrap } from "@/lib/api";
 import { configQuery, meQuery, resourcesQuery, subjectsQuery } from "@/lib/queries";
@@ -15,22 +18,95 @@ import { configQuery, meQuery, resourcesQuery, subjectsQuery } from "@/lib/queri
 const tools = [
   ["teach", "Reverse Classroom", "Explain an idea and answer a follow-up."],
   ["compare", "Compare resources", "Read different explanations side by side."],
+  ["papers", "Past papers", "See which topics earlier exams asked about."],
   ["exam", "Practice exam", "Build a timed paper with your marking rules."],
   ["emergency", "Emergency revision", "Fit priority topics around sleep and breaks."],
   ["forecast", "Forgetting forecast", "See review time and lower-recall topics."],
+  ["focus", "Focus session", "Read one document with a timer and breaks."],
+  ["formula", "Formula workspace", "Write a derivation and get hints for the next step."],
   ["notes", "Smart notes", "Connect notes, cite pages and revisit revisions."],
   ["search", "Search everything", "Find notes, passages, cards and conversations."],
+] as const;
+
+const pages = [
+  ["map", "Knowledge Map", "Explore concepts and see which topics to study first."],
+  ["week", "Weekly replay", "Look back at a week and what is still open."],
 ] as const;
 
 const toolIcons = {
   teach: BookOpenCheck,
   compare: GitCompare,
+  papers: FileClock,
   exam: ClipboardList,
   emergency: CalendarClock,
   forecast: ChartNoAxesCombined,
+  focus: Timer,
+  formula: Sigma,
   notes: NotebookPen,
   search: Search,
 };
+
+const groups = [
+  ["Read and organise", ["focus", "notes", "search"]],
+  ["Understand a topic", ["teach", "compare", "formula"]],
+  ["Prepare for exams", ["papers", "exam", "emergency"]],
+  ["Review your learning", ["week", "forecast", "map"]],
+] as const;
+
+const directory = [...tools, ...pages];
+
+function ToolDirectory() {
+  const [query, setQuery] = useState("");
+  const term = query.trim().toLowerCase();
+  const sections = groups.map(([name, keys]) => ({
+    name,
+    items: keys.flatMap((key) => directory.filter(([id, title, description]) =>
+      key === id && [name, title, description].some((text) => text.toLowerCase().includes(term)))),
+  }));
+  const count = sections.reduce((sum, section) => sum + section.items.length, 0);
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-5">
+        <h1 className="font-serif text-3xl font-semibold">Study tools</h1>
+        <label className="relative w-full sm:w-64">
+          <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
+          <input type="search" aria-label="Filter study tools" placeholder="Filter study tools"
+            className="control pl-10!" value={query} onChange={(event) => setQuery(event.target.value)} />
+        </label>
+      </div>
+      <p role="status" className={count ? "sr-only" : "text-muted"}>
+        {count ? `${count} study tools` : "No tools match. Try a different word or clear the filter."}
+      </p>
+      <div className="grid items-start gap-x-8 gap-y-7 lg:grid-cols-2">
+        {sections.map(({ name, items }) => items.length > 0 && (
+          <section key={name}>
+            <h2 className="mb-3 text-sm font-semibold text-muted">{name}</h2>
+            <div className="divide-y divide-border rounded-r-lg border-l-2 border-rule bg-surface">
+              {items.map(([key, title, description]) => {
+                const page = key === "map" || key === "week";
+                const Icon = key === "map" ? Waypoints : key === "week" ? History : toolIcons[key];
+                return (
+                  <Link key={key} href={page ? `/progress/${key}` : `/study?tool=${key}`}
+                    className="owl-tool group flex items-start gap-3 px-3 py-4 transition-colors hover:bg-primary-soft focus-visible:bg-primary-soft sm:px-4">
+                    <span className="grid size-9 shrink-0 place-items-center rounded-md bg-primary-soft text-primary">
+                      <Icon aria-hidden className="size-5" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="font-semibold group-hover:text-primary">{title}</h3>
+                      <p className="mt-1 text-sm leading-5 text-muted">{description}</p>
+                    </div>
+                    <ArrowUpRight aria-hidden className="mt-1 size-4 shrink-0 text-muted group-hover:text-primary" />
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+        ))}
+      </div>
+    </>
+  );
+}
 
 function SearchForm() {
   const results = useMutation({ meta: { quiet: true }, mutationFn: (q: string) =>
@@ -68,33 +144,25 @@ function Workspace() {
   if (!subjects.data || !resources.data || !config.data || !me.data) return <Skeleton label="Opening study tools" />;
   const docs = resources.data.filter(r => r.status === "ready" || r.status === "partial");
   const tool = area?.[0];
-  const guided = tool === "teach" || tool === "compare" || tool === "exam";
+  const guided = tool === "teach" || tool === "compare" || tool === "exam" || tool === "formula";
   const provider = config.data.ai;
   return <div className="space-y-5">
-    {area && <Link href="/study" className="text-primary underline">All study tools</Link>}
-    <h1 className="font-serif text-3xl font-semibold">{area?.[1] ?? "Study tools"}</h1>
-    {!area ? <div className="grid gap-4 sm:grid-cols-2">
-      {[...tools, ["map", "Knowledge Map", "Explore concepts and see which topics to study first."] as const].map(([key, title, description]) => {
-        const Icon = key === "map" ? Waypoints : toolIcons[key];
-        return (
-          <Link key={key} href={key === "map" ? "/progress/map" : `/study?tool=${key}`}
-            className="owl-tool group flex gap-3 rounded-r-md border-l-2 border-rule bg-surface p-4 transition-colors hover:bg-primary-soft">
-            <Icon aria-hidden className="mt-0.5 size-5 shrink-0 text-primary" />
-            <div className="flex-1">
-              <h2 className="font-semibold group-hover:underline">{title}</h2>
-              <p className="mt-1 text-sm leading-relaxed text-muted">{description}</p>
-            </div>
-            <ArrowUpRight aria-hidden className="size-4 shrink-0 text-muted group-hover:text-primary" />
-          </Link>
-        );
-      })}
-    </div> : <>
+    {!area ? <ToolDirectory /> : <>
+      <header className="border-b border-border pb-4">
+        <Link href="/study" className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary hover:underline">
+          <ArrowLeft aria-hidden className="size-4" /> All study tools
+        </Link>
+        <h1 className="font-serif text-3xl font-semibold">{area[1]}</h1>
+      </header>
       {guided && provider === "demo" && <p className="bg-sunken p-3 text-sm">Demo mode uses examples. Feedback is illustrative.</p>}
       {tool === "forecast" ? <Forecast /> : tool === "search" ? <SearchForm /> :
         !subjects.data.length ? <LinkButton href="/library">Create a subject first</LinkButton> :
         tool === "notes" ? <Notebook subjects={subjects.data} docs={docs} /> :
         docs.length < (tool === "compare" ? 2 : 1) ? <LinkButton href="/library">{tool === "compare" ? "Add two documents to compare" : "Add a document first"}</LinkButton> :
         tool === "emergency" ? <Emergency subjects={subjects.data} /> :
+        tool === "focus" ? <FocusForm docs={docs} /> :
+        tool === "formula" ? <Formula docs={docs} ai={provider} language={me.data.language} /> :
+        tool === "papers" ? <Papers docs={docs} subjects={subjects.data} ai={provider} /> :
         provider === "none" && tool !== "compare" ? <p>Set up an AI provider to use this tool.</p> :
         tool === "exam" ? <ExamForm docs={docs} /> :
         <Guide key={tool} docs={docs} mode={tool === "compare" ? "compare" : "teach"} language={me.data.language} />}

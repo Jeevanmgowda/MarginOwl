@@ -38,15 +38,21 @@ export class ApiError extends Error {
   }
 }
 
-let refreshing: Promise<boolean> | null = null;
+type RefreshResult = { state: "ok" } | { state: "ended" } | { state: "deferred"; response: Response };
+
+let refreshing: Promise<RefreshResult> | null = null;
 let renewals = 0;
 
-function refreshSession(): Promise<boolean> {
+function refreshSession(): Promise<RefreshResult> {
   // Refresh tokens work once, so parallel requests must share one refresh.
   refreshing ??= fetch("/api/v1/auth/refresh", { method: "POST" })
-    .then((r) => {
-      if (r.ok) renewals++;
-      return r.ok;
+    .then((r): RefreshResult => {
+      if (r.ok) {
+        renewals++;
+        return { state: "ok" };
+      }
+      if (r.status === 429) return { state: "deferred", response: r };
+      return { state: "ended" };
     })
     .finally(() => {
       refreshing = null;
@@ -66,7 +72,10 @@ export async function sessionFetch(input: Request): Promise<Response> {
   const response = await fetch(input);
   if (response.status !== 401 || new URL(input.url).pathname.startsWith("/api/v1/auth/")) return response;
   // Another request may have renewed the session while this one was on its way.
-  if (renewals !== before || (await refreshSession())) return fetch(retry);
+  if (renewals !== before) return fetch(retry);
+  const refreshed = await refreshSession();
+  if (refreshed.state === "ok") return fetch(retry);
+  if (refreshed.state === "deferred") return refreshed.response.clone();
   await sessionEnded?.().catch(() => {});
   if (window.location.pathname !== "/signin") window.location.assign("/signin");
   return response;

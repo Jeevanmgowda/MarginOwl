@@ -131,7 +131,7 @@ function Quizzes() {
                 <p className="text-sm break-words text-muted tabular-nums">
                   {subjects?.find((s) => s.id === q.subject_id)?.name}
                   {q.title !== q.source_title && ` · ${q.source_title}`} · {plural(q.question_count, "question")}
-                  {q.kind === "written" && " · written"}
+                  {q.kind !== "multiple_choice" && ` · ${q.kind}`}
                   {q.time_limit && ` · ${plural(q.time_limit, "minute")}`}
                 </p>
                 {q.last_attempt_id && (
@@ -139,7 +139,7 @@ function Quizzes() {
                     href={`/quizzes/${q.id}?attempt=${q.last_attempt_id}`}
                     className="inline-flex min-h-11 items-center text-sm text-primary tabular-nums underline underline-offset-4"
                   >
-                    {q.kind === "written" ? "Last answers and marks" : `Last result: ${q.last_correct} of ${q.question_count} correct`}
+                    {q.kind !== "multiple_choice" ? "Last answers and marks" : `Last result: ${q.last_correct} of ${q.question_count} correct`}
                   </Link>
                 )}
               </div>

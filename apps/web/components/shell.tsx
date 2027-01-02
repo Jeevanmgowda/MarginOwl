@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { BarChart3, BookOpen, Brain, CalendarDays, Check, ChevronsUpDown, Folder, Search, Layers, ListChecks, LogOut, Settings, Sun, UserRound, type LucideIcon } from "lucide-react";
+import { BarChart3, BookOpen, Brain, CalendarDays, Check, ChevronsUpDown, Folder, Gauge, Search, Layers, ListChecks, LogOut, Settings, Sun, UserRound, type LucideIcon } from "lucide-react";
 import { useTheme } from "next-themes";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -10,6 +10,7 @@ import { api } from "@/lib/api";
 import { dueQuery, meQuery, subjectsQuery } from "@/lib/queries";
 import { sync } from "@/lib/offline";
 import { Offline, useOnline } from "./offline";
+import { Reminder } from "./reminder";
 import { Owl } from "./ui";
 
 // The phone bar has room for five, so there the plan is reached from Today.
@@ -72,6 +73,13 @@ function AccountMenu({ compact }: { compact?: boolean }) {
               <Settings aria-hidden className="size-4" /> Settings
             </Link>
           </DropdownMenu.Item>
+          {me?.is_admin && (
+            <DropdownMenu.Item className={item} asChild>
+              <Link href="/admin">
+                <Gauge aria-hidden className="size-4" /> Usage of everyone
+              </Link>
+            </DropdownMenu.Item>
+          )}
           <DropdownMenu.Item className={`${item} data-disabled:text-muted`} disabled={!online} onSelect={() => void signOut()}>
             <LogOut aria-hidden className="size-4" /> {online ? "Sign out" : "Sign out (needs a connection)"}
           </DropdownMenu.Item>
@@ -164,6 +172,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         className="mx-auto w-full max-w-4xl px-4 pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))] outline-none sm:px-6 md:py-10"
       >
         <Offline />
+        <Reminder />
         {children}
       </main>
 

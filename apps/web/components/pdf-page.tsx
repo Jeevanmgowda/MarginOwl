@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
 import "react-pdf/dist/Page/TextLayer.css";
 import { locate, pageText, paint, steadySelection, type Place } from "@/lib/highlight";
+import { toBlob } from "@/lib/photo";
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
 
@@ -14,6 +15,22 @@ const OPTIONS = {
   wasmUrl: "/pdfjs/wasm/",
   iccUrl: "/pdfjs/iccs/",
 };
+
+/** One page as a picture, sharper than the page on a small screen. */
+export async function pagePicture(file: Blob, number: number): Promise<Blob> {
+  const loading = pdfjs.getDocument({ data: await file.arrayBuffer(), ...OPTIONS });
+  try {
+    const page = await (await loading.promise).getPage(number);
+    const size = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: 2000 / Math.max(size.width, size.height) });
+    const canvas = document.createElement("canvas");
+    [canvas.width, canvas.height] = [Math.round(viewport.width), Math.round(viewport.height)];
+    await page.render({ canvas, viewport }).promise;
+    return await toBlob(canvas);
+  } finally {
+    await loading.destroy();
+  }
+}
 
 const Status = ({ children }: { children: React.ReactNode }) => (
   <p role="status" className="p-10 text-center text-sm text-muted">

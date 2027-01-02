@@ -28,6 +28,7 @@ export default function Progress() {
       <div>
         <h1 className="font-serif text-3xl font-semibold">Progress</h1>
         <p className="mt-1 text-muted">Everything here is counted from quizzes and reviews you have done.</p>
+        <LinkButton href="/progress/week" className="mt-3">Weekly replay</LinkButton>
       </div>
 
       <Margin note="Concepts">

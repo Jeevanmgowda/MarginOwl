@@ -49,6 +49,7 @@ function CardForm({ draft, card, onClose, onSaved }: Props) {
             api.POST("/api/v1/cards", {
               body: {
                 ...body,
+                kind: body.kind === "image" ? "basic" : body.kind, // never an image here
                 subject_id: subjectId,
                 suggestion_id: draft?.suggestion_id ?? null,
                 source_resource_id: draft?.source?.resource_id ?? null,
@@ -65,6 +66,7 @@ function CardForm({ draft, card, onClose, onSaved }: Props) {
     },
   });
   const cloze = kind === "cloze";
+  const image = kind === "image"; // made in the picture dialog, and only edited here
   const multiple = kind === "multiple_choice";
   return (
     <form
@@ -106,25 +108,25 @@ function CardForm({ draft, card, onClose, onSaved }: Props) {
           </select>
         </Field>
       )}
-      <Field label="Type" hint={KINDS[kind].hint}>
+      {!image && <Field label="Type" hint={KINDS[kind].hint}>
         <select value={kind} onChange={(e) => setKind(e.target.value as Card["kind"])} className="control">
-          {Object.entries(KINDS).map(([value, { label }]) => (
+          {Object.entries(KINDS).filter(([value]) => value !== "image").map(([value, { label }]) => (
             <option key={value} value={value}>
               {label}
             </option>
           ))}
         </select>
-      </Field>
+      </Field>}
       <Field label={cloze ? "Sentence" : "Question"}>
         <textarea name="front" required rows={2} maxLength={2000} defaultValue={initial?.front} className="control" />
       </Field>
       <Field
-        label={cloze ? "Extra explanation (optional)" : multiple ? "Correct answer" : "Answer"}
+        label={cloze ? "Extra explanation (optional)" : image ? "Answer (optional)" : multiple ? "Correct answer" : "Answer"}
         hint="Markdown and $maths$ both work."
       >
         <textarea
           name="back"
-          required={!cloze}
+          required={!cloze && !image}
           rows={multiple ? 2 : cloze ? 3 : 7}
           maxLength={8000}
           defaultValue={initial?.back}

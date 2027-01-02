@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { ReminderSettings } from "@/components/reminder";
 import { ProfileForm } from "@/components/profile-form";
 import { Button, Dialog, ErrorNotice, Field, Margin, Skeleton } from "@/components/ui";
 import { api, ApiError, errorMessage, sessionFetch, unwrap } from "@/lib/api";
@@ -146,6 +147,13 @@ export default function Settings() {
           <ProfileForm me={me} action="Save changes" />
         </div>
       </Margin>
+      <Margin note="Reminder">
+        <h2 className="font-semibold">Study reminder</h2>
+        <p className="mt-1 mb-4 max-w-prose text-sm text-muted">
+          Once a day on this device, while MarginOwl is open in a tab or as an app. It cannot reach you when everything is closed.
+        </p>
+        <ReminderSettings />
+      </Margin>
       <Margin note="Extension">
         <h2 className="font-semibold">Connected browsers</h2>
         <p className="mt-1 max-w-prose text-sm text-muted">
@@ -156,8 +164,8 @@ export default function Settings() {
       <Margin note="Your data">
         <h2 className="font-semibold">Download your data</h2>
         <p className="mt-1 mb-4 max-w-prose text-sm text-muted">
-          One JSON file with your subjects, flashcards, review history, highlights, bookmarks and conversations. The PDFs you
-          uploaded are listed but not included.
+          One JSON file with your subjects, flashcards, review history, highlights, bookmarks and conversations. The
+          documents you uploaded are listed but not included, and neither are the pictures of flashcards.
         </p>
         {download.error && <ErrorNotice>{download.error.message}</ErrorNotice>}
         <Button busy={download.isPending} onClick={() => download.mutate()}>
