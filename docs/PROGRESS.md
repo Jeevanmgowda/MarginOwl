@@ -2,6 +2,36 @@
 
 Last updated: 2 January 2027
 
+## Study interface update, 2 January 2027
+
+Grouped and filtered 12 study destinations. Updated the formula editor and preview, focus setup, past paper picker, weekly comparison and week navigation, voice controls, import guidance and admin usage layout. Updated the study design notes and Claude UI prompt.
+
+Web lint and 15 unit tests passed. The production build including TypeScript passed with temporary local font substitutions. Chrome with synthetic responses checked Study tools, formulas, focus setup, past papers, weekly replay and admin at 320, 768 and 1280px without page overflow. Axe reported no violations for the selected WCAG A/AA rules at 320px dark and 1280px light. Filtering and fraction insertion worked. Production fonts, the full browser suite and live integrations were not verified in this pass.
+
+## The rest of the roadmap, 2 January 2027
+
+The features that were left on the roadmap are built. [ROADMAP.md](ROADMAP.md) ends with what is still open.
+
+| New | Where |
+|---|---|
+| Picture cards from a file or a page, also offline | `app/card_images.py`, `components/picture-dialog.tsx`, migration 0018 |
+| Anki packages, old and new format | `app/anki.py` |
+| Past papers, and exams with both kinds of questions | `app/papers.py`, `app/quizzes.py`, migration 0019 |
+| Measured reading time, used by the study plan, and the weekly replay | `lib/use-reading-time.ts`, `app/replay.py`, migration 0020 |
+| Dictation, reading aloud, focus sessions, reminders, formula workspace | `components/voice.tsx`, `focus-timer.tsx`, `reminder.tsx`, `formula.tsx` |
+| Admin page, pausing AI, token limit | `app/admin.py`, migration 0021 |
+| Request limits, scripts only with a nonce, memory limit of the worker, files without a document, weekly audit | `app/limits.py`, `apps/web/proxy.ts`, `app/worker.py`, `app/orphans.py`, `.github/workflows/audit.yml` |
+
+Checked on Windows: 482 API tests with 36 skipped (35 need a Qdrant server, one needs Linux), ruff, mypy, lint, type checks, 15 unit tests and the production build. In the last full browser run 75 of 76 tests passed. The admin page test failed, because its list stops at 100 students. A search by email was added, and that test passed afterwards with the other tool and quiz tests. Migrations 0018 to 0021 went up, down and up on a database of their own without losing older rows. `pnpm dev` was opened in a browser with the new script policy: signing in, uploading and reading a PDF gave no errors. `corepack pnpm files` was tried on throwaway data. The Anki tests also pass on Python 3.13. Two packages from Anki's own library, one in each format, are the test files.
+
+The dependency audit found two weaknesses that do not apply: one in Pillow needs ImageMath and a TIFF file, and one in KaTeX needs another weakness first.
+
+Evidence for concepts is now chosen by question and not by quiz, so the choices of a mixed exam count and its written answers never do. A test checks both.
+
+CI failed for `e9bdb73` because a browser test sent a made-up reply without `can_retry`. The test is fixed.
+
+Not checked: anything with a real AI provider, such as whether it finds the questions of a real paper; real microphones, voices and notifications; Anki packages made by students; the memory limit, which only works on Linux and is off by default; listing files at a real Supabase project; and the audit workflow on GitHub.
+
 ## Interface motion, 2 January 2027
 
 Added CSS feedback for shared button presses, dialogs, account menus, Study tools arrows and flashcard answers. Shared dialogs now restore keyboard focus after dismissal. Updated the UI prompt with timing and reduced-motion behaviour.
@@ -103,7 +133,7 @@ In one browser run, a request for due flashcards never got a reply, and Today st
 - Whether a real model reuses concept names. If it does not, one idea splits into several concepts with little evidence each.
 - Whether "Make a quiz on this" finds passages when a real model words a concept differently from the document
 - Whether the wrong ideas a real model writes match what students think, and whether it reuses the labels of known ones
-- Whether the times and weights of the study plan suit real students. The weights are from the specification. Times are rough guesses until the student has done enough reviews and quizzes, and always for reading
+- Whether the times and weights of the study plan suit real students. The weights are from the specification. Times are rough guesses until the student has read, reviewed and answered enough
 - PDFs whose first chapter heading is found late. The study plan leaves out the pages before it, as title and contents
 - Installing on a real phone, offline use on iPhones, and how long phones keep saved cards
 - The extension's right-click item on PDF links in a real menu. It is offered only for links whose address has `.pdf` in it, and works only for files on the same site as the page
@@ -124,8 +154,9 @@ In one browser run, a request for due flashcards never got a reply, and Today st
 
 1. Set `MARGINOWL_AI_PROVIDER` and a key, then try three real lecture PDFs with topics whose pages you know.
 2. Put those questions in a folder and measure search on them, as described in [evals/README.md](../services/api/evals/README.md). Then decide whether to turn on embeddings or tune `services/api/app/retrieval.py`.
-3. Consider moving the folder out of OneDrive. Syncing build output slows the machine and the tests.
-4. Try offline reading and review on a physical phone. Validate the [Phase 4](ROADMAP.md) tutor and exam outputs against real lecture material before relying on them. Phase 5 covers OCR, voice and past-paper analysis. The extension is in `apps/extension`, and its sign-in in `services/api/app/extension.py`. Offline storage is in `apps/web/lib/offline.ts` and the service worker in `apps/web/public/sw.js`.
+3. Read two or three real past papers and compare what is found with the papers themselves. Import a real Anki deck.
+4. Consider moving the folder out of OneDrive. Syncing build output slows the machine and the tests.
+5. Try offline reading and review on a physical phone. Validate the [Phase 4](ROADMAP.md) tutor and exam outputs against real lecture material before relying on them. The extension is in `apps/extension`, and its sign-in in `services/api/app/extension.py`. Offline storage is in `apps/web/lib/offline.ts` and the service worker in `apps/web/public/sw.js`.
 
 Known fault: Edge ignores some mouse drags that start on PDF text, about 1 start point in 10 on the test page. Dragging again from a slightly different point works. The cause is how PDF.js stretches text to fit, not MarginOwl code.
 

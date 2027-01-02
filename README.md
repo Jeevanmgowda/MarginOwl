@@ -32,6 +32,16 @@ Open **Study tools** from Today or the desktop sidebar. Create Markdown notes wi
 
 With a configured provider you can teach a concept in your own words, request a practice exam, compare source explanations, or ask for a prerequisite suggestion. Choose English, Kannada or Hindi for guided feedback. Confirm a suggested prerequisite before it affects your map or plan. Practice exams are also listed under Quizzes for resuming and reviewing.
 
+**Past papers** shows which topics earlier exams asked about. **Weekly replay** looks back at a week. **Focus session** opens one document with a timer, and **Formula workspace** draws a derivation as you write it.
+
+## Cards from pictures and from Anki
+
+Under Flashcards, choose **Picture cards** to cover parts of a diagram, or **Import** for a CSV file or an Anki package. In Anki, choose Export, the `.apkg` format, and leave out media. Review dates are not taken over.
+
+## Usage page
+
+To see what AI costs, pause it, or block it for one student, set `MARGINOWL_ADMIN_IDS` in `.env` to the `id` shown at http://localhost:3000/api/v1/me while you are signed in, and restart. "Usage of everyone" then appears in the account menu.
+
 ## Browser extension
 
 It explains selected text, finds matching passages in your documents and sends PDFs to your library. It needs Chrome 116 or newer, or Edge.

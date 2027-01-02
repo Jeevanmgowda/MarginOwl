@@ -9,15 +9,18 @@
 - **Ownership.** Every route looks up data by student id. Another student's id gives 404, the same as one that does not exist. A test calls the routes as a second student.
 - **The optional Qdrant index** holds vectors and ids, never text, titles or email addresses. Vectors can still give away something about a text, so treat the server as private: loopback or https only, with a key, and no public address. It decides nothing. Each search names the student and the documents, and PostgreSQL checks every id again before it is used.
 - **Uploads.** The content decides the type, not the name. Checked for size, unpacked size, picture size, page count and total storage. Text from Word files and slides is written as plain text and can load nothing. Photos are written anew, which drops the place and time that phones store in them. Tesseract runs as its own program with fixed options and a time limit, and nothing leaves the server. Storage names are generated, not taken from the file name.
+- **Anki packages** come from strangers. The unpacked size is limited, the SQLite database is opened in memory and cannot be changed, only real tables are read, reading stops after 20 seconds, and HTML becomes plain text.
+- **Voice.** Dictation is done by the browser, and many send the sound to their maker. MarginOwl says so and asks before the first use, and only gets the text. Reading aloud uses voices on the device only.
+- **Admins** are listed by account id in `MARGINOWL_ADMIN_IDS`. They see amounts and email addresses, and nothing a student wrote. For everybody else the routes do not exist (404). Changes are logged.
+- **Request limits.** 600 a minute for each student, and 100 a minute for each address on the routes without a session. They are counted in each API process.
 - **Prompt injection.** Document text is sent as evidence with an instruction to ignore commands inside it. The model has no tools. Answers cannot render HTML, images or working outside links, so a hostile document cannot send data out through one.
-- **Browser.** A content security policy allows only this origin. PDF text is escaped before highlighting.
-- **On the device.** IndexedDB holds cards, the latest note titles and bodies, the latest plan, downloaded PDFs, marks and reading positions. Signing out or deleting the account on this device clears these copies; ending a session elsewhere clears them once this device observes the ended session (an unrefreshable `401` response), not while disconnected. Unsent ratings and timing metadata stay tied to the original student until sync or account deletion. Removing a download clears its unsent page and bookmark changes. The service worker caches the review and offline page shells, code, fonts and PDF viewer assets. It does not cache API responses. Use a private device for downloads.
+- **Browser.** A content security policy allows only this origin, and scripts inside a page only with the nonce of that page (`apps/web/proxy.ts`). Styles may still be inline. PDF text is escaped before highlighting.
+- **On the device.** IndexedDB holds cards and their pictures, the latest note titles and bodies, the latest plan, downloaded PDFs, marks and reading positions. Signing out or deleting the account on this device clears these copies; ending a session elsewhere clears them once this device observes the ended session (an unrefreshable `401` response), not while disconnected. Unsent ratings and timing metadata stay tied to the original student until sync or account deletion. Removing a download clears its unsent page and bookmark changes. The service worker caches the review and offline page shells, code, fonts and PDF viewer assets. It does not cache API responses. Use a private device for downloads.
 - **Secrets.** Read only from `MARGINOWL_` variables on the server.
 
 ## Before a public launch
 
-- Request rate limiting. Only AI answers, suggested cards and quizzes are limited today.
-- A nonce-based script policy. Next.js inline scripts currently need `'unsafe-inline'`.
-- Malware scanning, and extraction in an isolated process with a memory limit.
-- A dependency audit in CI, and an outside security review.
+- Malware scanning, which needs a service, and extraction in an isolated process. `MARGINOWL_WORKER_MEMORY_MB` limits the memory of the worker on Linux, but it is off by default and has not been tried.
+- Request counts in Redis, when more than one API process runs.
+- An outside security review. `.github/workflows/audit.yml` checks dependencies every week.
 - A test against a real Supabase project. Only simulated replies have been used.

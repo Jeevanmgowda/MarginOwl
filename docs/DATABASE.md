@@ -4,11 +4,11 @@
 
 | Store | Holds | If it is lost |
 |---|---|---|
-| PostgreSQL | Everything that counts: accounts, documents and their text, vectors, notes, cards, reviews, quizzes, plans, limits, and the list of index work | Restore a backup, together with the files |
+| PostgreSQL | Everything that counts: accounts, documents and their text, vectors, notes, cards and their pictures, reviews, quizzes, plans, limits, and the list of index work | Restore a backup, together with the files |
 | File storage (disk or Supabase) | The files of documents | Restore a backup, together with PostgreSQL |
 | Qdrant (optional, off by default) | A copy of the vectors, with chunk, document and student ids and a number for the version | Nothing is lost. Build it again with a backfill |
 | Redis | Messages that wake the worker | Nothing is lost. PostgreSQL knows what is unfinished |
-| IndexedDB in the browser | Saved cards, documents, notes and plan, and actions not sent yet | Actions not sent yet are lost. The rest is downloaded again |
+| IndexedDB in the browser | Saved cards and their pictures, documents, notes and plan, and actions not sent yet | Actions not sent yet are lost. The rest is downloaded again |
 
 Notes, quizzes and conversations stay in PostgreSQL. A second database for them would need its own rules for consistency, privacy and deletion, and would not make search faster.
 
@@ -29,11 +29,12 @@ PostgreSQL 16 with pgvector. Models are in `services/api/app/models.py`. Migrati
 | `conversations`, `messages` | Questions and answers, with the evidence label |
 | `message_citations` | A copy of the evidence, so sources stay visible after a document is deleted |
 | `decks` | Named groups of cards inside a subject |
-| `cards` | Type, front, back, hint, wrong choices, deck, source (a document page or a web address), FSRS state, due time. Multiple choice keeps its right answer in `back` |
+| `cards` | Type, front, back, hint, wrong choices, deck, source (a document page or a web address), FSRS state, due time. Picture cards share a picture and have all the covered boxes and the one they ask about. Multiple choice keeps its right answer in `back` |
+| `card_images` | The picture of one or more cards, written anew as WebP. It is in the database and not in file storage, so that it goes with its subject or account. It goes with its last card, and counts towards the storage limit |
 | `card_suggestions` | Cards written by AI that wait for approval. Adding one creates a card and deletes the suggestion |
 | `saved_passages` | Text from web pages that the student kept without making a card, with the address and title of the page |
 | `review_events` | Append-only reviews. Ratings, times and whether the hint was used never change. The states before and after are worked out again when an earlier review arrives late from an offline device |
-| `quizzes` | Title, subject, source, kind (multiple choice or written) and time limit of each quiz |
+| `quizzes` | Title, subject, source, kind (multiple choice, written or mixed) and time limit of each quiz |
 | `quiz_questions` | Question, options in their shown order, the right one, concept, explanation, page and quote. Written questions have a good answer and its points instead of options |
 | `quiz_drafts` | The answers of a quiz that is not finished, and when it was started. The time limit counts from there. Finishing deletes it |
 | `quiz_attempts` | Append-only. One row per finished attempt. A repeated request finds the first one by its operation id |
@@ -42,10 +43,13 @@ PostgreSQL 16 with pgvector. Models are in `services/api/app/models.py`. Migrati
 | `concept_needs` | Which concept the student wants to understand before another. There are never loops |
 | `misconceptions` | A wrong idea about a concept, and when it was dismissed. Its status is worked out from `quiz_answers` and not stored |
 | `quiz_traps` | Which wrong option of a question holds which wrong idea |
+| `papers` | One row per past exam paper: the questions found in it, with page, marks and topic, and how many were left out |
+| `reading_events` | Append-only. Seconds that a page was open while the student was active |
 | `plan_topics` | What the student decided about a chapter: importance, a day it was moved to, and when it was read. The plan is worked out and not stored |
 | `plan_days` | Days with other minutes than usual |
 | `plan_weekdays` | Weekdays with other minutes in every week. A row in `plan_days` wins |
 | `extension_sessions` | Connected browsers. A one-time code, then a token, both only as hashes, with an end date |
+| `ai_controls` | One row: whether an admin paused AI for everybody, and another monthly limit. `profiles.ai_blocked` does it for one student |
 | `usage_events` | Tokens for each AI answer, batch of suggested cards or quiz, and one row for each charged OCR attempt, for limits |
 
 - Everything belongs to a student and is deleted with them.
@@ -64,6 +68,16 @@ uv run alembic revision --autogenerate -m "describe the change"
 The notes table stores the owner, subject and an ordered JSONB array of revisions. A save locks the row and verifies the client's revision number. Restoring an old revision creates a new one on save. Backlinks use current revisions. Deleted targets are omitted when resolving links. Subject and account deletion cascade, and the account export includes revisions. The API checks ownership of linked notes and cited pages.
 
 The quizzes table stores optional exam settings. Quiz drafts store flagged question IDs. Existing quizzes have no exam settings. The server derives marks from the submitted results. Downgrading removes notes, exam settings and flags.
+
+## Migrations 0018 to 0021
+
+Picture cards, mixed exams and past papers, reading time, and the AI controls. They add four tables and a few columns and change no existing row. Going back deletes what the older version cannot hold: picture cards, mixed quizzes with their results, papers, reading times and the controls.
+
+Evidence for concepts, mix-ups and the plan is chosen by question and not by quiz since 0019: only questions with options count, also inside a mixed exam.
+
+## Files without a document
+
+A crash can leave a file that no document uses. To list them: `corepack pnpm files`. To delete them for good: `corepack pnpm files --yes`. Files of the last day are left alone, and it stops when the database has no documents at all. Without `pnpm dev`, run `uv run python -m app.orphans` in `services/api`.
 
 ## The optional Qdrant index
 

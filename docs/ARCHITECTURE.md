@@ -30,6 +30,8 @@ The browser only talks to the web origin. Next.js forwards `/api/v1`, so the ses
 | No Zustand, React Hook Form, Zod, shadcn, Motion, Tiptap, React Flow, Recharts or Dexie yet | Nothing built so far needs them | The feature that needs one starts |
 | TypeScript 5.9 | The client generator and ESLint do not support 7 | They do |
 
+**Pictures of cards** are in PostgreSQL and not in file storage. They are small, and deleting a subject or account then needs no extra step that could fail half way.
+
 **Search by meaning.** `app/retrieval.py` asks `app/vectors.py` for the closest passages. PostgreSQL answers, or checks what Qdrant suggests. See [DATABASE.md](DATABASE.md).
 
 The API address used by the rewrite is fixed when the web app is built (`MARGINOWL_API_URL`).

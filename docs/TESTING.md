@@ -2,9 +2,9 @@
 
 | Check | Command | Covers |
 |---|---|---|
-| API | `uv run pytest` in `services/api` | Extraction, search, answers, citations, scheduling, access, auth, marks, decks, card types, hints, CSV import, suggested cards, quizzes and their grading, written answers, time limits, concept evidence and estimates, renaming, joining and ordering concepts, misconceptions and reasons in the student's own words, the study plan, saved passages and finding a selection, many requests at once, account export and deletion, provider adapters, and the [evaluation set](../services/api/evals/README.md). Real PostgreSQL, simulated outside services |
-| Web logic | `corepack pnpm test` | Highlighting, fill-in-the-blank cards, stream parsing, dates |
-| Browser | `corepack pnpm e2e` | The whole journey on desktop and phone sizes with the real API, queue and worker; marks and search; decks, card types and suggestions; quizzes; concepts and the Knowledge Map in graph and list views, including definitions and source cards; mix-ups; the study plan; exam flags and resume, teach-back, comparisons, recall workload, emergency sessions, offline notes and repeat reviews, downloaded PDFs, bookmark sync, saved study plans, account switching and the installable app; the extension, installed in a real browser; onboarding; export and deletion; failures and retries; accessibility and layout |
+| API | `uv run pytest` in `services/api` | Extraction, search, answers, citations, scheduling, access, auth, marks, decks, card types, hints, CSV and Anki import, picture cards, suggested cards, quizzes and their grading, written answers, time limits, concept evidence and estimates, renaming, joining and ordering concepts, misconceptions and reasons in the student's own words, the study plan, reading time, the weekly replay, past papers, mixed exams, admin controls, request limits, files without a document, saved passages and finding a selection, many requests at once, account export and deletion, provider adapters, and the [evaluation set](../services/api/evals/README.md). Real PostgreSQL, simulated outside services |
+| Web logic | `corepack pnpm test` | Highlighting, fill-in-the-blank cards, stream parsing, dates, reading aloud, reminders |
+| Browser | `corepack pnpm e2e` | The whole journey on desktop and phone sizes with the real API, queue and worker; marks and search; decks, card types and suggestions; quizzes; concepts and the Knowledge Map in graph and list views, including definitions and source cards; mix-ups; the study plan; exam flags and resume, teach-back, comparisons, recall workload, emergency sessions, past papers and mixed exams, picture cards, Anki import, focus sessions, the weekly replay, the formula workspace, reminders, dictation and reading aloud with imitated speech, the admin page, the script policy, offline notes and repeat reviews, downloaded PDFs, bookmark sync, saved study plans, account switching and the installable app; the extension, installed in a real browser; onboarding; export and deletion; failures and retries; accessibility and layout |
 
 Browser tests need `corepack pnpm build` first and use the demo AI provider. They use Edge on Windows. Elsewhere, run `corepack pnpm --filter @marginowl/web exec playwright install chromium`. The layout tests check nine widths from 320 to 1920 pixels in both themes, run axe at three of them, and save screenshots in `apps/web/test-results`.
 
@@ -24,6 +24,9 @@ The browser tests keep their own database in `~/.marginowl-e2e`. It holds no stu
 
 ## Not covered
 
+- Real microphones, voices and notifications, and how well browsers write down Kannada and Hindi. The tests imitate them.
+- Anki packages made by students. Two were exported with Anki's own library, one in each format.
+- Whether a real model finds the questions of real exam papers.
 - Real scans, photos from a phone camera, handwriting, and Word files or slides made by people. The tests use clean generated ones.
 - Whether suggested cards, quiz questions and their answer keys are correct or useful. The demo provider only rearranges sentences.
 - Whether a real model reuses concept names, and whether concept estimates match what a student knows.

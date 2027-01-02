@@ -26,7 +26,17 @@ A valid source shows where a card came from. It does not prove that the card is 
 
 **Written quizzes** store a good answer and two to four points for each question. After finishing, one AI call marks every answer point by point, and the student's text is sent as untrusted content. The answers are saved first, so a failed call loses nothing and can be tried again. These marks never change concept estimates or mix-ups.
 
-A wrong answer key would mark a right answer as wrong. The results say so, and each question links to its source. The daily limit is 5 quizzes. An attempt that makes no quiz counts as one answer instead, while answers are left that day.
+A wrong answer key would mark a right answer as wrong. The results say so, and each question links to its source. **Mixed exams** ask the model twice, once for each kind, and count as one quiz. Only the questions with options count as evidence.
+
+The daily limit is 5 quizzes. An attempt that makes no quiz counts as one answer instead, while answers are left that day.
+
+## Past papers
+
+1. **Read** whole pages up to 40,000 characters. The topics of other papers and concepts of the subject are listed, so that names are reused.
+2. **Check.** A question is dropped when its quoted words are not on the page it names. Marks are dropped when that number is not printed there. Both are counted or shown.
+3. **Match.** Each topic is searched in the other documents of the subject. Only strong evidence becomes a link. This happens once, so read a paper again after adding documents.
+
+Reading a paper uses one AI answer. How well a real model finds and names questions has not been tried.
 
 ## Concepts
 
@@ -68,6 +78,6 @@ Quizzes made before this feature have no ideas stored, so they cannot show mix-u
 
 ## Study tools
 
-The guide retrieves up to two excerpts per selected document and assigns labels before calling the model. The server supplies links from those excerpts. A comparison needs evidence in at least two different documents before generating commentary. With no model it shows only the excerpts. Teach-back asks one clarifying question, then returns ungraded feedback on accuracy, completeness, clarity, application, gaps and revision. Each model call reserves one answer. Responses are transient and never affect mastery. Demo responses illustrate the workflow without evaluating the student.
+The guide retrieves up to two excerpts per selected document and assigns labels before calling the model. The server supplies links from those excerpts. A comparison needs evidence in at least two different documents before generating commentary. With no model it shows only the excerpts. Teach-back asks one clarifying question, then returns ungraded feedback on accuracy, completeness, clarity, application, gaps and revision. The formula workspace sends the steps of a derivation and asks for the first wrong step and one hint. Standard algebra is allowed there besides the excerpts. Each model call reserves one answer. Responses are transient and never affect mastery. Demo responses illustrate the workflow without evaluating the student.
 
 The prerequisite prompt uses existing concepts in the same subject. Only a returned candidate ID from that set can be confirmed. Confirmation uses the normal cycle and ownership checks. A practice exam uses one quiz reservation. The syllabus and difficulty guide the quiz writer, with up to four excerpts from a second same-subject PDF for style only. Question generation and grading still use the original source and rubric checks.
