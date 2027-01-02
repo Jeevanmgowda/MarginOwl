@@ -1,0 +1,4 @@
+# Points Pyrefly at the API virtualenv and import root for both scripts/dev.py and services/api/.
+# Windows-specific path; on macOS/Linux use "services/api/.venv/bin/python".
+python-interpreter-path = "services/api/.venv/Scripts/python.exe"
+search-path = ["services/api"]
